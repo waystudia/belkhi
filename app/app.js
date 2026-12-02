@@ -3,7 +3,7 @@ import {initializeNotifications,syncNotificationBadge,renderNotifications} from 
 import {syncAccountProfiles,saveAccountProfile} from './profile-cloud.js';
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
-import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js';
+import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
 import {mountUnifiedCRM} from './unified-crm.js?v=20261111-crm-1';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261119-tender-1';
@@ -13,12 +13,12 @@ import {catalog} from './catalog.js';
 import {seed} from './demo.js';
 import {api, accountDestination, currentAuth, currentIdentity, isOwner, registrationStep, restoreAuth, watchSession} from './auth.js';
 import {accountScreen, demoMode} from './account.js?v=20261109-1';
-import {registrationPages, registrationScreen} from './registration.js';
+import {registrationPages, registrationScreen} from './registration.js?v=20261202-1';
 import {accountKey, accountStorage, initializeAccountStorage} from './account-storage.js';
 import {moderation} from './moderation.js';
 import {icon} from './icons.js?v=20261109-2';
 import {isStoredFile, packFile, unpackFile} from './file-storage.js';
-import {finishWorkspaceEdit, openWorkspaceLink, replaceWorkspaceParams, replaceWorkspaceRoute, restoreWorkspace, workspaceState} from './workspace-nav.js?v=20261109-2';
+import {finishWorkspaceEdit, openWorkspaceLink, replaceWorkspaceParams, replaceWorkspaceRoute, restoreWorkspace, workspaceState} from './workspace-nav.js?v=20261202-1';
 
 let authError;
 try { await restoreAuth(); }
