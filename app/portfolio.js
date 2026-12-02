@@ -23,13 +23,14 @@ async function photos(mode,op){
   return new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve(result.result);tx.onabort=()=>reject(tx.error)});
 }
 export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,render,showSamples,signedIn},extra='',back='',objects=''){
+  const isCustomer=owner==='customer'||owner.startsWith('customer/');
   const here=location.hash;
   const stored=await photos('readonly',s=>s.index('owner').getAll(owner));
   if(location.hash!==here)return;
   const rows=stored.map(row=>({...row,file:unpackFile(row.file)}));
   const avatar=rows.find(r=>r.id===owner+'/avatar');
   const works=rows.filter(r=>r!==avatar).sort((a,b)=>b.created-a.created);
-  const samples=showSamples && owner!=='customer' && !p.demo?[
+  const samples=showSamples && !isCustomer && !p.demo?[
     ['site','Ленточный фундамент','Собрали опалубку по разметке и связали арматурный каркас перед заливкой.','Показали армирование до заливки. Было легко сверить размеры с планом.'],
     ['room','Отделка гостиной','Выровняли стены, подготовили их под покраску и уложили напольное покрытие.','Помогли выбрать оттенок стен. После сдачи комната была готова к расстановке мебели.']
   ]:[];
@@ -61,8 +62,8 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   const mediaUrl=work=>work.url||objectURL(work.file);
   const tiles=works.map(work=>'<a class="tile" data-work-id="'+esc(work.id)+'" href="'+esc(workHref(work))+'" aria-label="'+esc(work.title)+'">'+
     '<img loading="lazy" src="'+esc(mediaUrl(work))+'" alt=""></a>').join('');
-  const settings=editing?'<a class="profile-settings" href="#'+(owner==='customer'?'customer':'worker')+'?edit=1" aria-label="Настройки профиля" title="Настройки профиля"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 3 .7-1h4.6l.7 2.2 1.7 1 2.4-.4 2.2 3.8-1.6 1.9v2.2l1.6 1.9-2.2 3.8-2.4-.4-1.7 1-.7 2.2H9.7L9 19l-1.7-1-2.4.4-2.2-3.8 1.6-1.9v-2.2L2.7 8.6l2.2-3.8 2.4.4L9 4.2Z"/><circle cx="12" cy="11.8" r="3.2"/></svg></a>':'';
-  const handleKey='belkhi-public-handle/'+owner;
+  const settings=editing?'<a class="profile-settings" href="#'+(isCustomer?'customer':'worker')+'?edit=1" aria-label="Настройки профиля" title="Настройки профиля"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 3 .7-1h4.6l.7 2.2 1.7 1 2.4-.4 2.2 3.8-1.6 1.9v2.2l1.6 1.9-2.2 3.8-2.4-.4-1.7 1-.7 2.2H9.7L9 19l-1.7-1-2.4.4-2.2-3.8 1.6-1.9v-2.2L2.7 8.6l2.2-3.8 2.4.4L9 4.2Z"/><circle cx="12" cy="11.8" r="3.2"/></svg></a>':'';
+  const handleKey='belkhi-public-handle/'+(isCustomer?'customer':owner);
   let handle=p.handle||accountStorage.getItem(handleKey);
   if(!handle){
     const demoNames={team:'profstroy',team2:'brigada_kovaleva',man:'alexandr_petrov',house2:'domstroy'};
@@ -74,15 +75,15 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
     const content='<b>'+esc(value)+'</b><small>'+label+'</small>';
     return target?'<button type="button" data-profile-jump="'+target+'">'+content+'</button>':'<div>'+content+'</div>';
   };
-  const metrics=metric(works.length,'Работы','works')+
+  const metrics=isCustomer?metric(p.objectCount||0,'Объекты','objects')+metric(works.length,'Публикации','works'):metric(works.length,'Работы','works')+
     metric(p.reviews??(samples.length||Number(Boolean(p.review && p.review!=='Отзывов пока нет.'))),'Отзывы','reviews')+
     metric(experience,'Стаж');
-  const header='<div class="identity">'+avatarInput+'<div class="profile-numbers"><strong>'+esc(p.name||'Заказчик')+'</strong>'+(owner==='customer'?'':'<div class="profile-metrics">'+metrics+'</div>')+'</div></div>';
-  const areas=p.areas?'Работает в районах и городах · '+p.areas:'';
+  const header='<div class="identity">'+avatarInput+'<div class="profile-numbers"><strong>'+esc(p.name||'Заказчик')+'</strong>'+'<div class="profile-metrics">'+metrics+'</div>'+'</div></div>';
+  const areas=!isCustomer&&p.areas?'Работает в районах и городах · '+p.areas:'';
   const city=p.areas?.split(',').some(place=>place.trim().toLowerCase()===p.city?.toLowerCase())?'':p.city;
-  const facts=[[p.type,p.teamSize?'Команда · '+p.teamSize+' чел.':'',city].filter(Boolean).join(' · '),areas].filter(Boolean).map(text=>'<small style="display:block">'+esc(text)+'</small>').join('');
+  const facts=[[p.type,!isCustomer&&p.teamSize?'Команда · '+p.teamSize+' чел.':'',city].filter(Boolean).join(' · '),areas].filter(Boolean).map(text=>'<small style="display:block">'+esc(text)+'</small>').join('');
   const demoLabel=p.demo?'Демонстрационный профиль':samples.length?'Работы и отзывы · демо':'';
-  const bio='<div class="profile-bio">'+(demoLabel?'<small class="profile-demo">'+demoLabel+'</small>':'')+facts+(p.about?'<p id="profile-description" class="bio-short">'+esc(p.about)+'</p><button type="button" class="bio-toggle" aria-controls="profile-description" aria-expanded="false" hidden>ещё</button>':'')+(p.skills?.length?'<small>'+p.skills.map(esc).join(' · ')+'</small>':'')+'</div>';
+  const bio='<div class="profile-bio">'+(demoLabel?'<small class="profile-demo">'+demoLabel+'</small>':'')+facts+(p.about?'<p id="profile-description" class="bio-short">'+esc(p.about)+'</p><button type="button" class="bio-toggle" aria-controls="profile-description" aria-expanded="false" hidden>ещё</button>':'')+(!isCustomer&&p.skills?.length?'<small>'+p.skills.map(esc).join(' · ')+'</small>':'')+'</div>';
   const score=Number(String(p.rating||'').replace(',','.'));
   const rating=score>0 && score<=5?`<div class="rating-line"><span class="star-meter" aria-hidden="true">★★★★★<i style="width:${score*20}%">★★★★★</i></span><b>${esc(p.rating)} из 5</b><small>Рейтинг</small></div>`:'';
   const reviewImage=p.demo && p.portfolio?.length?'media/'+encodeURIComponent(p.portfolio[0])+'.jpg':'';
@@ -92,22 +93,22 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   const reviews=samples.length?samples.map(([key,title,,text])=>reviewCard(demoReviewers[key],title,text,'media/'+key+'.jpg')).join(''):p.review && p.review!=='Отзывов пока нет.'?reviewCard({name:'Заказчик',photo:'maria',meta:p.demo?'Демо · Отзыв':'Отзыв о работе'},'Выполненная работа',p.review,reviewImage):'<p class="muted">Пока нет отзывов.</p>';
   const sections=`<div class="profile-sections" role="group" aria-label="Разделы профиля">
     ${objects?'<button aria-pressed="'+(section==='objects')+'" aria-controls="customer-objects" data-section="objects">'+icon('folder')+' Объекты</button>':''}
-    <button aria-pressed="${section!=='reviews'&&section!=='objects'}" aria-controls="work-posts" data-section="works">${icon('grid')} Работы</button>
+    <button aria-pressed="${section!=='reviews'&&section!=='objects'}" aria-controls="work-posts" data-section="works">${icon('grid')} ${isCustomer?'Публикации':'Работы'}</button>
     <button aria-pressed="${section==='reviews'}" aria-controls="review-posts" data-section="reviews">${icon('star')} Отзывы</button></div>
     ${objects?'<section id="customer-objects" aria-label="Мои объекты" '+(section!=='objects'?'hidden':'')+'>'+objects+'</section>':''}
-    <section id="work-posts" ${['reviews','objects'].includes(section)?'hidden':''} aria-label="Выполненные работы">${tiles?'<div class="tiles">'+tiles+'</div>':'<p class="muted">Здесь появятся фотографии работ.</p>'}</section>
+    <section id="work-posts" ${['reviews','objects'].includes(section)?'hidden':''} aria-label="${isCustomer?'Публикации заказчика':'Выполненные работы'}">${tiles?'<div class="tiles">'+tiles+'</div>':'<p class="muted">'+(isCustomer?'Здесь появятся ваши фотографии и публикации.':'Здесь появятся фотографии работ.')+'</p>'}</section>
     <section id="review-posts" aria-label="Отзывы" ${section!=='reviews'?'hidden':''}>${rating}${reviews}</section>`;
-  const actions=editing?'<div class="profile-actions"><button id="new-work" aria-haspopup="dialog">'+icon('add')+' Добавить работу</button>'+
+  const actions=editing?'<div class="profile-actions"><button id="new-work" aria-haspopup="dialog">'+icon('add')+(isCustomer?' Добавить публикацию':' Добавить работу')+'</button>'+
     '<button class="profile-share" id="share-profile">Поделиться</button></div>':'';
   const shortcuts=editing?'<div class="round-shortcuts profile-shortcuts" aria-label="Разделы кабинета">'+
-    '<a href="#crew"><span class="shortcut-circle">'+icon('person')+'</span><span>Команда</span></a>'+
+    (isCustomer?'<a href="#new"><span class="shortcut-circle">'+icon('add')+'</span><span>Создать тендер</span></a>':'<a href="#crew"><span class="shortcut-circle">'+icon('person')+'</span><span>Команда</span></a>')+
     '<a href="#list"><span class="shortcut-circle">'+icon('folder')+'</span><span>Мои объекты</span></a></div>':'';
   if(selectedWork){
     const fallback=new URLSearchParams(params);
     fallback.delete('work');
     const posts=works.map((work,index)=>`<article class="work-post" ${work===selectedWork?'data-current-publication':''}>
       <div class="work-author"><span>${face}</span><div><strong>${esc(p.name||'Исполнитель')}</strong><small>@${esc(handle)}</small></div>
-        ${editing?'<button type="button" data-edit-work="'+index+'" aria-label="Редактировать работу" title="Редактировать работу">'+icon('edit')+'</button>':''}</div>
+        ${editing?'<button type="button" data-edit-work="'+index+'" aria-label="'+(isCustomer?'Редактировать публикацию':'Редактировать работу')+'" title="'+(isCustomer?'Редактировать публикацию':'Редактировать работу')+'">'+icon('edit')+'</button>':''}</div>
       <img class="post-image" ${work===selectedWork?'':'loading="lazy"'} ${work.width&&work.height?'width="'+work.width+'" height="'+work.height+'"':''} src="${esc(mediaUrl(work))}" alt="${esc(work.title)}">
       <div class="work-publication-copy"><h3>${esc(work.title)}</h3>
       ${work.sample?'<small>Демо · Пример работы</small>':''}${work.description?'<p>'+esc(work.description)+'</p>':''}</div>
@@ -125,8 +126,8 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   }
   const account=editing?'<a class="profile-account" data-view-key="profile-account" href="#'+(signedIn?'account':'login')+'">'+
     (signedIn?'Настройки аккаунта':'Войти или создать аккаунт')+'</a>':'';
-  show(null,'@'+handle,'<div class="work-profile">'+settings+(editing&&showSamples&&!signedIn?demoRoleSwitch(owner==='customer'?'customer':'worker'):'')+header+bio+
-    (owner==='customer'?'':actions+shortcuts+account+extra+sections)+'</div>',editing?'':back);
+  show(null,'@'+handle,'<div class="work-profile">'+settings+(editing&&showSamples&&!signedIn?demoRoleSwitch(isCustomer?'customer':'worker'):'')+header+bio+
+    actions+shortcuts+account+extra+sections+'</div>',editing?'':back);
   const description=document.querySelector('#profile-description');
   if(description){
     const toggle=document.querySelector('.bio-toggle');
@@ -176,7 +177,7 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
       const encoded=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});
       const cover=avatar?'<img class="face" src="'+await encoded(avatar.file)+'" alt="Аватар">':'';
       const gallery=await Promise.all(works.map(async w=>'<figure><img src="'+await encoded(w.file||await (await fetch(w.url)).blob())+'" alt=""><figcaption>'+(w.sample?'Демо · ':'')+esc(w.title)+(w.description?'<br>'+esc(w.description):'')+'</figcaption></figure>'));
-      const html='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(p.name||'Профиль')+' · Белхи</title><style>body{font:16px/1.4 system-ui;color:#172521;max-width:620px;margin:auto;padding:20px}.face{width:80px;height:80px;border-radius:50%;object-fit:cover}section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}figure{margin:0}figure img{width:100%;aspect-ratio:1;object-fit:cover}figcaption{font-size:13px;overflow-wrap:anywhere}</style><main>'+cover+'<h1>'+esc(p.name||'Заказчик')+'</h1>'+facts+'<p>@'+esc(handle)+'</p><p>'+esc([p.type,p.city].filter(Boolean).join(' · '))+'</p><p>'+esc(p.about||'')+'</p><p>'+esc((p.skills||[]).join(', '))+'</p><h2>Выполненные работы</h2><section>'+gallery.join('')+'</section></main></html>';
+      const html='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(p.name||'Профиль')+' · Белхи</title><style>body{font:16px/1.4 system-ui;color:#172521;max-width:620px;margin:auto;padding:20px}.face{width:80px;height:80px;border-radius:50%;object-fit:cover}section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}figure{margin:0}figure img{width:100%;aspect-ratio:1;object-fit:cover}figcaption{font-size:13px;overflow-wrap:anywhere}</style><main>'+cover+'<h1>'+esc(p.name||'Заказчик')+'</h1>'+facts+'<p>@'+esc(handle)+'</p><p>'+esc([p.type,p.city].filter(Boolean).join(' · '))+'</p><p>'+esc(p.about||'')+'</p><p>'+esc((p.skills||[]).join(', '))+'</p><h2>'+(isCustomer?'Публикации':'Выполненные работы')+'</h2><section>'+gallery.join('')+'</section></main></html>';
       const file=new File([html],'Белхи — профиль.html',{type:'text/html'});
       if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Профиль в Белхи'});return}
       const a=document.createElement('a');a.href=objectURL(file);a.download=file.name;a.click();notice('Карточка скачана. Файл можно отправить для просмотра.');
@@ -198,10 +199,10 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   if(add)add.onclick=()=>compose();
   function compose(work){
     const dialog=document.querySelector('#confirmation');
-    dialog.innerHTML=`<form id="add-photo"><div class="composer-head"><h2>${work?'Редактировать работу':'Новая работа'}</h2><button type="button" data-cancel aria-label="Закрыть">×</button></div>
+    dialog.innerHTML=`<form id="add-photo"><div class="composer-head"><h2>${work?(isCustomer?'Редактировать публикацию':'Редактировать работу'):(isCustomer?'Новая публикация':'Новая работа')}</h2><button type="button" data-cancel aria-label="Закрыть">×</button></div>
       <label class="photo-picker"><span>＋ Выбрать фотографию</span><input required name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      <label>Название работы<input required name="title" maxlength="120" placeholder="Например, монтаж кровли"></label>
-      <label>Описание <small>по желанию</small><textarea name="description" rows="2" maxlength="2000" placeholder="Что сделали на объекте?"></textarea></label>
+      <label>${isCustomer?'Название публикации':'Название работы'}<input required name="title" maxlength="120" placeholder="${isCustomer?'Например, фотографии участка':'Например, монтаж кровли'}"></label>
+      <label>Описание <small>по желанию</small><textarea name="description" rows="2" maxlength="2000" placeholder="${isCustomer?'Расскажите о фотографии или объекте':'Что сделали на объекте?'}"></textarea></label>
       <p role="alert" class="caption"></p><button class="primary publish">Опубликовать</button></form>`;
     const form=dialog.querySelector('form'), picker=form.elements.photo;
     if(work){

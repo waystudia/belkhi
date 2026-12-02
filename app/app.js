@@ -6,7 +6,7 @@ import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
 import {mountUnifiedCRM} from './unified-crm.js?v=20261202-1';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
-import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261119-tender-1';
+import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261202-customer-1';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261119-compact-2';
 import {crm,progress} from './crm.js?v=20261202-1';
 import {catalog} from './catalog.js';
@@ -143,19 +143,15 @@ function customerDetails(){
   const username=currentIdentity()?.username;
   return {p,username,savedHandle:username||accountStorage.getItem('belkhi-public-handle/customer')};
 }
-function customerProfile(){
+async function customerProfile(seq){
   const {p,savedHandle}=customerDetails();
-  const name=p.name|| (savedHandle?'@'+savedHandle:'Заказчик');
-  const type=p.type||'Частный заказчик';
-  show(null,'Профиль заказчика',(!currentAuth()&&demoMode()?demoRoleSwitch('customer'):'')+`<section class="customer-overview">
-    <div class="customer-identity"><span class="settings-avatar" aria-hidden="true">${esc(name.slice(0,1).toUpperCase())}</span>
-      <div><strong>${esc(name)}</strong>
-      ${savedHandle&&name!=='@'+savedHandle?'<small>@'+esc(savedHandle)+'</small>':''}
-      <small>${esc([type,p.city].filter(Boolean).join(' · '))}</small></div></div>
-    ${p.about?'<p class="customer-about">'+esc(p.about)+'</p>':''}
-    <div class="customer-actions">${link('customer?edit=1','Редактировать профиль','btn secondary')}
-      ${link('list','Мои объекты','btn')}</div>
-  </section>`, 'list');
+  const all=await records('readonly',store=>store.getAll());
+  if(seq!==generation)return;
+  const own=all.filter(t=>!t.manual&&ownsTender(t)&&!t.parentId).sort((a,b)=>b.created-a.created);
+  const objects=own.length?own.map(t=>tenderRow({...t,kind:t.title||t.kind},(t.winner==null?'offers/':'project/')+t.id,t.winner==null?'Отклики · '+bids(t).length:'В работе')).join(''):'<p class="muted">Здесь появятся ваши тендеры и объекты.</p>'+link('new','Создать тендер','btn primary');
+  const owner=!currentAuth()&&demoMode()?'customer/'+(p.id||'maria'):'customer';
+  const person={...p,name:p.name||(savedHandle?'@'+savedHandle:'Заказчик'),type:p.type||'Частный заказчик',handle:!currentAuth()&&demoMode()?'demo_'+(p.id||'maria'):savedHandle,objectCount:own.length};
+  await portfolio(person,owner,true,portfolioUI,'','',objects);
 }
 function editCustomerProfile(){
   const {p,username,savedHandle}=customerDetails();
@@ -884,15 +880,15 @@ async function render(){
     if(auth && !isAccountPage && accountDestination()==='start'){location.replace('#start');return}
     if(isAccountPage){accountScreen(page,accountUI,authError);return}
     if(!seeded)seeded=seed(records).catch(()=>{seeded=null});
-    if(['market','apply','list','offers','profile','project','sent','works','crm'].includes(page))await seeded;
-    if(auth&&['market','apply','list','offers','profile','project','sent','works','crm'].includes(page))await syncTenders(records);
+    if(['market','apply','list','offers','profile','project','sent','works','crm','customer'].includes(page))await seeded;
+    if(auth&&['market','apply','list','offers','profile','project','sent','works','crm','customer'].includes(page))await syncTenders(records);
     if(seq!==generation)return;
     if(page==='notifications'){await renderNotifications({...accountUI,isCurrent:()=>seq===generation});return;}
     if(workerPages.includes(page)){await workerScreen(page,id,params,seq);return}
     if(page==='customer'){
       if(!auth&&!demoMode()){location.replace('#worker'+(params.has('edit')?'?edit=1':''));return}
       if(params.has('edit'))editCustomerProfile();
-      else customerProfile();
+      else await customerProfile(seq);
       return;
     }
     if(page==='inbox'){location.replace('#list');return}
