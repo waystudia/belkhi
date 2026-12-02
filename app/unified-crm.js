@@ -25,7 +25,7 @@ export function mountUnifiedCRM(screen, { jobs, people, offers }) {
       location.hash = "crm/" + encodeURIComponent(e.data.id);
   };
   window.addEventListener("message", receive);
-  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope);
+  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261202-1";
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);
