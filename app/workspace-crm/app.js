@@ -62,18 +62,17 @@ const money = (value) => new Intl.NumberFormat("ru-RU").format(value) + " ₽";
 const project = (id) => state.projects.find((item) => item.id === id);
 const person = (id) => state.people.find((item) => item.id === id);
 const projectTasks = (id) => state.tasks.filter((task) => task.project === id);
-const date = (value) =>
-  new Intl.DateTimeFormat("ru-RU", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(value + "T12:00:00Z"));
-const fullDate = (value) =>
-  new Intl.DateTimeFormat("ru-RU", {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  }).format(new Date(value + "T12:00:00Z"));
+function validDue(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(value + "T12:00:00Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : null;
+}
+const date = (value) => validDue(value)
+  ? new Intl.DateTimeFormat("ru-RU", {day: "numeric", month: "short", timeZone: "UTC"}).format(new Date(value + "T12:00:00Z"))
+  : "Не указан";
+const fullDate = (value) => validDue(value)
+  ? new Intl.DateTimeFormat("ru-RU", {day: "numeric", month: "long", timeZone: "UTC"}).format(new Date(value + "T12:00:00Z"))
+  : "Не указан";
 const paths = {
   home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
   calendar: "M5 5h14v16H5zM8 2v6m8-6v6M5 10h14",
@@ -95,6 +94,45 @@ const icon = (name) =>
   '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="' +
   paths[name] +
   '"/></svg>';
+function safeThumbnail(value) {
+  if (typeof value !== "string" || !value) return "";
+  try {
+    const parsed = new URL(value, location.href);
+    return ["blob:", "http:", "https:"].includes(parsed.protocol) && parsed.origin === location.origin && !parsed.username && !parsed.password ? parsed.href : "";
+  } catch { return ""; }
+}
+function projectImage(item) {
+  const thumbnail = safeThumbnail(item.thumbnailUrl);
+  const image = typeof item.image === "string" && /^[a-z0-9_-]+$/i.test(item.image) ? item.image : "";
+  if (thumbnail || image)
+    return '<img src="' + esc(thumbnail || "../media/" + image + ".jpg") + '" alt="">';
+  const symbol = item.kind === "Электромонтаж" ? "file" : item.kind === "Фундамент" ? "board" : item.kind === "Отделочные работы" ? "photo" : "home";
+  return '<span class="object-placeholder" aria-label="Фото объекта не добавлено">' + icon(symbol) + '</span>';
+}
+function openSharedProject(id) {
+  const item = project(id);
+  if (!item?.cloud) return false;
+  remember();
+  if (parent !== window) parent.postMessage({type: "belkhi-crm-legacy", id: item.id}, location.origin);
+  else notify("Откройте общий объект через раздел «Работы» в Белхи.");
+  return true;
+}
+function sharedRouteProject(kind, id) {
+  if (["project", "edit-project"].includes(kind)) return id;
+  if (["task", "edit-task", "status"].includes(kind)) return state.tasks.find(task => task.id === id)?.project;
+  if (kind === "new-task") return projectFilter;
+  return "";
+}
+function sharedFormProject(form, data) {
+  if (["stage-form", "edit-project-form"].includes(form.id)) return form.dataset.id;
+  if (["comment-form", "status-form"].includes(form.id)) return state.tasks.find(task => task.id === form.dataset.id)?.project;
+  if (["assign-form", "assign-inline-form"].includes(form.id)) return state.tasks.find(task => task.id === data.task)?.project;
+  if (["task-form", "journal-form"].includes(form.id)) {
+    const existingId = location.hash.startsWith("#edit-task=") ? decodeURIComponent(location.hash.slice(11).split("?")[0]) : "";
+    return state.tasks.find(task => task.id === existingId)?.project || data.project;
+  }
+  return "";
+}
 const avatar = (id) => {
   const member = person(id);
   if (
@@ -317,7 +355,7 @@ function projectsView() {
       items
         .map(
           (p) => `<article class="object-card">
-      <button class="object-heading" data-project="${esc(p.id)}"><img src="../media/${esc(p.image)}.jpg" alt=""><span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(p.phase)}</span></span></button>
+      <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(p.phase)}</span></span></button>
       <span class="object-phase">${esc(p.phase)}</span>
       <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(person(p.manager)?.name || "Не назначен")}</span></button>
       <div class="object-progress">${progressBar(p.id)}</div>
@@ -694,6 +732,7 @@ function currentContent() {
   ]();
 }
 function render() {
+  const storageNote = state.projects.some(item => item.cloud) ? "План и отчёты общих объектов обновляются с сервера при открытии раздела. Нажмите на объект или задачу, чтобы продолжить работу с общим прогрессом. Локальные объекты, команда и документы хранятся в этом браузере." : "Данные сохраняются в этом браузере. Облачная синхронизация не подключена.";
   document.title = "Работы · Белхи";
   document.body.dataset.variant = "1";
   document.body.dataset.section = view;
@@ -749,7 +788,7 @@ function render() {
     esc(query) +
     '"></label></div><div id="work-content">' +
     currentContent() +
-    '</div><details class="crm-storage-note"><summary>Хранение данных</summary><p>Данные сохраняются в этом браузере. Облачная синхронизация не подключена.</p></details></main></div>';
+    '</div><details class="crm-storage-note"><summary>Хранение данных</summary><p>' + storageNote + '</p></details></main></div>';
   document.querySelector("#workspace-search").oninput = (e) => {
     query = e.target.value;
     renderContent();
@@ -818,6 +857,7 @@ function notify(message) {
   }, 3500);
 }
 function openPanel(kind, id = "", trigger, tab = "") {
+  if (openSharedProject(sharedRouteProject(kind, id))) return;
   remember();
   lastTrigger = trigger?.dataset.task
     ? '[data-task="' + trigger.dataset.task + '"]'
@@ -932,11 +972,9 @@ function projectPanel(item) {
   ];
   return (
     panelHeader(item.name) +
-    '<div class="detail-body"><div class="project-detail-intro"><img src="../media/' +
-    item.image +
-    '.jpg" alt="' +
-    esc(item.name) +
-    '"><div><small>' +
+    '<div class="detail-body"><div class="project-detail-intro">' +
+    projectImage(item) +
+    '<div><small>' +
     esc(item.place) +
     "</small><strong>" +
     esc(item.phase) +
@@ -1081,6 +1119,7 @@ function newDocumentForm() {
 function paintPanel() {
   const [route, param = ""] = location.hash.slice(1).split("=");
   const id = decodeURIComponent(param.split("?")[0]);
+  if (openSharedProject(sharedRouteProject(route, id))) { if (detail.open) detail.close(); return; }
   let body = "";
   if (route === "edit-task") {
     const task = state.tasks.find((item) => item.id === id);
@@ -1181,6 +1220,7 @@ function commitChange(message) {
   notify(message);
 }
 document.addEventListener("change", (event) => {
+  if (event.target.name === "project" && ["task-form", "journal-form"].includes(event.target.form?.id) && openSharedProject(event.target.value)) return;
   if (event.target.id === "plan-date") {
     if (event.target.value) day = event.target.value;
     renderContent();
@@ -1188,6 +1228,8 @@ document.addEventListener("change", (event) => {
   }
   if (event.target.dataset.taskCheck) {
     const t = state.tasks.find((t) => t.id === event.target.dataset.taskCheck);
+    if (t && openSharedProject(t.project)) {event.target.checked = !event.target.checked; return;}
+    if (!t) return;
     t.checklist[Number(event.target.dataset.index)].done = event.target.checked;
     if (!saveState()) state = readState();
     paintPanel();
@@ -1333,6 +1375,7 @@ document.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
   const data = Object.fromEntries(new FormData(form));
+  if (openSharedProject(sharedFormProject(form, data))) return;
   const id = crypto.randomUUID();
   const name = String(data.name || "").trim();
   if (await extraSubmit(form, data)) return;
@@ -1429,91 +1472,79 @@ window.addEventListener("storage", (event) => {
     render();
   }
 });
-async function initializeWorkspace() {
-  if (window.parent === window) return;
-  const input = await new Promise((resolve) => {
-    window.addEventListener("message", function receive(e) {
-      if (
-        e.source !== parent ||
-        e.origin !== location.origin ||
-        e.data?.type !== "belkhi-crm-init"
-      )
-        return;
-      window.removeEventListener("message", receive);
-      resolve(e.data);
-    });
-    parent.postMessage({ type: "belkhi-crm-ready" }, location.origin);
-  });
+function applyWorkspaceInput(input) {
   const saved = localStorage.getItem(storageKey);
-  if (!saved)
-    state = {
-      version: 1,
-      projects: [],
-      people: [],
-      tasks: [],
-      documents: [],
-      journal: [],
-    };
-  state.offers = input.offers || [];
+  if (!saved) state = {version: 1, projects: [], people: [], tasks: [], documents: [], journal: []};
+  state.offers = Array.isArray(input.offers) ? input.offers : [];
   state.imported ||= [];
   for (const member of input.people || [])
     if (!state.people.some((p) => p.id === member.id))
       state.people.push({
-        ...member,
-        role: member.job,
-        initials: member.name
-          .split(/\s+/)
-          .map((x) => x[0])
-          .slice(0, 2)
-          .join(""),
-        color: "green",
+        ...member, role: member.job,
+        initials: String(member.name || "").split(/\s+/).map(x => x[0]).slice(0, 2).join(""),
+        color: "green"
       });
   for (const item of input.jobs || []) {
-    if (state.imported.includes(item.id)) continue;
-    state.imported.push(item.id);
-    const phases = item.plan || [];
-    state.projects.push({
+    if (!item.cloud && state.imported.includes(item.id)) continue;
+    if (!state.imported.includes(item.id)) state.imported.push(item.id);
+    const phases = Array.isArray(item.plan) ? item.plan : [];
+    const currentPhase = phases.find(stage => !stage.tasks?.length || stage.tasks.some(task => !task.done));
+    const next = {
       id: item.id,
-      name: item.kind.replace(/^Демо · /, ""),
-      place: item.district || "",
-      image: item.photo || "site",
-      manager: "",
-      due: item.due || snapshotDate,
-      phase:
-        phases.find((x) => x.tasks?.some((t) => !t.done))?.name || "Подготовка",
-      budget: Number(item.budget) || 0,
-      legacy: true,
-      demo: !!item.demo,
-      stages: phases.map((x) => ({ id: x.id, name: x.name })),
-    });
+      name: item.title || String(item.kind || "Объект").replace(/^Демо · /, ""),
+      kind: item.kind || "", place: item.district || "",
+      image: item.photo || (item.cloud ? "" : "site"),
+      thumbnailUrl: safeThumbnail(item.thumbnailUrl), manager: "",
+      due: item.cloud ? validDue(item.due) : item.due || snapshotDate,
+      phase: item.cloud ? currentPhase?.name || (phases.length ? "План выполнен" : "План ещё не создан") : phases.find(x => x.tasks?.some(t => !t.done))?.name || "Подготовка",
+      budget: Number(item.cloud ? item.bids?.find(bid => bid.id === item.winner)?.price || item.budget : item.budget) || 0, legacy: true, cloud: !!item.cloud, demo: !!item.demo,
+      projectRevision: item.projectRevision,
+      stages: phases.map(stage => ({id: stage.id, name: stage.name}))
+    };
+    if (item.cloud) {
+      const existing = state.projects.findIndex(project => project.id === item.id);
+      state.projects = state.projects.filter(project => project.id !== item.id);
+      state.projects.splice(existing < 0 ? state.projects.length : existing, 0, next);
+      // Imported progress is a read-only mirror. Replace this project's old shadow only.
+      // Local people, documents and every other project's records remain untouched.
+      state.tasks = state.tasks.filter(task => task.project !== item.id);
+      state.journal = state.journal.filter(entry => entry.project !== item.id);
+    } else state.projects.push(next);
     for (const stage of phases)
       for (const task of stage.tasks || [])
         state.tasks.push({
-          ...task,
-          id: item.id + "/" + task.id,
-          legacyId: task.id,
-          project: item.id,
-          stage: stage.name,
-          status: task.done ? "done" : "planned",
-          assignee: task.assignee || "",
-          due: task.due || snapshotDate,
-          amount: Number(task.count) || 0,
-          time: "09:00",
+          ...task, id: item.id + "/" + task.id, legacyId: task.id, project: item.id,
+          cloud: !!item.cloud, stage: stage.name,
+          status: task.done ? "done" : item.cloud && Number(task.count) > 0 ? "doing" : "planned",
+          assignee: task.assignee || "", due: item.cloud ? validDue(task.due) : task.due || snapshotDate,
+          amount: Number(task.count) || 0, time: item.cloud ? task.time || "" : "09:00"
         });
-    for (const log of item.log || [])
+    for (const [index, log] of (item.log || []).entries())
       state.journal.push({
-        id: crypto.randomUUID(),
-        project: item.id,
-        text: log.text,
-        photo: /^data:image\/(jpeg|png|webp);base64,/.test(log.photo || "")
-          ? { url: log.photo, name: "Фото отчёта" }
-          : null,
-        at: new Date(log.at).toLocaleString("ru-RU"),
+        id: item.cloud ? item.id + "/log/" + index : crypto.randomUUID(),
+        project: item.id, cloud: !!item.cloud, text: log.text,
+        photo: /^data:image\/(jpeg|png|webp);base64,/.test(log.photo || "") ? {url: log.photo, name: "Фото отчёта"} : null,
+        at: Number.isFinite(new Date(log.at).getTime()) ? new Date(log.at).toLocaleString("ru-RU") : "Дата не указана"
       });
   }
-  if (!activeTasks().some((t) => t.status === boardFilter))
-    boardFilter = "planned";
+  state.imported = [...new Set(state.imported)];
+  if (!activeTasks().some(task => task.status === boardFilter)) boardFilter = "planned";
   saveState();
+}
+async function initializeWorkspace() {
+  if (window.parent === window) return;
+  let initialized = false;
+  const input = await new Promise(resolve => {
+    window.addEventListener("message", function receive(e) {
+      if (e.source !== parent || e.origin !== location.origin || e.data?.type !== "belkhi-crm-init") return;
+      if (!initialized) {initialized = true; resolve(e.data); return;}
+      applyWorkspaceInput(e.data);
+      render();
+      paintPanel();
+    });
+    parent.postMessage({type: "belkhi-crm-ready"}, location.origin);
+  });
+  applyWorkspaceInput(input);
 }
 function inputFile(label, name, accept) {
   return (
@@ -1579,7 +1610,7 @@ function taskDetail(t) {
 function assignmentForm(id = "", inline = false) {
   const available = state.tasks.filter(
     (t) =>
-      t.status !== "done" && (!projectFilter || t.project === projectFilter),
+      t.status !== "done" && !project(t.project)?.cloud && (!projectFilter || t.project === projectFilter),
   );
   return `<form class="assignment-form" id="${inline ? "assign-inline-form" : "assign-form"}"><label>Задача<select name="task" required aria-label="Задача">${available.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} · ${esc(project(t.project)?.name)}</option>`).join("")}</select></label><label>Ответственный<select name="assignee" required aria-label="Ответственный">${options(state.people, id)}</select></label><label>Срок выполнения<input type="date" name="due" value="${day}" required></label><button class="primary" ${!available.length || !state.people.length ? "disabled" : ""}>Назначить задачу</button>${!available.length ? '<p class="form-note">Сначала создайте задачу для объекта.</p>' : ""}</form>`;
 }

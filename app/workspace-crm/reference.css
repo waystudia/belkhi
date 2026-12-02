@@ -1841,3 +1841,9 @@ body[data-section="day"] .search-row {
     display: none;
   }
 }
+
+/* A missing object photo is a category placeholder, never an unrelated construction photo. */
+.object-placeholder{display:inline-flex!important;align-items:center;justify-content:center;flex:none;width:58px;height:62px;border-radius:6px;background:#e8eee8;color:#49664f}
+.object-placeholder>.icon{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6}
+.project-detail-intro>.object-placeholder{width:90px;height:90px;min-width:90px}
+@media(max-width:799px){.object-heading>.object-placeholder{width:78px;height:74px}}

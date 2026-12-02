@@ -1,14 +1,17 @@
-import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261127-admin-1';
+import {saveProjectProgress} from './project-cloud.js';
+import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js';
+import {syncAccountProfiles,saveAccountProfile} from './profile-cloud.js';
+import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js';
 import {mountUnifiedCRM} from './unified-crm.js?v=20261111-crm-1';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261119-tender-1';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261119-compact-2';
-import {crm,progress} from './crm.js';
+import {crm,progress} from './crm.js?v=20261202-1';
 import {catalog} from './catalog.js';
 import {seed} from './demo.js';
-import {accountDestination, currentAuth, currentIdentity, isOwner, registrationStep, restoreAuth, watchSession} from './auth.js';
+import {api, accountDestination, currentAuth, currentIdentity, isOwner, registrationStep, restoreAuth, watchSession} from './auth.js';
 import {accountScreen, demoMode} from './account.js?v=20261109-1';
 import {registrationPages, registrationScreen} from './registration.js';
 import {accountKey, accountStorage, initializeAccountStorage} from './account-storage.js';
@@ -23,7 +26,10 @@ catch (error) { authError = error.message; }
 if(currentAuth()) sessionStorage.removeItem('belkhi-demo-session');
 else if(!authError) sessionStorage.setItem('belkhi-demo-session','1');
 initializeAccountStorage();
+let profileSyncWarning='';
+try{await syncAccountProfiles(accountStorage);}catch{profileSyncWarning='Не удалось загрузить профиль с сервера. Проверьте подключение и обновите страницу.';}
 watchSession();
+initializeNotifications();
 const screen = document.querySelector('#screen');
 const dialog = document.querySelector('dialog');
 const roles = ['Создание тендера', 'Отклики', 'Профиль исполнителя', 'Мой объект'];
@@ -185,7 +191,9 @@ document.addEventListener('submit',async e=>{
       if(id==='customer-form'){
         const handle=data.get('handle').trim().toLowerCase();
         if(!/^[a-z0-9._]{3,30}$/.test(handle))throw Error('Проверьте ник профиля: используйте латиницу, цифры, точку или подчёркивание.');
-        accountStorage.setItem('belkhi-customer-profile',JSON.stringify({name,type:data.get('type'),city:data.get('city').trim(),about:data.get('about').trim()}));
+        let profile={name,type:data.get('type'),city:data.get('city').trim(),about:data.get('about').trim(),handle};
+        if(currentAuth()){profile=await saveAccountProfile('customer',profile);await api('/auth/v1/user',{method:'PUT',body:{data:{display_name:name}}});await restoreAuth();profileSyncWarning='';}
+        accountStorage.setItem('belkhi-customer-profile',JSON.stringify(profile));
         accountStorage.setItem('belkhi-public-handle/customer',handle);
       }
       else{
@@ -209,7 +217,8 @@ function show(step,title,body,back=''){
   document.querySelector('.rail h2').textContent='От заявки до стройки';
   const toggle=document.querySelector('#switch-role');
   toggle.hidden=!currentAuth() || page==='worker';
-  toggle.textContent=currentAuth()?'Аккаунт':'Войти';
+  toggle.innerHTML=icon('person')+'<span>'+(currentAuth()?'Аккаунт':'Войти')+'</span>';
+  toggle.setAttribute('aria-label',currentAuth()?'Настройки аккаунта':'Войти');
   toggle.href=currentAuth()?'#account':'#login';
   document.querySelector('.brand').href=currentAuth()?'#'+accountDestination():demoMode()?'#market':'#login';
   document.querySelector('#bottom-nav').hidden=document.body.dataset.surface!=='app';
@@ -222,6 +231,8 @@ function show(step,title,body,back=''){
   screen.innerHTML=heading+(['market','list','customer','worker'].includes(page)?demoSelector():'')+body;
   document.querySelector('#steps').innerHTML=steps.map((v,i)=>'<li class="'+(i===step?'active':'')+'"><span class="num">'+(i+1)+'</span>'+v+'</li>').join('');
   document.title=title+' · Белхи';
+  void syncNotificationBadge({enabled:document.body.dataset.surface==='app'});
+  if(profileSyncWarning&&['customer','worker'].includes(page))notice(profileSyncWarning);
 }
 let disposeTenderWizard;
 function form(){
@@ -279,10 +290,13 @@ async function profile(t,p,tab,filter){
   await portfolio(person,p.demo?'demo/'+p.id:p.id,false,portfolioUI,terms,'offers/'+t.id+'?tab='+encodeURIComponent(filter));
 }
 function project(t,tab){
-  const p=bidById(t,t.winner);const stages=t.kind==='Строительство дома'?['Подготовительные работы','Фундамент','Коробка дома','Кровля','Отделочные работы']:['Подготовительные работы',t.kind,'Приёмка работ'];
+  const p=bidById(t,t.winner), stages=t.kind==='Строительство дома'?['Подготовительные работы','Фундамент','Коробка дома','Кровля','Отделочные работы']:['Подготовительные работы',t.kind,'Приёмка работ'];
   const team='<div class="info">'+avatar(p)+'<div><strong>'+esc(p.name)+'</strong><span>'+esc(p.type)+' · Исполнитель выбран</span></div></div>';
   const files=(t.files||[]).map(f=>'<a class="project" download="'+esc(f.name)+'" href="'+objectURL(f)+'">'+esc(f.name)+' ↓</a>').join('')||'<p class="muted">Файлы к тендеру не прикреплены.</p>';
-  show(3,'Мой объект','<div class="info">'+img('house')+'<div><strong>'+esc(t.kind)+'</strong><div class="meta">'+esc(t.district)+'</div><span class="tag">В работе</span></div></div>'+tabs(['Этапы','Команда','Документы'],tab)+(tab==='Команда'?team:tab==='Документы'?files:t.plan?.length?t.plan.map(s=>'<div class="stage"><b>'+esc(s.name)+'</b><span>'+progress([s]).done+' / '+s.tasks.length+' задач</span></div>').join(''):stages.map((s,i)=>'<div class="stage"><span class="num">'+(i+1)+'</span><div><b>'+s+'</b><div class="meta">Запланировано</div></div></div>').join(''))+'<h3>Условия заказа</h3><div class="summary"><b>'+esc(p.name)+'</b><br>'+money(p.price)+' · '+esc(p.period)+'<br>'+esc(p.terms)+'</div><p>'+esc(t.description)+'</p>','list');
+  const plan=t.plan?.length?t.plan.map(stage=>'<details class="fold customer-project-stage"><summary><b>'+esc(stage.name)+'</b><span>'+progress([stage]).done+' / '+stage.tasks.length+' задач</span></summary><div>'+stage.tasks.map(task=>'<div class="stage"><div><b>'+esc(task.name)+'</b><div class="meta">'+(task.type==='Количество'?esc(task.count+' / '+task.target+' '+task.unit)+' · ':'')+(task.done?'Выполнено':'В работе')+'</div></div></div>').join('')+'</div></details>').join(''):stages.map((name,i)=>'<div class="stage"><span class="num">'+(i+1)+'</span><div><b>'+name+'</b><div class="meta">Запланировано</div></div></div>').join('');
+  const log=(t.log||[]).slice().reverse().map(entry=>'<article class="project-log-entry"><time>'+esc(new Date(entry.at).toLocaleString('ru-RU'))+'</time><p>'+esc(entry.text)+'</p>'+(/^data:image\/(jpeg|png|webp);base64,/.test(entry.photo||'')?'<a href="'+esc(entry.photo)+'" download="Фотоотчёт"><img src="'+esc(entry.photo)+'" alt="Фотоотчёт по задаче" loading="lazy"></a>':'')+'</article>').join('')||'<p class="muted">Здесь появятся этапы, задачи и отчёты выбранного исполнителя.</p>';
+  const cover=tenderMedia(t).find(file=>file.image),projectCover=cover?'<img src="'+esc(cover.url)+'" alt="Фото объекта">':'<span class="avatar">'+icon('tools')+'</span>';
+  show(3,'Мой объект','<div class="info">'+projectCover+'<div><strong>'+esc(t.title||t.kind)+'</strong><div class="meta">'+esc(t.district)+'</div><span class="tag">В работе</span></div></div>'+tabs(['Этапы','Команда','Документы','Журнал'],tab)+(tab==='Команда'?team:tab==='Документы'?files:tab==='Журнал'?log:plan)+'<h3>Условия заказа</h3><div class="summary"><b>'+esc(p.name)+'</b><br>'+money(p.price)+' · '+esc(p.period)+'<br>'+esc(p.terms)+'</div><p>'+esc(t.description)+'</p>','list');
 }
 const profileKey='belkhi-specialist-v1';
 function portfolioOwner(){
@@ -712,6 +726,7 @@ async function workerScreen(page,id,params,seq){
   }
   if(page==='crew'){crewScreen(p);return}
   if(page==='works'){
+    if(!currentAuth()&&demoMode()){
     const demoId='crm-demo-'+p.id;
     if(!await records('readonly',s=>s.get(demoId))){
       const plan=[{id:'prep',name:'Подготовка',tasks:[{id:'mark',name:'Разметить участок',type:'Галочка',done:true,assignee:'',due:''}]},{id:'base',name:'Фундамент',tasks:[{id:'rebar',name:'Связать арматуру',type:'Количество',count:40,target:100,unit:'м',done:false,assignee:'',due:''},{id:'pour',name:'Залить бетон',type:'Галочка',done:false,assignee:'',due:''}]}];
@@ -721,13 +736,14 @@ async function workerScreen(page,id,params,seq){
     if(!await records('readonly',s=>s.get(secondId))){
       await records('readwrite',s=>s.put({id:secondId,kind:'Демо · Отделка квартиры',district:'Цоци-Юрт',period:'3 недели',budget:240000,photo:'room',manual:true,demo:true,winner:p.id,created:1,plan:[{id:'finish',name:'Чистовая отделка',tasks:[{id:'paint',name:'Покрасить стены',type:'Галочка',done:true,assignee:'',due:''},{id:'floor',name:'Уложить пол',type:'Количество',count:30,target:60,unit:'м²',done:false,assignee:'',due:''}]}],log:[{at:Date.now(),text:'Демо · Стены покрашены. Напольное покрытие уложено на 30 м².'}]}));
     }
+    }
     const all=await records('readonly',s=>s.getAll());if(seq!==generation)return;
-    const sorted=all.sort((a,b)=>b.created-a.created);
+    const sorted=all.filter(t=>!currentAuth()||!t.demo).sort((a,b)=>b.created-a.created);
     const jobs=sorted.filter(t=>String(t.winner)===p.id);
     const offers=sorted.filter(t=>myBid(t,p)&&String(t.winner)!==p.id);
     show(null,'Работы','');
     screen.classList.add('unified-crm-host');
-    mountUnifiedCRM(screen,{jobs,people:teamMembers(p),offers:offers.map(t=>({id:t.id,name:t.kind,status:t.winner==null?'На рассмотрении':'Тендер закрыт'}))});
+    mountUnifiedCRM(screen,{jobs:jobs.map(job=>({...job,thumbnailUrl:tenderMedia(job).find(file=>file.image)?.url||''})),people:teamMembers(p),offers:offers.map(t=>({id:t.id,name:t.kind,status:t.winner==null?'На рассмотрении':'Тендер закрыт'}))});
     return;
   }
   if(page==='market'){const all=await records('readonly',s=>s.getAll());if(seq===generation)market(all,p,params);return}
@@ -736,7 +752,7 @@ async function workerScreen(page,id,params,seq){
   current=t;
   if(page==='apply'&&ownsTender(t)){location.replace('#offers/'+t.id);return}
   if(page==='buyer'){location.replace('#works');return}
-  if(page==='crm'){if(t.winner!==p.id){location.replace('#works');return}crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel,objectURL});
+  if(page==='crm'){if(t.winner!==p.id){location.replace('#works');return}crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel,objectURL,persistProject:async now=>{const saved=await saveProjectProgress(now);return {...now,plan:saved.plan,log:saved.log,projectRevision:saved.revision};}});
     const children=(await records('readonly',s=>s.getAll())).filter(child=>child.parentId===t.id);
     if(seq!==generation)return;
     screen.insertAdjacentHTML('beforeend','<h3>Субподряд</h3>'+link('new?parent='+encodeURIComponent(t.id),'＋ Нанять на часть работ','btn secondary pill')+children.map(child=>tenderRow(child,(child.winner==null?'offers/':'project/')+child.id,child.winner==null?'Сравнить отклики · '+bids(child).length:'В работе')).join(''));return}
@@ -792,7 +808,9 @@ document.addEventListener('submit',async event=>{
       if(skills.filter(skill=>!kinds.some(kind=>searchKey(kind)===searchKey(skill))).length>12)throw Error('Можно добавить до 12 своих специализаций.');
       const [city]=splitPlaces(value('areas'));
       if(!skills.length||!value('name')||!city)throw Error('Укажите имя, место работы и хотя бы одну специальность.');
-      accountStorage.setItem(profileKey,JSON.stringify({id:myProfile()?.id||portfolioOwner(),name:value('name'),city,years:value('years'),areas:value('areas'),about:value('about'),type:workerType(value('type'))||'Частный мастер',skills}));
+      let profile={id:myProfile()?.id||portfolioOwner(),name:value('name'),city,years:value('years'),areas:value('areas'),about:value('about'),type:workerType(value('type'))||'Частный мастер',skills};
+      if(currentAuth()){profile=await saveAccountProfile('worker',profile);await api('/auth/v1/user',{method:'PUT',body:{data:{display_name:profile.name}}});await restoreAuth();profileSyncWarning='';}
+      accountStorage.setItem(profileKey,JSON.stringify(profile));
       const tender=route().params.get('tender');
       const target=tender&&/^[a-z0-9-]+$/i.test(tender)?'#apply/'+tender:'#worker';
       if(!finishWorkspaceEdit(target))await render();
@@ -866,9 +884,10 @@ async function render(){
     if(auth && !isAccountPage && accountDestination()==='start'){location.replace('#start');return}
     if(isAccountPage){accountScreen(page,accountUI,authError);return}
     if(!seeded)seeded=seed(records).catch(()=>{seeded=null});
-    if(['market','apply','list','offers','profile','project','sent'].includes(page))await seeded;
-    if(auth&&['market','apply','list','offers','profile','project','sent'].includes(page))await syncTenders(records);
+    if(['market','apply','list','offers','profile','project','sent','works','crm'].includes(page))await seeded;
+    if(auth&&['market','apply','list','offers','profile','project','sent','works','crm'].includes(page))await syncTenders(records);
     if(seq!==generation)return;
+    if(page==='notifications'){await renderNotifications({...accountUI,isCurrent:()=>seq===generation});return;}
     if(workerPages.includes(page)){await workerScreen(page,id,params,seq);return}
     if(page==='customer'){
       if(!auth&&!demoMode()){location.replace('#worker'+(params.has('edit')?'?edit=1':''));return}

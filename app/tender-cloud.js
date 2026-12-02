@@ -1,3 +1,4 @@
+import {loadProjectProgress} from './project-cloud.js';
 import {api, currentAuth} from './auth.js';
 const publicFields = ['title','kind','subtype','district','description','budget','period','params','start','startDate','locationNote','photo','parentId'];
 const detailFields = data => Object.fromEntries(publicFields.filter(key => data[key] !== undefined).map(key => [key,data[key]]));
@@ -32,9 +33,17 @@ export async function chooseTenderBid(t,winner) {
 }
 export async function syncTenders(records) {
   if (!currentAuth()) return;
-  const [tenders,offers] = await Promise.all([
-    api('/rest/v1/belkhi_tenders?select=*'),api('/rest/v1/belkhi_tender_bids?select=*')
+  const cached=await records('readonly',store=>store.getAll());
+  const cachedById=new Map((cached||[]).filter(t=>t.cloud).map(t=>[t.id,t]));
+  const [metadata,offers,projects] = await Promise.all([
+    api('/rest/v1/belkhi_tenders?select=id,owner_id,winner,created_at'),
+    api('/rest/v1/belkhi_tender_bids?select=*'),loadProjectProgress()
   ]);
+  const missing=metadata.filter(t=>!cachedById.has(t.id)&&!t.details).map(t=>t.id);
+  const details=missing.length?await api('/rest/v1/belkhi_tenders?id=in.('+missing.join(',')+')&select=*'):[];
+  const detailById=new Map(details.map(t=>[t.id,t.details]));
+  const projectById=new Map(projects.map(t=>[t.tender_id,t]));
+  const tenders=metadata.map(t=>({...t,details:t.details||detailById.get(t.id)}));
   await records('readwrite',store=>{
     const ids = new Set(tenders.map(t=>t.id));
     const cursor = store.openCursor();
@@ -45,7 +54,9 @@ export async function syncTenders(records) {
         const bids = offers.filter(b=>b.tender_id===row.id).map(b=>({
           ...b.profile,id:b.performer_id,price:b.price,period:b.period,terms:b.terms,demo:false
         }));
-        store.put({...req.result,...detailFields(row.details),files:decodeFiles(row.details.files),
+        const shared=projectById.get(row.id);
+        const project=shared?{plan:shared.plan,log:shared.log,projectRevision:shared.revision}:{};
+        store.put({...req.result,...(row.details?detailFields(row.details):{}),...project,files:row.details?decodeFiles(row.details.files):(req.result?.files||[]),
           id:row.id,created:Date.parse(row.created_at),cloud:true,ownerAccount:row.owner_id,
           winner:row.winner,bids,catalogBids:[],demo:false,localDemo:false});
       };

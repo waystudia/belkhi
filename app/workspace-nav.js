@@ -40,7 +40,7 @@ export function openWorkspaceLink(event, link) {
     else location.replace(link.hash);
     return;
   }
-  if (!link.matches('#screen a, #bottom-nav a, #workspace-saved, #switch-role')) return;
+  if (!link.matches('#screen a, #bottom-nav a, #workspace-saved, #notifications-link, #switch-role')) return;
   const target = link.hash;
   if (target === '#admin' || target === '#catalog') return;
   event.preventDefault();
@@ -93,7 +93,7 @@ export function restoreWorkspace() {
   if (bid && snapshot.openBid) bid.open = true;
   const bio = root.querySelector('.bio-toggle');
   if (bio && snapshot.openBio && bio.getAttribute('aria-expanded') === 'false') bio.click();
-  const link = [...document.querySelectorAll('#screen a, #screen button[data-view-key], #bottom-nav a, #workspace-saved, #switch-role')]
+  const link = [...document.querySelectorAll('#screen a, #screen button[data-view-key], #bottom-nav a, #workspace-saved, #notifications-link, #switch-role')]
     .find(node => (node.dataset.viewKey || node.getAttribute('href')) === snapshot.focus);
   link?.focus({preventScroll: true});
   window.scrollTo(0, snapshot.scroll);

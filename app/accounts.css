@@ -229,3 +229,5 @@ body[data-surface="account"] main:has(.registration) h1 {
 @media (max-width: 560px) and (prefers-color-scheme: dark) {
   body[data-surface="account"] main:has(.registration) { background: var(--account-frame); }
 }
+
+.registration-code{margin:20px 0 10px}.registration-code summary{color:var(--green);cursor:pointer;font-size:14px;min-height:40px;display:flex;align-items:center}.registration-code input{margin-top:8px}.registration:has(.registration-code:not([open])) #registration-form>button[type=submit]{display:none}.registration-mailbox{margin-top:8px;text-decoration:none}

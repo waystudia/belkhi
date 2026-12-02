@@ -1,4 +1,4 @@
-import {api as cloudAPI,currentAuth,signOut} from './auth.js';
+import {api as cloudAPI,currentAuth,restoreAuth,signIn,signOut} from './auth.js';
 import {catalog} from './catalog.js';
 import {renderAdminAccounts,restoreAdminAccountsNavigation} from './admin-accounts.js';
 import {createAdminPreviewAPI,resetAdminPreview,previewAdminId} from './admin-preview-data.js';
@@ -18,6 +18,30 @@ const money=value=>new Intl.NumberFormat('ru-RU').format(Number(value)||0)+' ₽
 const badge=(value,kind='muted')=>`<span class="ad-badge ad-badge-${kind}">${value}</span>`;
 const scope=()=>currentAuth()?.user?.id||'admin-preview';
 const routeKey=hash=>hash.split('?')[0]+'|'+(new URLSearchParams(hash.split('?')[1]).get('record')||'');
+
+const previewProfileKey='belkhi-admin-preview-profile-v1';
+const preferenceDefaults={density:'comfortable',start:'overview'};
+const preferenceSections=['overview','users','customers','specialists','tenders','objects','responses','moderation','journal'];
+function profileStorage(preview){return preview?sessionStorage:localStorage;}
+function preferenceKey(preview){return preview?previewProfileKey:'belkhi-admin-preferences/'+scope();}
+function readAdminPreferences(preview){
+ try{
+  const saved=JSON.parse(profileStorage(preview).getItem(preferenceKey(preview))||'{}');
+  return {...preferenceDefaults,density:saved.density==='compact'?'compact':'comfortable',
+   start:preferenceSections.includes(saved.start)?saved.start:'overview',
+   ...(preview&&typeof saved.display_name==='string'?{display_name:saved.display_name.slice(0,90)}:{})};
+ }catch{return {...preferenceDefaults};}
+}
+function saveAdminPreferences(preview,values){
+ const value={...readAdminPreferences(preview),...values};
+ profileStorage(preview).setItem(preferenceKey(preview),JSON.stringify(value));
+ return value;
+}
+function adminName(preview,preferences){return preview?preferences.display_name||'Администратор Белхи':currentAuth()?.user?.user_metadata?.display_name||'Администратор Белхи';}
+function readableBrowser(){
+ const ua=navigator.userAgent;
+ return /Edg\//.test(ua)?'Microsoft Edge':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Google Chrome':/Safari\//.test(ua)?'Safari':'Этот браузер';
+}
 
 export function restoreAdminNavigation(){
  if(restoreAdminAccountsNavigation?.())return true;
@@ -51,17 +75,19 @@ function bindAdminNavigation(root,prefix,rerender){
 }
 export async function adminPanel({id,params,show,notice,esc,isCurrent,preview=false,render}){
  const prefix=preview?'#admin-preview':'#admin';
+ const preferences=readAdminPreferences(preview);
+ const displayName=adminName(preview,preferences);
  const legacySection=params.get('section');
- const panel=sections.some(([key])=>key===params.get('panel'))?params.get('panel'):legacySection?(legacySection==='Пароль'?'settings':'demo'):params.get('view')==='journal'?'journal':id?'users':'overview';
+ const panel=sections.some(([key])=>key===params.get('panel'))?params.get('panel'):legacySection?(legacySection==='Пароль'?'settings':'demo'):params.get('view')==='journal'?'journal':id?'users':preferences.start;
  const tab=params.get('tab')||(legacySection==='Пароль'?'security':'');
  const title=sections.find(([key])=>key===panel)[1];
  const href=(page,extra={})=>prefix+'?'+new URLSearchParams({panel:page,...extra});
  const request=preview?previewAPI:(action,fields={})=>cloudAPI('/functions/v1/belkhi-moderation',{method:'POST',body:{...fields,action}});
- show(null,title,`<div class="admin-workspace"><nav class="ad-sidebar" aria-label="Панель администратора"><strong class="ad-sidebar-title">Управление Белхи</strong>${sections.map(([key,label,symbol])=>`<a href="${href(key)}" ${panel===key?'aria-current="page"':''}>${icon(symbol)}<span>${label}</span></a>`).join('')}<div class="ad-sidebar-bottom"><a href="#market">${icon('arrow')}<span>Открыть сайт</span></a><a href="${preview?'#admin':href('settings',{tab:'access'})}">${preview?'Войти как администратор':'Мой доступ'}</a></div></nav><section class="ad-main"><div class="ad-page-header"><div><h1>${esc(title)}</h1><p>${preview?'Демонстрационная панель':'Рабочая панель администратора'}</p></div><button class="ad-button ad-mobile-menu" type="button" aria-expanded="false" aria-controls="ad-mobile-nav">Разделы ${icon('filter')}</button><a class="ad-button ad-button-ghost ad-preview-link" href="${preview?'#admin': '#admin-preview'}">${preview?'Рабочая панель':'Посмотреть демо'}</a></div><nav id="ad-mobile-nav" class="ad-mobile-nav" aria-label="Разделы панели" hidden>${sections.map(([key,label])=>`<a href="${href(key)}" ${panel===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>${preview?'<div class="ad-preview-note"><strong>Тестовые данные.</strong> Изменения доступны только в этой вкладке и не затрагивают пользователей. <button class="ad-inline-button" id="ad-reset-preview" type="button">Сбросить</button></div>':''}<div id="ad-content"><div class="ad-loading" role="status">Загружаем ${esc(title.toLowerCase())}…</div></div></section></div>`);
+ show(null,title,`<div class="admin-workspace" data-ad-density="${preferences.density}"><nav class="ad-sidebar" aria-label="Панель администратора"><strong class="ad-sidebar-title">Управление Белхи</strong>${sections.map(([key,label,symbol])=>`<a href="${href(key)}" ${panel===key?'aria-current="page"':''}>${icon(symbol)}<span>${label}</span></a>`).join('')}<div class="ad-sidebar-bottom"><a class="ad-admin-identity" href="${href('settings',{tab:'profile'})}"><span class="ad-admin-avatar" aria-hidden="true">${esc(displayName.slice(0,1).toUpperCase())}</span><span><strong>${esc(displayName)}</strong><small>Профиль администратора</small></span></a><a href="#market">${icon('arrow')}<span>Открыть сайт</span></a><a href="${preview?'#admin':href('settings',{tab:'access'})}">${preview?'Войти как администратор':'Мой доступ'}</a></div></nav><section class="ad-main"><div class="ad-page-header"><div><h1>${esc(title)}</h1><p>${preview?'Демонстрационная панель':'Рабочая панель администратора'}</p></div><button class="ad-button ad-mobile-menu" type="button" aria-expanded="false" aria-controls="ad-mobile-nav">Разделы ${icon('filter')}</button><a class="ad-button ad-button-ghost ad-preview-link" href="${preview?'#admin': '#admin-preview'}">${preview?'Рабочая панель':'Посмотреть демо'}</a></div><nav id="ad-mobile-nav" class="ad-mobile-nav" aria-label="Разделы панели" hidden>${sections.map(([key,label])=>`<a href="${href(key)}" ${panel===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>${preview?'<div class="ad-preview-note"><strong>Тестовые данные.</strong> Изменения доступны только в этой вкладке и не затрагивают пользователей. <button class="ad-inline-button" id="ad-reset-preview" type="button">Сбросить</button></div>':''}<div id="ad-content"><div class="ad-loading" role="status">Загружаем ${esc(title.toLowerCase())}…</div></div></section></div>`);
  const root=document.querySelector('#ad-content');
  const mobile=document.querySelector('.ad-mobile-menu');
  mobile.onclick=()=>{const nav=document.querySelector('#ad-mobile-nav');nav.hidden=!nav.hidden;mobile.setAttribute('aria-expanded',String(!nav.hidden));};
- document.querySelector('#ad-reset-preview')?.addEventListener('click',()=>{resetAdminPreview();notice('Тестовые данные сброшены.');void render();});
+ document.querySelector('#ad-reset-preview')?.addEventListener('click',()=>{resetAdminPreview();try{sessionStorage.removeItem(previewProfileKey);}catch{}notice('Тестовые данные сброшены.');void render();});
  bindAdminNavigation(root,prefix,render);
  const tabs=(items,current,section=panel)=>`<nav class="ad-tabs" aria-label="Вкладки ${esc(title)}">${items.map(([key,label])=>`<a class="ad-tab" href="${href(section,{tab:key})}" ${current===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`;
  const empty=(heading,copy)=>`<div class="ad-empty"><h2>${heading}</h2><p>${copy}</p></div>`;
@@ -94,7 +120,7 @@ export async function adminPanel({id,params,show,notice,esc,isCurrent,preview=fa
   }
   const status=panel==='objects'?'in_progress':params.get('status')||(['open','in_progress'].includes(tab)?tab:'');
   const rows=await request('tenders',{search:params.get('q')||'',status,page});if(!isCurrent())return;
-  root.innerHTML=(panel==='objects'?'<p class="ad-muted">Объекты, где заказчик выбрал исполнителя. Этапы и задачи локальной CRM пока не синхронизируются с панелью.</p>':panel==='responses'?'<p class="ad-muted">Сводка откликов по тендерам. Содержание предложений видит заказчик, а специалист — только собственное предложение.</p>':tabs([['all','Все тендеры'],['open','Принимают отклики'],['in_progress','Исполнитель выбран']],status||'all'))+
+  root.innerHTML=(panel==='objects'?'<p class="ad-muted">Объекты, где заказчик выбрал исполнителя. Общий план и отчёты доступны заказчику и выбранному исполнителю; в админке виден только статус объекта.</p>':panel==='responses'?'<p class="ad-muted">Сводка откликов по тендерам. Содержание предложений видит заказчик, а специалист — только собственное предложение.</p>':tabs([['all','Все тендеры'],['open','Принимают отклики'],['in_progress','Исполнитель выбран']],status||'all'))+
    `<form class="ad-search-form" id="ad-tender-search"><label class="ad-field">Поиск тендера<input class="ad-input" name="q" type="search" maxlength="150" placeholder="Название, город или ID" value="${esc(params.get('q')||'')}"></label><button class="ad-button ad-button-primary" type="submit">Найти</button></form>`+
    (rows.length?`<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Тендер</th><th>Бюджет</th><th>Отклики</th><th>Статус</th><th>Опубликован</th></tr></thead><tbody>${rows.slice(0,30).map(t=>`<tr><td data-label="Тендер"><a class="ad-record-title" data-ad-detail href="${href(panel,{record:t.id,returnTo:location.hash})}">${esc(t.title||t.kind)}</a><small>${esc(t.district)} · ${esc(t.kind)}</small></td><td data-label="Бюджет">${money(t.budget)}</td><td data-label="Отклики">${t.bid_count}</td><td data-label="Статус">${badge(t.status==='open'?'Приём откликов':'В работе',t.status==='open'?'success':'muted')}</td><td data-label="Опубликован">${esc(date(t.created_at))}</td></tr>`).join('')}</tbody></table></div>`:empty(params.get('q')?'Тендеры не найдены':panel==='objects'?'Объектов пока нет':'Тендеров пока нет',params.get('q')?'Измените запрос или сбросьте фильтры.':'Новые записи появятся после публикации и выбора исполнителя заказчиком.'))+paging(rows);
   root.querySelector('form').onsubmit=event=>{event.preventDefault();const next=new URLSearchParams(params);next.set('panel',panel);next.delete('p');const q=new FormData(event.target).get('q').trim();if(q)next.set('q',q);else next.delete('q');location.hash=prefix+'?'+next;};return;
@@ -128,15 +154,72 @@ export async function adminPanel({id,params,show,notice,esc,isCurrent,preview=fa
   await catalog(true,section,{show:(_step,_title,body)=>{if(!isCurrent())return;root.innerHTML=bar+'<div class="ad-legacy-catalog">'+body+'</div>';root.querySelectorAll('.admin-tabs').forEach(node=>node.remove());},notice,render,sync:async()=>{}});return;
  }
  if(panel==='settings'){
-  const current=['application','categories','access','security'].includes(tab)?tab:'application';
-  root.innerHTML=tabs([['application','Приложение'],['categories','Категории работ'],['access','Мой доступ'],['security','Безопасность']],current)+
-   (current==='application'?`<section class="ad-prose"><h2>Белхи</h2><p>Тендеры на строительство и ремонт. Заказчики публикуют работы, специалисты предлагают условия.</p><dl class="ad-info-grid"><div><dt>Адрес приложения</dt><dd>${esc(location.origin+location.pathname)}</dd></div><div><dt>Установка</dt><dd>PWA · кнопка «На главный экран»</dd></div><div><dt>Рабочие данные</dt><dd>Аккаунты, тендеры и отклики — на сервере</dd></div><div><dt>CRM и портфолио</dt><dd>Часть данных хранится на устройстве</dd></div></dl><p>Отправка откликов и административные действия требуют подключения к интернету.</p></section>`:
+  const current=['profile','preferences','application','categories','access','security'].includes(tab)?tab:'profile';
+  const account=preview?{id:previewAdminId,email:'admin@example.invalid',created_at:'2026-09-28T09:00:00Z',last_sign_in_at:null}:currentAuth()?.user;
+  const email=account?.email||'Почта не указана';
+  const profileLink=href('settings',{tab:'profile'});
+  const settingsTabs=tabs([['profile','Мой профиль'],['access','Возможности'],['security','Безопасность'],['preferences','Моя панель'],['application','Приложение'],['categories','Категории работ']],current);
+  const capabilities=[
+   ['Пользователи','Поиск аккаунтов, просмотр регистрационных данных и профилей.','users'],
+   ['Доступ и модерация','Блокировка и восстановление доступа с обязательной причиной.','moderation'],
+   ['Тендеры и объекты','Описание публикаций, сведения о материалах, число откликов и статус работ.','tenders'],
+   ['Журнал действий','История административных решений и доступов к переписке.','journal'],
+   ['Тестовый каталог','Отдельное управление демонстрационными данными площадки.','demo']
+  ];
+  const sessionFacts=[['Браузер',readableBrowser()],['Часовой пояс браузера',Intl.DateTimeFormat().resolvedOptions().timeZone||'Не определён'],
+   ['Последний вход',preview?'Пример сессии':date(account?.last_sign_in_at)],
+   ['Текущий доступ',preview?'Демонстрационный режим':currentAuth()?.expires_at?`Действует до ${date(new Date(currentAuth().expires_at*1000).toISOString())}`:'Выполнен вход в аккаунт']];
+  root.innerHTML=settingsTabs+
+   (current==='profile'?`<section class="ad-profile"><div class="ad-profile-heading"><span class="ad-profile-avatar" aria-hidden="true">${esc(displayName.slice(0,1).toUpperCase())}</span><div><h2>${esc(displayName)}</h2><p>${esc(email)}</p>${badge(preview?'Тестовый администратор':'Администратор Белхи','success')}</div></div><div class="ad-profile-layout"><section class="ad-profile-editor"><h3>Как вас видят в панели</h3><p class="ad-muted">Имя поможет отличать администраторов в списке аккаунтов. ${preview?'Изменения этого профиля сохраняются только в демонстрационной панели этой вкладки.':'Имя сохраняется в вашем аккаунте. Права доступа проверяются отдельно на сервере.'}</p><form id="ad-profile-form" class="ad-profile-form"><label class="ad-field">Отображаемое имя<input class="ad-input" name="display_name" autocomplete="name" required minlength="1" maxlength="90" value="${esc(displayName)}"></label><p class="ad-form-feedback" role="status" aria-live="polite"></p><button class="ad-button ad-button-primary" type="submit">Сохранить имя</button></form></section><section class="ad-profile-facts"><h3>Аккаунт администратора</h3><dl><div><dt>Почта для входа</dt><dd>${esc(email)}</dd></div><div><dt>Дата регистрации</dt><dd>${esc(date(account?.created_at))}</dd></div><div><dt>ID аккаунта</dt><dd><span id="ad-own-account-id">${esc(account?.id||'—')}</span><button class="ad-inline-button" id="ad-copy-admin-id" type="button">Копировать ID</button></dd></div><div><dt>Роль</dt><dd>Администратор Белхи · проверяется сервером</dd></div></dl><a class="ad-button ad-button-ghost" href="${href('settings',{tab:'security'})}">Открыть безопасность ${icon('arrow')}</a></section></div><section class="ad-profile-shortcuts"><div class="ad-section-heading"><h3>Рабочие переходы</h3><a href="${href('settings',{tab:'access'})}">Все возможности</a></div><div><a href="${href('users')}">${icon('person')}<span>Найти пользователя</span>${icon('arrow')}</a><a href="${href('tenders',{status:'open'})}">${icon('folder')}<span>Открытые тендеры</span>${icon('arrow')}</a><a href="${href('journal')}">${icon('edit')}<span>Журнал действий</span>${icon('arrow')}</a></div></section></section>`:
+    current==='preferences'?`<section class="ad-profile-preferences"><h2>Панель под вашу работу</h2><p class="ad-muted">${preview?'Настройки действуют в демонстрационной панели этой вкладки.':'Настройки сохраняются только в этом браузере для вашего аккаунта администратора.'}</p><form id="ad-preferences-form" class="ad-profile-form"><label class="ad-field">Открывать при входе в панель<select class="ad-select" name="start">${sections.filter(([key])=>preferenceSections.includes(key)).map(([key,label])=>`<option value="${key}" ${preferences.start===key?'selected':''}>${label}</option>`).join('')}</select><small>Этот раздел откроется по ссылке на панель без указанного раздела.</small></label><fieldset class="ad-profile-choice"><legend>Плотность таблиц</legend><label><input type="radio" name="density" value="comfortable" ${preferences.density==='comfortable'?'checked':''}><span><strong>Обычная</strong><small>Больше пространства между строками</small></span></label><label><input type="radio" name="density" value="compact" ${preferences.density==='compact'?'checked':''}><span><strong>Компактная</strong><small>Больше записей на одном экране компьютера</small></span></label></fieldset><p class="ad-form-feedback" role="status" aria-live="polite"></p><div class="ad-inline-actions"><button class="ad-button ad-button-primary" type="submit">Сохранить настройки</button><button class="ad-button" id="ad-reset-preferences" type="button">По умолчанию</button></div></form></section>`:
+    current==='application'?`<section class="ad-prose"><h2>Белхи</h2><p>Тендеры на строительство и ремонт. Заказчики публикуют работы, специалисты предлагают условия.</p><dl class="ad-info-grid"><div><dt>Адрес приложения</dt><dd>${esc(location.origin+location.pathname)}</dd></div><div><dt>Установка</dt><dd>PWA · кнопка «На главный экран»</dd></div><div><dt>Рабочие данные</dt><dd>Аккаунты, тендеры и отклики — на сервере</dd></div><div><dt>CRM и портфолио</dt><dd>Общий план — на сервере; личная CRM и портфолио — на устройстве</dd></div></dl><p>Отправка откликов и административные действия требуют подключения к интернету.</p></section>`:
     current==='categories'?`<section class="ad-prose"><h2>Категории тендеров</h2><p>Текущий набор специальностей в форме публикации. Эти категории заданы в приложении; изменение выполняется вместе с обновлением сайта.</p><ul class="ad-category-list">${['Строительство дома','Фундамент','Кровля','Электромонтаж','Отделочные работы'].map((label,i)=>`<li>${icon(['home','tools','home','tools','edit'][i])}<span>${label}</span>${badge('Доступна','success')}</li>`).join('')}</ul></section>`:
-    current==='access'?`<section class="ad-prose"><h2>Доступ владельца</h2><dl class="ad-info-grid"><div><dt>Аккаунт</dt><dd>${esc(preview?'admin@example.invalid':currentAuth()?.user.email||'Без почты')}</dd></div><div><dt>Права</dt><dd>Администратор Белхи</dd></div><div><dt>Проверка доступа</dt><dd>${preview?'Демонстрация · реальные действия недоступны':'JWT и серверная роль владельца'}</dd></div></dl><p>Назначение прав владельца не выполняется через клиентский интерфейс.</p><button class="ad-button" id="ad-sign-out" type="button">${preview?'Открыть вход администратора':'Выйти из аккаунта'}</button></section>`:
-    `<section class="ad-prose"><h2>Смена пароля</h2>${preview?'<p>В демонстрационной панели пароль не меняется. Форма доступна после входа владельца.</p>':`<form id="ad-password-form" class="ad-reason-form"><label class="ad-field">Текущий пароль<input class="ad-input" name="old" type="password" required autocomplete="current-password"></label><label class="ad-field">Новый пароль<input class="ad-input" name="password" type="password" required minlength="8" autocomplete="new-password"></label><label class="ad-field">Повторите новый пароль<input class="ad-input" name="confirm" type="password" required minlength="8" autocomplete="new-password"></label><p class="ad-form-feedback" role="status"></p><button class="ad-button ad-button-primary" type="submit">Сменить пароль</button></form>`}</section>`);
-  root.querySelector('#ad-sign-out')?.addEventListener('click',async()=>{if(preview){location.hash='#admin';return;}await signOut();location.reload();});
+    current==='access'?`<section class="ad-capabilities"><h2>Ваши возможности</h2><p class="ad-muted">${preview?'Демонстрация инструментов владельца. Изменения тестовой панели не затрагивают рабочие аккаунты.':'Владелец площадки управляет аккаунтами и проверяет состояние работ. Каждая серверная операция заново проверяет права доступа.'}</p><ul class="ad-capability-list">${capabilities.map(([label,copy,target])=>`<li><div><strong>${label}</strong><p>${copy}</p></div><a class="ad-button ad-button-ghost" href="${href(target)}">Открыть ${icon('arrow')}</a></li>`).join('')}</ul><section class="ad-profile-boundaries"><h3>Предложения остаются у заказчика</h3><p>Администратор видит количество и статус откликов. Цены, комментарии и профили в чужих предложениях не открываются через панель. Исполнителя выбирает сам заказчик.</p><p>Просмотр переписки требует причины и фиксируется в журнале. Изменение роли владельца не выполняется через редактирование имени.</p></section><a class="ad-button" href="${profileLink}">Вернуться к моему профилю</a></section>`:
+    `<section class="ad-profile-security"><h2>Безопасность аккаунта</h2><section class="ad-session-info"><h3>Текущая сессия</h3><dl class="ad-info-grid">${sessionFacts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl><p class="ad-muted">${preview?'Это пример сессии администратора. Реальные ключи и данные входа не используются.':'Доступ обновляется автоматически во время работы. Список других устройств здесь пока не отображается.'}</p><button class="ad-button" id="ad-sign-out" type="button">${preview?'Открыть вход администратора':'Выйти на этом устройстве'}</button></section><section class="ad-password-section"><h3>Смена пароля</h3>${preview?'<p class="ad-muted">В демонстрационной панели пароль не меняется. Форма доступна после входа владельца.</p>':`<form id="ad-password-form" class="ad-reason-form"><label class="ad-field">Текущий пароль<input class="ad-input" name="old" type="password" required autocomplete="current-password"></label><label class="ad-field">Новый пароль<input class="ad-input" name="password" type="password" required minlength="8" autocomplete="new-password"></label><label class="ad-field">Повторите новый пароль<input class="ad-input" name="confirm" type="password" required minlength="8" autocomplete="new-password"></label><p class="ad-form-feedback" role="status" aria-live="polite"></p><button class="ad-button ad-button-primary" type="submit">Сменить пароль</button></form>`}</section></section>`);
+  const profileForm=root.querySelector('#ad-profile-form');
+  if(profileForm)profileForm.onsubmit=async event=>{
+   event.preventDefault();const button=profileForm.querySelector('button'),feedback=profileForm.querySelector('[role=status]');
+   const display_name=String(new FormData(profileForm).get('display_name')||'').replace(/\s+/g,' ').trim();
+   if(!display_name||display_name.length>90){feedback.textContent='Укажите имя длиной от 1 до 90 символов.';profileForm.elements.display_name.focus();return;}
+   button.disabled=true;feedback.textContent='Сохраняем имя…';let saved=false;
+   try{
+    if(preview)saveAdminPreferences(true,{display_name});
+    else{await cloudAPI('/auth/v1/user',{method:'PUT',body:{data:{display_name}}});saved=true;await restoreAuth();}
+    if(!isCurrent())return;const origin=location.hash;await render();if(location.hash===origin)notice(preview?'Имя изменено в демонстрационной панели.':'Имя администратора сохранено.');
+   }catch(error){if(isCurrent())feedback.textContent=saved?'Имя сохранено на сервере. Обновите страницу, чтобы загрузить профиль.':error.message;}
+   finally{if(isCurrent())button.disabled=false;}
+  };
+  root.querySelector('#ad-copy-admin-id')?.addEventListener('click',async()=>{
+   try{await navigator.clipboard.writeText(account.id);notice('ID аккаунта скопирован.');}
+   catch{const selection=window.getSelection(),range=document.createRange();range.selectNodeContents(root.querySelector('#ad-own-account-id'));selection.removeAllRanges();selection.addRange(range);notice('ID выделен. Скопируйте его с помощью меню браузера.');}
+  });
+  const preferencesForm=root.querySelector('#ad-preferences-form');
+  if(preferencesForm)preferencesForm.onsubmit=event=>{
+   event.preventDefault();const values=new FormData(preferencesForm),feedback=preferencesForm.querySelector('[role=status]');
+   try{const saved=saveAdminPreferences(preview,{density:values.get('density')==='compact'?'compact':'comfortable',start:preferenceSections.includes(values.get('start'))?values.get('start'):'overview'});
+    document.querySelector('.admin-workspace').dataset.adDensity=saved.density;feedback.textContent='Настройки панели сохранены.';
+   }catch{feedback.textContent='Браузер не разрешил сохранить настройки. Проверьте доступ к локальному хранилищу.';}
+  };
+  root.querySelector('#ad-reset-preferences')?.addEventListener('click',()=>{
+   try{saveAdminPreferences(preview,preferenceDefaults);notice('Обычная плотность и стартовый обзор восстановлены.');void render();}
+   catch{notice('Не удалось сохранить настройки в этом браузере.');}
+  });
+  root.querySelector('#ad-sign-out')?.addEventListener('click',async event=>{
+   if(preview){location.hash='#admin';return;}event.currentTarget.disabled=true;
+   try{await signOut();}catch{/* Local session is cleared by signOut even when the network is unavailable. */}finally{location.reload();}
+  });
   const form=root.querySelector('#ad-password-form');
-  if(form)form.onsubmit=async event=>{event.preventDefault();const data=new FormData(form),feedback=form.querySelector('[role=status]'),button=form.querySelector('button');if(data.get('password')!==data.get('confirm')){feedback.textContent='Новые пароли не совпадают.';return;}button.disabled=true;try{const fresh=await cloudAPI('/auth/v1/token?grant_type=password',{method:'POST',token:null,body:{email:currentAuth().user.email,password:data.get('old')}});await cloudAPI('/auth/v1/user',{method:'PUT',token:fresh.access_token,body:{password:data.get('password')}});form.reset();feedback.textContent='Пароль изменён.';}catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}};
+  if(form)form.onsubmit=async event=>{
+   event.preventDefault();const data=new FormData(form),feedback=form.querySelector('[role=status]'),button=form.querySelector('button');
+   if(data.get('password')!==data.get('confirm')){feedback.textContent='Новые пароли не совпадают.';return;}
+   button.disabled=true;feedback.textContent='Меняем пароль…';let changed=false;
+   try{const email=currentAuth().user.email;const fresh=await cloudAPI('/auth/v1/token?grant_type=password',{method:'POST',token:null,body:{email,password:data.get('old')}});
+    await cloudAPI('/auth/v1/user',{method:'PUT',token:fresh.access_token,body:{password:data.get('password')}});changed=true;
+    await signIn(email,data.get('password'));form.reset();feedback.textContent='Пароль изменён. Вход на этом устройстве обновлён.';
+   }catch(error){feedback.textContent=changed?'Пароль изменён. Войдите заново с новым паролем, чтобы продолжить работу.':error.message;}
+   finally{button.disabled=false;}
+  };
  }
+
  }catch(error){if(!isCurrent())return;root.innerHTML=`<div class="ad-error" role="alert"><h2>Не удалось загрузить раздел</h2><p>${esc(error.message)}</p><button type="button" class="ad-button" id="ad-retry">Повторить</button></div>`;root.querySelector('#ad-retry').onclick=()=>render();}
 }

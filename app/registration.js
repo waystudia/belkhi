@@ -54,9 +54,10 @@ export function registrationScreen(page, {show, esc, link}, authError) {
       location.hash = 'signup-confirm';
     };
   } else if (page === 'signup-confirm') {
-    intro = 'Мы запросили письмо на <strong>' + esc(email) + '</strong>. Введите код из письма или откройте ссылку в этом браузере.';
-    field = '<label for="registration-field">Код из письма</label>' +
-      input('name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр"');
+    intro = 'Письмо запрошено на <strong>' + esc(email) + '</strong>. Откройте письмо и нажмите кнопку входа — она может называться «Sign in». Ссылка должна открыться в этом же браузере.';
+    const mailHost=email.endsWith('@gmail.com')?'https://mail.google.com/':/@(yandex\.ru|ya\.ru)$/.test(email)?'https://mail.yandex.ru/':/@(mail\.ru|inbox\.ru|bk\.ru|list\.ru)$/.test(email)?'https://e.mail.ru/':'';
+    field=(mailHost?'<a class="btn primary wide registration-mailbox" href="'+mailHost+'" target="_blank" rel="noopener noreferrer">Открыть почту</a>':'')+'<p class="registration-feedback">После перехода по ссылке регистрация продолжится автоматически. Если письма нет, проверьте папку «Спам».</p><details class="registration-code"><summary>В письме есть код</summary><label for="registration-field">Код из письма</label>'+input('name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр"')+'</details>';
+    submitLabel='Подтвердить код';
     secondary = '<button class="registration-secondary" type="button" id="registration-resend">Отправить письмо ещё раз</button>';
     action = async value => {
       await verifySignupEmail(email, value);
