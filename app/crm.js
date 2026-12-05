@@ -3,7 +3,8 @@ export function progress(plan=[]){
   const tasks=plan.flatMap(stage=>stage.tasks);
   return {done:tasks.filter(t=>t.done).length,total:tasks.length};
 }
-export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel,objectURL,persistProject}){
+let cancelTaskFocus;
+export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel,objectURL,persistProject,focusTask}){
   const plan=t.plan||[], log=t.log||[], members=teamMembers(p);
   const {done,total}=progress(plan);
   const field=(label,name,attrs='')=>'<label>'+label+'<input required name="'+name+'" '+attrs+'></label>';
@@ -14,7 +15,8 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
     const status=task.done?'Готово':task.type==='Количество'?task.count+' / '+task.target+' '+esc(task.unit):'В работе';
     const report=task.type==='Количество'?field('Добавить за смену · '+esc(task.unit),'amount','type="number" min="1" max="'+(task.target-task.count)+'"'):task.type==='Текст'?field('Что выполнено','note','maxlength="1000"'):'';
     const meter=task.type==='Количество'?'<progress aria-label="Объём выполненных работ" max="'+task.target+'" value="'+task.count+'"></progress>':'';
-    return section('<span class="crm-task-title">'+esc(task.name)+'<span class="tag">'+esc(task.type)+'</span></span><small>'+esc(assignee)+(task.due?' · до '+esc(task.due):'')+' · '+status+'</small>',meter+(task.done?'<p class="crm-complete">Задача выполнена</p>':'<form data-task="'+task.id+'">'+report+'<label>Фотоотчёт '+(task.type==='Фото'?'· обязательно':'· по желанию')+'<input '+(task.type==='Фото'?'required':'')+' type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><button class="secondary">'+(task.type==='Количество'?'Записать объём':'Завершить задачу')+'</button></form>'));
+    const html=section('<span class="crm-task-title">'+esc(task.name)+'<span class="tag">'+esc(task.type)+'</span></span><small>'+esc(assignee)+(task.due?' · до '+esc(task.due):'')+' · '+status+'</small>',meter+(task.done?'<p class="crm-complete">Задача выполнена</p>':'<form data-task="'+esc(task.id)+'">'+report+'<label>Фотоотчёт '+(task.type==='Фото'?'· обязательно':'· по желанию')+'<input '+(task.type==='Фото'?'required':'')+' type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><button class="secondary">'+(task.type==='Количество'?'Записать объём':'Завершить задачу')+'</button></form>'));
+    return html.replace('<details class="fold"','<details class="fold" data-crm-task="'+esc(task.id)+'"');
   }
   function stageView(s){
     const add='<form data-stage="'+s.id+'">'+field('Название задачи','name','maxlength="120"')+'<label>Ответственный<select name="assignee">'+assignees+'</select></label><label>Выполнить до<input name="due" type="date"></label><label>Форма отчёта<select name="type"><option>Галочка</option><option>Количество</option><option>Текст</option></select></label><fieldset hidden disabled>'+field('Плановый объём','target','type="number" min="1" max="1000000000"')+field('Единица измерения','unit','maxlength="24" placeholder="кирпичи, м²…"')+'</fieldset><button class="secondary">Создать задачу</button></form>';
@@ -38,6 +40,24 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
   const files=(t.files||[]).map((f,i)=>'<a class="project" data-project-file="'+i+'">'+esc(f.name||'Файл проекта')+' · Открыть</a>').join('');
   show(null,t.title||t.kind,'<div class="crm-project-cover">'+cover+'</div>'+summary+section('Проект и документы',files||'<p class="muted">Чертежи и фотографии, приложенные к тендеру, будут доступны здесь.</p>')+'<h3>План работ <small>'+plan.length+' этапов</small></h3><div class="crm-plan">'+plan.map(stageView).join('')+'</div>'+addStage+journal+link('crew','Управление командой','back'),'works');
   const root=document.querySelector('main');
+  cancelTaskFocus?.();cancelTaskFocus=null;
+  if(typeof focusTask==='string'&&focusTask){
+    const target=[...root.querySelectorAll('[data-crm-task]')].find(node=>node.dataset.crmTask===focusTask);
+    if(target){
+      const focus=()=>{
+        if(!target.isConnected)return;
+        for(let fold=target;fold;fold=fold.parentElement?.closest('details'))fold.open=true;
+        target.scrollIntoView({block:'center'});
+        (target.querySelector('input:not([type=file]),textarea,select')||target.querySelector('summary'))?.focus({preventScroll:true});
+      };
+      // The router finishes its own focus reset after async child-project loading.
+      // Run once now and once after that reset, without focusing a detached old task.
+      const afterRootFocus=()=>requestAnimationFrame(focus);
+      root.addEventListener('focus',afterRootFocus,{once:true});
+      cancelTaskFocus=()=>root.removeEventListener('focus',afterRootFocus);
+      requestAnimationFrame(focus);
+    }else notice('Задача не найдена в актуальном плане объекта.');
+  }
   root.querySelectorAll('[data-project-file]').forEach(a=>{a.href=objectURL(t.files[Number(a.dataset.projectFile)]);a.target='_blank';a.rel='noopener'});
   root.querySelectorAll('select[name=type]').forEach(select=>select.insertAdjacentHTML('beforeend','<option>Фото</option>'));
   const next=root.querySelector('#crm-next');

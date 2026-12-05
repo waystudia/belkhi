@@ -17,6 +17,13 @@ const assert = require("node:assert/strict");
       for (const v of ["projects", "day", "tasks", "team", "documents"]) {
         await f.locator(".crm-nav [data-view=" + v + "]").click();
         await f.locator("#work-content").waitFor();
+        assert.ok(await f.locator(".crm-nav button").evaluateAll(buttons => buttons.every(button => {
+          const box = button.getBoundingClientRect();
+          const label = button.querySelector("span");
+          return box.left >= 0 && box.right <= innerWidth + 1 && (!label || label.scrollWidth <= label.clientWidth + 1);
+        })), "all five CRM tabs must be visible and unclipped at " + width);
+        if (v === "projects") await f.locator(".object-heading img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+
         assert.ok(
           await f
             .locator("body")

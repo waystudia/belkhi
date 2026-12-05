@@ -4,11 +4,11 @@ import {syncAccountProfiles,saveAccountProfile} from './profile-cloud.js';
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261202-1';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261205-works-1';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261202-customer-1';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261119-compact-2';
-import {crm,progress} from './crm.js?v=20261202-1';
+import {crm,progress} from './crm.js?v=20261205-works-1';
 import {catalog} from './catalog.js';
 import {seed} from './demo.js';
 import {api, accountDestination, currentAuth, currentIdentity, isOwner, registrationStep, restoreAuth, watchSession} from './auth.js';
@@ -739,7 +739,7 @@ async function workerScreen(page,id,params,seq){
     const offers=sorted.filter(t=>myBid(t,p)&&String(t.winner)!==p.id);
     show(null,'Работы','');
     screen.classList.add('unified-crm-host');
-    mountUnifiedCRM(screen,{jobs:jobs.map(job=>({...job,thumbnailUrl:tenderMedia(job).find(file=>file.image)?.url||''})),people:teamMembers(p),offers:offers.map(t=>({id:t.id,name:t.kind,status:t.winner==null?'На рассмотрении':'Тендер закрыт'}))});
+    mountUnifiedCRM(screen,{jobs:jobs.map(job=>{const thumbnail=tenderMedia(job).find(file=>file.image)?.url;return {...job,thumbnailUrl:thumbnail?new URL(thumbnail,location.href).href:''}}),people:teamMembers(p),onPeopleChange:members=>{try{accountStorage.setItem('belkhi-team-'+p.id,JSON.stringify(members))}catch{notice('Не удалось обновить список команды. Освободите место в хранилище браузера.')}},offers:offers.map(t=>({id:t.id,name:t.kind,status:t.winner==null?'На рассмотрении':'Тендер закрыт'}))});
     return;
   }
   if(page==='market'){const all=await records('readonly',s=>s.getAll());if(seq===generation)market(all,p,params);return}
@@ -748,7 +748,7 @@ async function workerScreen(page,id,params,seq){
   current=t;
   if(page==='apply'&&ownsTender(t)){location.replace('#offers/'+t.id);return}
   if(page==='buyer'){location.replace('#works');return}
-  if(page==='crm'){if(t.winner!==p.id){location.replace('#works');return}crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel,objectURL,persistProject:async now=>{const saved=await saveProjectProgress(now);return {...now,plan:saved.plan,log:saved.log,projectRevision:saved.revision};}});
+  if(page==='crm'){if(t.winner!==p.id){location.replace('#works');return}crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel,objectURL,focusTask:params.get('task'),persistProject:async now=>{const saved=await saveProjectProgress(now);return {...now,plan:saved.plan,log:saved.log,projectRevision:saved.revision};}});
     const children=(await records('readonly',s=>s.getAll())).filter(child=>child.parentId===t.id);
     if(seq!==generation)return;
     screen.insertAdjacentHTML('beforeend','<h3>Субподряд</h3>'+link('new?parent='+encodeURIComponent(t.id),'＋ Нанять на часть работ','btn secondary pill')+children.map(child=>tenderRow(child,(child.winner==null?'offers/':'project/')+child.id,child.winner==null?'Сравнить отклики · '+bids(child).length:'В работе')).join(''));return}
