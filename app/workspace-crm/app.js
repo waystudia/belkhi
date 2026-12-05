@@ -390,7 +390,7 @@ function projectsView() {
       items
         .map(
           (p) => `<article class="object-card">
-      <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(p.phase)}</span><small>${p.cloud ? "Общий с заказчиком" : p.demo ? "Учебный пример" : "Личный объект"}</small></span></button>
+      <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(p.phase)}</span>${p.demo ? "" : `<small>${p.cloud ? "Общий с заказчиком" : "Личный объект"}</small>`}</span></button>
       <span class="object-phase">${esc(p.phase)}</span>
       <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(person(p.manager)?.name || (p.cloud ? "Вы — исполнитель" : "Выбрать ответственного"))}</span></button>
       <div class="object-progress">${progressBar(p.id)}</div>
