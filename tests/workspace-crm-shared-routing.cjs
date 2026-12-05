@@ -9,7 +9,7 @@ const job = {id:'shared-job',cloud:true,winner:'worker',title:'Общий объ
     {id:'task-active',name:'Залить бетон',type:'Количество',count:4,target:10,unit:'м³',done:false,due:''},
     {id:'task-done',name:'Приёмка основания',type:'Галочка',done:true,due:''}
   ]}],log:[]};
-const harness = `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><style>body{padding:0}main#screen{width:100%;max-width:900px;margin:auto;padding:12px;box-sizing:border-box}iframe{width:100%;height:1100px;border:0}main#screen:focus{outline:0}</style><main id="screen" tabindex="-1"></main><p id="notice"></p><script type="module">
+const harness = `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/workspace-crm/modern-select.css"><style>body{padding:0}main#screen{width:100%;max-width:900px;margin:auto;padding:12px;box-sizing:border-box}iframe{width:100%;height:1100px;border:0}main#screen:focus{outline:0}</style><main id="screen" tabindex="-1"></main><p id="notice"></p><script type="module">
 import {mountUnifiedCRM} from '/unified-crm.js';
 import {crm} from '/crm.js';
 import {openWorkspaceLink,restoreWorkspace} from '/workspace-nav.js';

@@ -1,0 +1,29 @@
+/* Native form state with a compact, keyboard-accessible option menu. */
+.modern-select{display:block;position:relative;min-width:0;width:100%;font:inherit}
+.modern-select>select.modern-select-native{position:absolute!important;left:0!important;top:0!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;opacity:0!important;clip-path:inset(50%);pointer-events:none}
+.modern-select>.modern-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;min-height:40px;padding:8px 11px;border:1px solid #b6c8bd;border-radius:10px;background:#fff;color:#1b3528;font:inherit;font-weight:400;text-align:left;line-height:1.35;cursor:pointer}
+.modern-select-value{display:block;flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.modern-select-trigger>svg,.modern-select-option>svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.modern-select>.modern-select-trigger:hover{border-color:#6e9a80;background:#f7fbf8}
+.modern-select>.modern-select-trigger:focus-visible{outline:2px solid #008449;outline-offset:2px}
+.modern-select>.modern-select-trigger[aria-expanded=true]{border-color:#008449;background:#f1f8f3}
+.modern-select-trigger[aria-expanded=true]>svg{transform:rotate(180deg)}
+.modern-select>.modern-select-trigger:disabled{background:#f1f4f2;color:#64756b;border-color:#d4ded7;cursor:not-allowed}
+.modern-select>.modern-select-trigger[aria-invalid=true]{border-color:#a23a2a;outline-color:#a23a2a}
+.modern-select-menu{position:fixed!important;inset:auto;margin:0!important;padding:7px;box-sizing:border-box;min-width:0;border:0;border-radius:12px;background:#fff;color:#1b3528;box-shadow:0 8px 28px rgba(20,50,33,.2);font:inherit;font-size:14px;line-height:1.4;overflow:hidden;flex-direction:column;gap:6px;max-width:calc(100vw - 16px);z-index:10000}
+.modern-select-menu[popover]:not(:popover-open){display:none}
+.modern-select-menu:popover-open,.modern-select-menu[open]{display:flex}
+.modern-select-menu::backdrop{background:transparent}
+.modern-select-menu-title{padding:4px 7px;font-size:12px;font-weight:600;color:#526359;flex:none;overflow-wrap:anywhere}
+.modern-select-menu>.modern-select-search{box-sizing:border-box;width:100%;min-width:0;min-height:40px;margin:0;padding:8px 11px;border:1px solid #b6c8bd;border-radius:8px;background:#fff;color:#1b3528;font:inherit;font-size:16px;flex:none;appearance:none}
+.modern-select-search:focus{outline:2px solid #008449;outline-offset:-1px}
+.modern-select-search::placeholder{color:#5d7164;opacity:1}
+.modern-select-list{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b3cab9 transparent;outline:none}
+.modern-select-option{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;min-height:44px;padding:10px 11px;border:0;border-radius:7px;background:#fff;color:#1b3528;font:inherit;font-weight:400;text-align:left;line-height:1.4;cursor:pointer}
+.modern-select-option>span{display:block;min-width:0;overflow-wrap:anywhere}
+.modern-select-option[aria-selected=true]{color:#006d3b;font-weight:600}
+.modern-select-option[data-active=true],.modern-select-option:hover{background:#e8f4ec}
+.modern-select-option:disabled{background:#fff;color:#6b7a70;cursor:not-allowed}
+.modern-select-option:focus-visible{outline:2px solid #008449;outline-offset:-2px}
+.modern-select-empty{margin:0;padding:14px 11px;color:#526359;font-size:13px}
+@media(max-width:799px){.modern-select>.modern-select-trigger{font-size:16px;min-height:42px;padding:8px 10px}.modern-select-menu{font-size:14px}.project-filter .modern-select>.modern-select-trigger{font-size:12px;min-height:36px;padding:7px 9px}}

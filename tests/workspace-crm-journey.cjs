@@ -47,8 +47,9 @@ const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
       await p.locator('[name=name]').fill('Проверка · ' + type);
       await p.locator('[name=type]').selectOption(type);
       await p.locator('[name=assignee]').selectOption(member.id);
-      await p.locator('[name=stage]').fill('Отделка');
+      await p.locator('[name=stage]').selectOption({ label: 'Отделка' });
       await p.locator('[name=due]').fill('2026-12-10');
+      await p.locator('.task-advanced summary').click();
       await p.locator('[name=status]').selectOption('doing');
       if (type === 'Количество') { await p.locator('[name=target]').fill('12'); await p.locator('[name=unit]').fill('м²'); }
       if (type === 'Фото') await file();

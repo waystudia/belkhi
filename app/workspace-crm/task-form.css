@@ -1,0 +1,12 @@
+.task-compose .task-form-intro{margin:0;color:#526359;font-size:12px;line-height:1.45}
+.task-compose .task-field-hint{font-weight:400;font-size:11px;color:#526359;line-height:1.35}
+.task-compose .task-proof-fields{display:grid;gap:12px;padding:12px 0;border-block:1px solid #dce5df}
+.task-compose .task-type-help{margin:0;color:#365e45;font-size:12px;line-height:1.45}
+.task-compose .task-advanced{border:1px solid #d7e3da;border-radius:10px;padding:0 12px}
+.task-compose .task-advanced>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:12px;font-weight:600;color:#24613c;list-style:none}
+.task-compose .task-advanced>summary::after{content:'+';margin-left:auto;font-size:20px;font-weight:400}.task-compose .task-advanced[open]>summary::after{content:'−'}
+.task-compose .task-advanced-content{display:grid;gap:12px;padding:0 0 12px}
+.task-compose .form-pair:has(>[hidden]):not(:has(>label:not([hidden]))){display:none}
+.task-compose .task-form-submit{margin-top:0}.task-compose .task-form-submit>.primary{width:100%}
+@media(max-width:599px){.task-compose .task-context-fields{grid-template-columns:1fr!important}.task-compose .task-proof-fields{gap:10px}.task-compose .task-advanced{padding-inline:10px}}
+@media(max-width:599px){.task-compose>.form-pair{grid-template-columns:repeat(2,minmax(0,1fr))!important}.task-compose>.form-pair>label{min-width:0}.task-compose>.form-pair select{min-width:0}}

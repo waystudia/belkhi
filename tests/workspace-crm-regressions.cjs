@@ -14,7 +14,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIH
  const view=async id=>{await p.locator('.crm-nav [data-view='+id+']').click();};
  try{
   await goto();await p.locator('.object-heading[data-project=p1]').click();
-  await p.locator('#detail [data-action=new-task]').click();assert.equal(await p.locator('#task-form [name=project]').inputValue(),'p1');
+  await p.locator('#detail .project-actions [data-action=new-task]').click();assert.equal(await p.locator('#task-form [name=project]').inputValue(),'p1');
   await close();await p.locator('#detail [data-project-tab-choice]').first().waitFor();await close();await p.locator('dialog').waitFor({state:'hidden'});assert.equal(await p.locator('#project-filter').inputValue(),'');
   await view('documents');await p.locator('[data-document-kind="Акт"]').click();await p.reload();await p.locator('[data-document-kind="Акт"][aria-pressed=true]').waitFor();
   await view('day');await p.locator('[data-day="7"]').click();const selected=await p.locator('#plan-date').inputValue();await p.reload();assert.equal(await p.locator('#plan-date').inputValue(),selected);

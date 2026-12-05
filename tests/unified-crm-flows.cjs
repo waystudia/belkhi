@@ -25,10 +25,12 @@ const assert = require("node:assert/strict");
     await f
       .locator("[name=assignee]")
       .selectOption({ label: "Тестовый мастер" });
+    await f.locator(".task-advanced summary").click();
     await f.locator("[name=status]").selectOption("doing");
     await f.locator("[name=type]").selectOption("Количество");
     await f.locator("[name=target]").fill("30");
-    await f.locator("[name=stage]").fill("Фундамент");
+    await f.locator("[name=project]").selectOption({label:"Дом 120 м²"});
+    await f.locator("[name=stage]").selectOption({label:"Фундамент"});
     await f.locator("[name=checklist]").fill("Подготовка\nПроверка");
     await f.locator("[name=comment]").fill("Привезли материал");
     await f.locator("#task-form .primary").click();

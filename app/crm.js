@@ -1,3 +1,4 @@
+import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-details-1";
 // Project data lives with the accepted order, so the customer sees the same progress.
 export function progress(plan=[]){
   const tasks=plan.flatMap(stage=>stage.tasks);
@@ -40,6 +41,7 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
   const files=(t.files||[]).map((f,i)=>'<a class="project" data-project-file="'+i+'">'+esc(f.name||'Файл проекта')+' · Открыть</a>').join('');
   show(null,t.title||t.kind,'<div class="crm-project-cover">'+cover+'</div>'+summary+section('Проект и документы',files||'<p class="muted">Чертежи и фотографии, приложенные к тендеру, будут доступны здесь.</p>')+'<h3>План работ <small>'+plan.length+' этапов</small></h3><div class="crm-plan">'+plan.map(stageView).join('')+'</div>'+addStage+journal+link('crew','Управление командой','back'),'works');
   const root=document.querySelector('main');
+  enhanceSelects(root);
   cancelTaskFocus?.();cancelTaskFocus=null;
   if(typeof focusTask==='string'&&focusTask){
     const target=[...root.querySelectorAll('[data-crm-task]')].find(node=>node.dataset.crmTask===focusTask);
