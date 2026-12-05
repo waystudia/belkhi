@@ -40,7 +40,7 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange }
     }
   };
   window.addEventListener("message", receive);
-  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261206-details-3";
+  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261206-sections-1";
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);

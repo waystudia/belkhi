@@ -76,7 +76,7 @@ const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
       if (await p.locator('dialog').isVisible()) await close();
     }
     await view('documents');
-    await p.locator('[data-action=new-document]').click();
+    await p.locator('.page-title [data-action=new-document]').click();
     await p.locator('[name=name]').fill('Договор на отделку');
     await p.locator('[name=amount]').fill('100000');
     await file('file');

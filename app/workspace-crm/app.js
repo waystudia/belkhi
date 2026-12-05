@@ -1,5 +1,5 @@
-import {enhanceSelects} from "./modern-select.js?v=20261206-details-3";
-import { statuses, initialData } from "./data.js?v=20261111-crm-1";
+import {enhanceSelects} from "./modern-select.js?v=20261206-sections-1";
+import { statuses, initialData } from "./data.js?v=20261206-sections-1";
 import {
   serviceAreas as servicePlaces,
   serviceRegion,
@@ -19,6 +19,7 @@ let state = readState();
 let view = "projects";
 let dayTab = "plan";
 let taskMode = "board";
+let taskListFilter = "all";
 let documentKind = "all";
 let projectFilter = "";
 let personFilter = "all";
@@ -27,6 +28,7 @@ let day = snapshotDate;
 let query = "";
 let lastTrigger;
 let publishedPeople = "";
+let pendingSavedItem = null;
 
 function readState() {
   try {
@@ -292,7 +294,7 @@ function taskRow(task, showProject = true) {
     '</small></span><span class="task-tail">' +
     status(task) +
     "<small>" +
-    date(task.due) +
+    (task.due ? "Завершить до " + date(task.due) : "Без срока") +
     "</small></span></button>"
   );
 }
@@ -413,321 +415,99 @@ function taskPhoto(t) {
     ? `<img src="${esc(url)}" alt="Фотоотчёт задачи" loading="lazy">`
     : "";
 }
+function workspaceTaskCard(task, cardClass = "task-row work-task-row") {
+  const overdue = task.status !== "done" && validDue(task.due) && task.due < crmToday();
+  const amount = task.type === "Количество" ? `<span class="work-task-volume">Выполнено ${esc(task.amount || 0)} из ${esc(task.target || 0)} ${esc(task.unit)}</span>` : "";
+  return `<button type="button" class="${cardClass}" data-task="${esc(task.id)}"><span class="work-task-heading"><strong>${esc(task.name)}</strong>${status(task)}</span><small class="work-task-object">Объект: ${esc(project(task.project)?.name || "Не указан")}</small><small class="work-task-person">Исполнитель: ${esc(taskAssignee(task))}</small>${amount}<span class="work-task-footer"><small class="${overdue ? "work-task-overdue" : ""}">${overdue ? "Срок прошёл · " + date(task.due) : task.due ? "Завершить до " + date(task.due) : "Срок не задан"}${task.time ? " · " + esc(task.time) : ""}</small><span>Открыть задачу</span></span></button>`;
+}
 function dayView() {
-  const tasks = activeTasks().filter(t => t.due === day).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-  const overdue = nextWork(activeTasks()).filter(t => validDue(t.due) && t.due < day);
+  const today = crmToday();
+  const tasks = activeTasks().filter(t => t.due === day).sort((a,b) => Number(a.status === "done") - Number(b.status === "done") || (a.time || "99:99").localeCompare(b.time || "99:99"));
+  const overdue = nextWork(activeTasks()).filter(t => validDue(t.due) && t.due < today && t.due !== day);
   const undated = nextWork(activeTasks()).filter(t => !validDue(t.due));
-  return `<div class="day-layout"><section class="day-plan">
-    <div class="date-line">${icon("calendar")}<label><span class="sr-only">Дата плана</span><input id="plan-date" type="date" value="${day}"></label><span class="muted">${taskCount(tasks.length)}</span>${day !== snapshotDate ? `<button class="text-button" data-date="${snapshotDate}">Сегодня</button>` : ""}<button class="primary day-mobile-action" data-action="new-task">${icon("plus")} Задача</button></div>
-    ${weekStrip()}
-    ${tasks.map(t => `<button class="schedule-row" data-task="${esc(t.id)}"><span class="task-state ${t.status}">${t.status === "done" ? icon("check") : ""}</span><time class="schedule-time">${esc(t.time || "—")}</time><span class="schedule-item"><strong>${esc(t.name)}</strong><small>${icon("people")}${esc(taskAssignee(t))}</small><small>${icon("home")}${esc(project(t.project)?.name)}</small></span><span class="schedule-result">${status(t)}${taskPhoto(t) || `<small>${esc(t.type || "Галочка")}</small>`}</span></button>`).join("") || empty("На выбранный день задач нет. Ниже — незавершённые дела; новый срок можно указать в задаче.")}
-    ${overdue.length ? `<section class="day-backlog"><h3>${day === snapshotDate ? "Срок прошёл" : "Ранее выбранной даты"} · ${overdue.length}</h3>${overdue.map(t => smallTask(t)).join("")}</section>` : ""}
-    ${undated.length ? `<section class="day-backlog"><h3>Без срока · ${undated.length}</h3>${undated.map(t => smallTask(t)).join("")}</section>` : ""}
-    </section><aside class="day-aside">${journalView(4)}<button class="text-button" data-day-tab="journal">Все записи ${icon("arrow")}</button></aside></div>`;
+  const heading = day === today ? "На сегодня" : "На " + fullDate(day);
+  return `<div class="day-layout"><section class="day-plan"><div class="date-line"><label class="plan-date-control">${icon("calendar")}<span class="sr-only">Дата плана</span><span class="plan-date-display" aria-hidden="true">${day.slice(8,10)}.${day.slice(5,7)}.${day.slice(0,4)}</span><input id="plan-date" type="date" value="${day}" aria-label="Дата плана"></label>${day !== today ? `<button class="text-button" data-date="${today}">Сегодня</button>` : ""}<button type="button" class="primary day-inline-create" data-action="new-task">${icon("plus")} Задача</button></div>${weekStrip()}
+    <section class="day-task-group"><div class="day-group-heading"><h3>${esc(heading)}</h3><span>${taskCount(tasks.length)}</span></div><p class="section-help">Задачи со сроком на выбранный день.</p>${tasks.map(task => workspaceTaskCard(task,"schedule-row work-task-row")).join("") || empty("На выбранную дату задач нет. Добавьте задачу кнопкой вверху или проверьте дела ниже.")}</section>
+    ${overdue.length ? `<section class="day-backlog"><div class="day-group-heading"><h3>Просроченные задачи</h3><span>${overdue.length}</span></div><p class="section-help">Не завершены к сегодняшнему дню. Запишите результат или измените срок в задаче.</p>${overdue.map(task => workspaceTaskCard(task,"small-task work-task-row")).join("")}</section>` : ""}
+    ${undated.length ? `<section class="day-backlog"><div class="day-group-heading"><h3>Без срока</h3><span>${undated.length}</span></div><p class="section-help">Эти задачи ещё не привязаны к дате. Срок можно указать в карточке задачи.</p>${undated.map(task => workspaceTaskCard(task,"small-task work-task-row")).join("")}</section>` : ""}
+    </section><aside class="day-aside">${journalView(3)}<button class="secondary" data-day-tab="journal">Открыть журнал работ</button></aside></div>`;
 }
 function boardView() {
   const tasks = activeTasks();
-  return (
-    toolBar(
-      '<span class="toolbar-note">' + taskCount(tasks.length) + "</span>",
-    ) +
-    '<div class="board-tabs" role="group" aria-label="Статус задач">' +
-    Object.entries(statuses)
-      .map(
-        ([id, value]) =>
-          '<button data-board="' +
-          id +
-          '" aria-pressed="' +
-          (boardFilter === id) +
-          '">' +
-          value.short +
-          " <span>" +
-          tasks.filter((task) => task.status === id).length +
-          "</span></button>",
-      )
-      .join("") +
-    "</div>" +
-    '<div class="board" aria-label="Доска задач">' +
-    Object.entries(statuses)
-      .map(([id, value]) => {
-        const column = tasks.filter((task) => task.status === id);
-        return (
-          '<section class="board-column ' +
-          (boardFilter === id ? "mobile-active" : "") +
-          '"><div class="column-title"><h2><span class="status-dot ' +
-          id +
-          '"></span>' +
-          value.label +
-          "</h2><span>" +
-          column.length +
-          "</span></div>" +
-          (column
-            .map(
-              (task) =>
-                '<button class="kanban-task" data-task="' +
-                task.id +
-                '"><small>' +
-                esc(project(task.project)?.name) +
-                "</small><strong>" +
-                esc(task.name) +
-                "</strong>" +
-                (task.type === "Количество"
-                  ? '<div class="quantity-track"><progress max="' +
-                    task.target +
-                    '" value="' +
-                    (task.amount || 0) +
-                    '"></progress><span>' +
-                    (task.amount || 0) +
-                    " / " +
-                    task.target +
-                    " " +
-                    esc(task.unit) +
-                    "</span></div>"
-                  : "") +
-                '<div class="kanban-foot">' +
-                avatar(task.assignee) +
-                "<span>" +
-                esc(taskAssignee(task)) +
-                "</span><time>" +
-                date(task.due) +
-                "</time></div></button>",
-            )
-            .join("") ||
-            '<p class="column-empty">Задач в этом статусе нет.</p>') +
-          "</section>"
-        );
-      })
-      .join("") +
-    "</div>"
-  );
+  const help = {planned:"Ещё не начаты",doing:"Работа идёт",review:"Нужно проверить результат",done:"Работа завершена"};
+  return '<div class="board-tabs" role="group" aria-label="Статус задач">' + Object.entries(statuses).map(([id,value]) => `<button type="button" data-board="${id}" aria-pressed="${boardFilter === id}">${esc(value.short)}<span>${tasks.filter(task => task.status === id).length}</span></button>`).join("") + '</div><div class="board" aria-label="Задачи по статусам">' + Object.entries(statuses).map(([id,value]) => {
+    const column = tasks.filter(task => task.status === id);
+    return `<section class="board-column ${boardFilter === id ? "mobile-active" : ""}"><div class="column-title"><div><h2>${esc(value.label)}</h2><p>${esc(help[id])}</p></div><span>${column.length}</span></div>${column.map(task => workspaceTaskCard(task,"kanban-task work-task-row")).join("") || '<p class="column-empty">Задач в этом статусе нет. Выберите другой статус или создайте задачу кнопкой вверху.</p>'}</section>`;
+  }).join("") + '</div>';
 }
 function teamView() {
-  const tasks = state.tasks.filter(
-    (task) =>
-      task.status !== "done" &&
-      (!projectFilter || task.project === projectFilter),
-  );
-  const members = state.people.filter((member) => {
-    const count = tasks.filter((task) => task.assignee === member.id).length;
-    return (
-      (personFilter === "all" ||
-        (personFilter === "free" ? count === 0 : count > 0)) &&
-      (member.name + " " + member.role)
-        .toLocaleLowerCase("ru")
-        .includes(query.toLocaleLowerCase("ru"))
-    );
+  const tasks = state.tasks.filter(task => task.status !== "done" && (!projectFilter || task.project === projectFilter));
+  const members = state.people.filter(member => {
+    const count = tasks.filter(task => task.assignee === member.id).length;
+    return (personFilter === "all" || (personFilter === "free" ? count === 0 : count > 0)) &&
+      [member.name,member.role,member.phone].join(" ").toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru"));
   });
-  return (
-    toolBar(
-      '<div class="segmented" role="group" aria-label="Загрузка работников">' +
-        [
-          ["all", "Все"],
-          ["busy", "Есть задачи"],
-          ["free", "Без задач"],
-        ]
-          .map(
-            ([id, label]) =>
-              '<button data-people="' +
-              id +
-              '" aria-pressed="' +
-              (personFilter === id) +
-              '">' +
-              label +
-              "</button>",
-          )
-          .join("") +
-        "</div>",
-    ) +
-    '<div class="team-layout"><section class="team-roster panel">' +
-    sectionTitle(
-      "Работники",
-      '<span class="muted">' + members.length + " человек</span>",
-    ) +
-    '<div class="roster-header"><span>Работник</span><span>Объект</span><span>Загрузка</span></div>' +
-    (members
-      .map((member) => {
-        const assigned = tasks.filter((task) => task.assignee === member.id);
-        const locations = [
-          ...new Set(assigned.map((task) => project(task.project)?.place)),
-        ];
-        return (
-          '<article class="person-row"><button class="person-identity" data-person="' +
-          member.id +
-          '">' +
-          avatar(member.id) +
-          "<span><strong>" +
-          esc(member.name) +
-          "</strong><small>" +
-          esc(member.role) +
-          "</small></span></button>" +
-          '<div class="person-tasks">' +
-          ([...new Set(assigned.map((t) => t.project))]
-            .map(
-              (id) =>
-                '<button data-project="' +
-                esc(id) +
-                '">' +
-                icon("home") +
-                " " +
-                esc(project(id)?.name) +
-                "</button>",
-            )
-            .join("") || '<span class="muted">Без объекта</span>') +
-          "<small>" +
-          esc(locations.join(" · ")) +
-          "</small></div>" +
-          '<div class="person-load"><strong>' +
-          assigned.length +
-          " <small>" +
-          plural(assigned.length, "задача", "задачи", "задач") +
-          '</small></strong><div class="load-markers" aria-hidden="true">' +
-          Array.from(
-            { length: Math.max(3, assigned.length) },
-            (_, index) =>
-              '<i class="' +
-              (index < assigned.length ? "filled" : "") +
-              '"></i>',
-          ).join("") +
-          '</div><button class="text-button" data-assign="' +
-          member.id +
-          '">Назначить</button></div></article>'
-        );
-      })
-      .join("") || empty("Работников с такой загрузкой нет.")) +
-    '</section><aside class="team-side panel">' +
-    sectionTitle("Назначение задачи") +
-    assignmentForm("", true) +
-    "</aside></div>"
-  );
+  const filters = '<div class="segmented team-task-filter" role="group" aria-label="Назначенные задачи">' + [["all","Все"],["busy","Есть задачи"],["free","Без задач"]].map(([id,label]) => '<button data-people="' + id + '" aria-pressed="' + (personFilter === id) + '">' + label + '</button>').join("") + '</div>';
+  const scopeText = projectFilter ? 'Незавершённые задачи объекта «' + project(projectFilter)?.name + '».' : 'В счётчиках — незавершённые задачи.';
+  const rows = members.map(member => {
+    const assigned = tasks.filter(task => task.assignee === member.id);
+    const projects = [...new Set(assigned.map(task => task.project))];
+    return '<article class="person-row"><button class="person-identity" data-person="' + esc(member.id) + '" aria-label="Открыть работника: ' + esc(member.name) + '">' + avatar(member.id) + '<span><strong>' + esc(member.name) + '</strong><small>' + esc(member.role || "Специальность не указана") + '</small></span></button>' +
+      '<div class="person-tasks">' + (projects.length ? projects.map(id => '<button data-project="' + esc(id) + '">' + icon("home") + '<span>' + esc(project(id)?.name || "Объект") + '</span></button>').join("") : '<span class="team-no-tasks">Незавершённых задач нет</span>') + '</div>' +
+      '<div class="person-load"><span class="team-task-count">Активных задач: <strong>' + assigned.length + '</strong></span><button class="secondary" data-assign="' + esc(member.id) + '">Назначить задачу</button></div></article>';
+  }).join("");
+  const noRows = state.people.length ? '<div class="team-empty"><h3>Работники не найдены</h3><p>Измените поиск или сбросьте фильтр задач.</p><button class="secondary" data-team-reset>Сбросить поиск и фильтр</button></div>' : '<div class="team-empty"><h3>Добавьте первого работника</h3><p>Сохраните имя и специальность, чтобы назначать задачи.</p><button class="primary" data-action="new-person">Добавить работника</button></div>';
+  return '<p class="team-scope-note">' + esc(scopeText) + '</p>' + toolBar(filters) +
+    '<div class="team-layout"><section class="team-roster panel">' + sectionTitle("Ваши работники",'<span class="muted">' + members.length + ' ' + plural(members.length,"человек","человека","человек") + '</span>') + (rows || noRows) +
+    '</section><aside class="team-side panel">' + sectionTitle("Назначить существующую задачу") + assignmentForm("",true) + '</aside></div>';
 }
 
 function documentsView() {
-  const contracts = state.documents.filter(
-    (doc) =>
-      doc.kind === "Договор" && documentMatches(doc),
-  );
-  const sum = contracts.reduce((total, doc) => total + Number(doc.amount), 0);
-  const paid = contracts.reduce((total, doc) => total + Number(doc.paid), 0);
-  const rows = state.documents.filter(
-    (doc) =>
-      (documentKind === "all" || doc.kind === documentKind) &&
-      documentMatches(doc),
-  );
-  return (
-    toolBar() +
-    '<div class="segmented document-types">' +
-    ["all", "Договор", "Акт", "Смета"]
-      .map(
-        (k) =>
-          '<button data-document-kind="' +
-          k +
-          '" aria-pressed="' +
-          (documentKind === k) +
-          '">' +
-          (k === "all" ? "Все" : k) +
-          "</button>",
-      )
-      .join("") +
-    "</div>" +
-    '<div class="finance-strip"><div><span>По договорам</span><strong>' +
-    money(sum) +
-    "</strong></div><div><span>Получено</span><strong>" +
-    money(paid) +
-    "</strong></div><div><span>Осталось получить</span><strong>" +
-    money(sum - paid) +
-    '</strong></div><div class="finance-progress"><span>Оплаты по договорам<b>' +
-    (sum ? Math.round((paid / sum) * 100) : 0) +
-    '%</b></span><progress aria-label="Оплаты по договорам" value="' +
-    paid +
-    '" max="' +
-    Math.max(1, sum) +
-    '"></progress></div></div>' +
-    '<div class="documents-layout"><section class="document-ledger panel">' +
-    sectionTitle(
-      "Документы",
-      '<span class="muted">' + rows.length + " документов</span>",
-    ) +
-    '<div class="document-header"><span>Документ и объект</span><span>Сумма</span><span>Состояние</span></div>' +
-    (rows
-      .map(
-        (doc) =>
-          '<button class="document-row" data-document="' +
-          doc.id +
-          '"><span class="document-name">' +
-          icon("file") +
-          "<span><strong>" +
-          esc(doc.name) +
-          "</strong><small>" +
-          esc(project(doc.project)?.name) +
-          " · " +
-          date(doc.date) +
-          "</small></span></span>" +
-          '<span class="document-money">' +
-          (doc.kind === "Договор" ? money(doc.amount) : "—") +
-          "<small>" +
-          (doc.kind === "Договор"
-            ? "Оплачено " + money(doc.paid)
-            : esc(doc.kind)) +
-          "</small></span>" +
-          '<span class="document-status"><span class="status ' +
-          (doc.status === "waiting" ? "review" : "done") +
-          '">' +
-          (doc.status === "waiting" ? "Ожидается" : "Получен") +
-          "</span>" +
-          icon("arrow") +
-          "</span></button>",
-      )
-      .join("") || empty("Документов по этому запросу нет.")) +
-    '</section><aside class="paper-preview">' +
-    (rows.length
-      ? `<div class="document-paper"><span class="paper-mark">${icon("file")} ${esc(rows[0].kind)}</span><h3>${esc(rows[0].name)}</h3><dl><div><dt>Объект</dt><dd>${esc(project(rows[0].project)?.name)}</dd></div><div><dt>Дата документа</dt><dd>${fullDate(rows[0].date)}</dd></div>${rows[0].kind === "Договор" ? `<div><dt>Сумма договора</dt><dd>${money(rows[0].amount)}</dd></div>` : ""}</dl><button class="secondary" data-document="${esc(rows[0].id)}">Открыть документ ${icon("arrow")}</button></div>`
-      : empty("Здесь появится карточка документа.")) +
-    "</aside></div>"
-  );
+  const matched = state.documents.filter(documentMatches);
+  const rows = matched.filter(doc => documentKind === "all" || doc.kind === documentKind);
+  const contracts = rows.filter(doc => doc.kind === "Договор");
+  const sum = contracts.reduce((total,doc)=>total + Number(doc.amount || 0),0);
+  const paid = contracts.reduce((total,doc)=>total + Number(doc.paid || 0),0);
+  const title = documentKind === "all" ? "Все документы" : {"Договор":"Договоры","Акт":"Акты","Смета":"Сметы"}[documentKind];
+  const finance = sum > 0 ? `<details class="document-finances" aria-label="Ручной учёт оплат" ${innerWidth >= 1000 ? "open" : ""}><summary><span><strong>Учёт оплат по договорам</strong><small>Ручные записи · ${contracts.length} ${plural(contracts.length,"договор","договора","договоров")}</small></span><span class="finance-expand">Показать</span><span class="finance-collapse">Скрыть</span></summary><div class="finance-strip"><div><span>Сумма договоров</span><strong>${money(sum)}</strong></div><div><span>Записано оплат</span><strong>${money(paid)}</strong></div><div><span>Осталось получить</span><strong>${money(Math.max(0,sum-paid))}</strong></div></div><p>Ручной учёт по показанным договорам. Переводы здесь не выполняются.</p></details>` : "";
+  return `<div class="segmented document-types" role="group" aria-label="Тип документа">${[["all","Все"],["Договор","Договоры"],["Акт","Акты"],["Смета","Сметы"]].map(([value,label])=>`<button type="button" data-document-kind="${value}" aria-pressed="${documentKind === value}">${label}<span>${value === "all" ? matched.length : matched.filter(doc=>doc.kind===value).length}</span></button>`).join("")}</div>${finance}
+    <section class="document-ledger documents-collection" aria-label="Документы">${sectionTitle(title,'<span class="muted">'+rows.length+' '+plural(rows.length,"документ","документа","документов")+'</span>')}
+    ${rows.map(doc=>`<button type="button" class="document-row document-record" data-document="${esc(doc.id)}"><span class="document-name">${icon("file")}<span><small>${esc(doc.kind)}</small><strong>${esc(doc.name)}</strong><small>${esc(project(doc.project)?.name || "Объект не выбран")}</small><small>Дата документа: ${date(doc.date)}</small></span></span><span class="document-summary"><span class="status ${doc.status === "waiting" ? "review" : "done"}">${doc.status === "waiting" ? "Получение не подтверждено" : "Получен"}</span><small>${documentFileLabel(doc)}</small>${doc.kind === "Договор" ? '<strong>'+ (Number(doc.amount)>0 ? money(doc.amount) : 'Сумма не указана')+'</strong><small>'+ (Number(doc.amount)>0 ? 'Записано оплат: '+money(doc.paid || 0) : 'Оплаты пока не учитываются')+'</small>' : ""}<span class="document-open">Открыть документ</span></span></button>`).join("") || `<div class="document-empty"><h3>${query || projectFilter ? "Документы не найдены" : "Добавьте первый документ"}</h3><p>${query || projectFilter ? "Измените поиск или выберите другой объект." : "Сохраните договор, акт или смету вместе с файлом. У договора можно записывать полученные оплаты."}</p><button type="button" class="secondary" data-action="new-document">Добавить документ</button></div>`}</section>`;
 }
 
 function journalView(limit = 8) {
-  const entries = state.journal
-    .filter(
-      (j) =>
-        (!projectFilter || j.project === projectFilter) &&
-        (!query || j.text.toLowerCase().includes(query.toLowerCase())),
-    )
-    .slice().sort((a, b) => (b.atMs || 0) - (a.atMs || 0))
-    .slice(0, limit);
-  return `<section class="journal panel">${sectionTitle("Журнал работ")}${entries.map((j) => `<div><p>${j.photo ? `<img class="journal-photo" src="${esc(j.photo.url)}" alt="Фото записи">` : ""}<small class="journal-time">${esc(j.at)}</small>${esc(j.text)}<small>${icon("home")} ${esc(project(j.project)?.name || "Команда")}</small></p></div>`).join("") || empty("Пока нет записей. Добавьте первый отчёт о работе.")}</section>`;
+  const entries = state.journal.filter(entry => (!projectFilter || entry.project === projectFilter) && (!query || [entry.text,project(entry.project)?.name].join(" ").toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru")))).slice().sort((a,b) => (b.atMs || 0) - (a.atMs || 0)).slice(0,limit);
+  return '<section class="journal panel"><div class="section-title">' + (limit === 1000 ? '' : '<h2>Журнал работ</h2>') + '<span class="muted">'+entries.length+' '+plural(entries.length,"запись","записи","записей")+'</span></div><p class="section-help">История отчётов и изменений по объектам. Новые записи — сверху.</p>' + (entries.map(entry => `<article class="journal-entry"><time>${esc(entry.at || "Дата не указана")}</time><p>${esc(entry.text)}</p><small>Объект: ${esc(project(entry.project)?.name || "Не указан")}</small>${entry.photo?.url ? `<button type="button" class="journal-photo-button" data-log-photo="${esc(entry.id)}"><img class="journal-photo" src="${esc(entry.photo.url)}" alt="Фото записи"><span>Открыть фото и запись</span></button>` : ""}</article>`).join("") || empty("Записей пока нет. Отчёты из задач появятся здесь автоматически; отдельную заметку можно добавить кнопкой вверху.")) + '</section>';
+}
+function journalEntryPanel(entry) {
+  const mime = /^data:(image\/(?:jpeg|png|webp));base64,/.exec(entry.photo?.url || "")?.[1];
+  const photo = mime ? {...entry.photo,type:mime,name:entry.photo.name || "Фото отчёта." + (mime === "image/jpeg" ? "jpg" : mime.split("/")[1])} : null;
+  return panelHeader("Запись о работе") + `<div class="detail-body journal-detail"><time>${esc(entry.at || "Дата не указана")}</time><p>${esc(entry.text)}</p><small>Объект: ${esc(project(entry.project)?.name || "Не указан")}</small>${photo ? `<img class="report-image" src="${esc(photo.url)}" alt="Фото отчёта">${attachment(photo)}` : ""}</div>`;
 }
 function tasksView() {
-  const tasks = activeTasks();
-  return (
-    toolBar() +
-    '<section class="tasks-list panel">' +
-    sectionTitle(
-      "Все задачи",
-      '<span class="muted">' + taskCount(tasks.length) + "</span>",
-    ) +
-    (tasks.map((task) => taskRow(task)).join("") ||
-      empty("Задачи не найдены. Измените поиск или добавьте задачу.")) +
-    "</section>"
-  );
+  const all = activeTasks();
+  const tasks = all.filter(task => taskListFilter === "all" || (taskListFilter === "done" ? task.status === "done" : task.status !== "done"));
+  tasks.sort((a,b) => Number(a.status === "done") - Number(b.status === "done") || (validDue(a.due) || "9999").localeCompare(validDue(b.due) || "9999"));
+  const filters = [["all","Все",all.length],["active","Не завершены",all.filter(task => task.status !== "done").length],["done","Выполнены",all.filter(task => task.status === "done").length]];
+  return '<div class="task-list-filters segmented" role="group" aria-label="Выполнение задач">' + filters.map(([id,label,count]) => `<button type="button" data-task-filter="${id}" aria-pressed="${taskListFilter === id}">${label}<span>${count}</span></button>`).join("") + '</div><section class="tasks-list panel"><p class="task-results-count">Показано '+tasks.length+' из '+all.length+'</p>' + (tasks.map(task => workspaceTaskCard(task)).join("") || empty(taskListFilter === "done" ? "Выполненных задач пока нет. Завершите работу в карточке задачи — она появится здесь." : "Подходящих задач нет. Измените поиск, фильтр или добавьте задачу кнопкой вверху.")) + '</section>';
 }
 function currentContent() {
   if (view === "day")
     return (
       '<div class="segmented day-switch"><button data-day-tab="plan" aria-pressed="' +
       (dayTab === "plan") +
-      '">План</button><button data-day-tab="journal" aria-pressed="' +
+      '">План дня</button><button data-day-tab="journal" aria-pressed="' +
       (dayTab === "journal") +
-      '">Журнал</button></div>' +
+      '">Журнал работ</button></div>' +
       (dayTab === "journal"
-        ? toolBar(primary("Запись", "new-journal")) + journalView(1000)
+        ? journalView(1000)
         : dayView())
     );
   if (view === "tasks")
     return (
       '<div class="segmented task-switch"><button data-task-mode="board" aria-pressed="' +
       (taskMode === "board") +
-      '">Доска</button><button data-task-mode="list" aria-pressed="' +
+      '">По статусам</button><button data-task-mode="list" aria-pressed="' +
       (taskMode === "list") +
       '">Список</button></div>' +
       (taskMode === "board" ? boardView() : tasksView())
@@ -761,8 +541,11 @@ function render() {
   document.title = "Работы · Белхи";
   document.body.dataset.variant = "1";
   document.body.dataset.section = view;
+  document.body.dataset.dayMode = dayTab;
   const action =
-    view === "projects"
+    view === "day" && dayTab === "journal"
+      ? ["Запись", "new-journal"]
+      : view === "projects"
       ? ["Объект", "new-project"]
       : view === "team"
         ? ["Работник", "new-person"]
@@ -792,19 +575,19 @@ function render() {
     '</nav><main class="crm-content"><div class="page-title"><h2>' +
     {
       projects: "Объекты",
-      day: "План на день",
+      day: dayTab === "journal" ? "Журнал работ" : "План на день",
       tasks: "Задачи",
       team: "Команда",
       documents: "Документы и оплаты",
     }[view] +
     "</h2>" +
     primary(...action) +
-    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: 'Задачи на выбранную дату, просроченные дела и работы без срока.', tasks: 'Откройте задачу, назначьте исполнителя и добавьте результат работы.', team: 'Ваш список работников и их задач. Добавление работника не отправляет приглашение; список хранится в этом браузере.', documents: 'Прикрепляйте файлы и учитывайте оплаты вручную. Эти записи хранятся в этом браузере.'}[view] + '</p><div class="search-row"><label class="search">' +
+    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Добавляйте работников и назначайте им задачи.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p><div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
     {
       projects: "Поиск по объектам",
-      day: "Поиск задач",
+      day: dayTab === "journal" ? "Поиск записей" : "Поиск задач",
       tasks: "Поиск задач",
       team: "Поиск по сотрудникам",
       documents: "Поиск по документам",
@@ -832,7 +615,7 @@ function renderContent() {
 function snapshot(trigger) {
   return {
     scope, view, projectFilter, personFilter, boardFilter, day, query,
-    dayTab, taskMode, documentKind, scroll: window.scrollY,
+    dayTab, taskMode, taskListFilter, documentKind, scroll: window.scrollY,
     focus: captureFocus(trigger || document.activeElement),
     panelScroll: detail.open ? detail.scrollTop : 0,
     rootExpanded: [...root.querySelectorAll("details")].map(node => node.open),
@@ -874,6 +657,37 @@ function remember(trigger) {
   history.replaceState({ ...history.state, crm }, "");
   try { sessionStorage.setItem(storageKey + "/navigation", JSON.stringify(crm)); } catch {}
 }
+function revealSavedItem(item) {
+  if (!item) return "";
+  if (item.kind === "task") {
+    const task = state.tasks.find(task => task.id === item.id);
+    if (!task || !["tasks","day"].includes(view)) return "";
+    if (projectFilter && projectFilter !== task.project) projectFilter = task.project;
+    query = "";
+    if (view === "tasks") {
+      boardFilter = task.status;
+      if (taskListFilter !== "all") taskListFilter = task.status === "done" ? "done" : "active";
+    } else if (dayTab === "plan" && validDue(task.due)) day = task.due;
+    return '[data-task="' + CSS.escape(task.id) + '"]';
+  }
+  if (item.kind === "document" && view === "documents") {
+    const doc = state.documents.find(doc => doc.id === item.id);
+    if (!doc) return "";
+    if (projectFilter && projectFilter !== doc.project) projectFilter = doc.project;
+    if (documentKind !== "all" && documentKind !== doc.kind) documentKind = doc.kind;
+    query = "";
+    return '.document-record[data-document="' + CSS.escape(doc.id) + '"]';
+  }
+  if (item.kind === "person" && view === "team") {if(personFilter === "busy")personFilter="all";query="";return '[data-person="' + CSS.escape(item.id) + '"]';}
+  if (item.kind === "journal" && view === "day" && dayTab === "journal") {query="";const entry=state.journal.find(entry=>entry.id===item.id);if(projectFilter && entry && projectFilter!==entry.project)projectFilter=entry.project;return '.journal-entry';}
+  return "";
+}
+function focusSavedItem(selector) {
+  const item = selector && root.querySelector(selector);
+  if (!item) return;
+  item.scrollIntoView({block:"center"});
+  if (item.matches("button,a,input")) item.focus({preventScroll:true});
+}
 function restore() {
   let v = history.state?.crm;
   if (!v) { try { v = JSON.parse(sessionStorage.getItem(storageKey + "/navigation")); } catch {} }
@@ -885,8 +699,11 @@ function restore() {
     day = validDue(v.day) || crmToday(); query = typeof v.query === "string" ? v.query.slice(0,300) : "";
     dayTab = v.dayTab === "journal" ? "journal" : "plan";
     taskMode = v.taskMode === "list" ? "list" : "board";
+    taskListFilter = ["all","active","done"].includes(v.taskListFilter) ? v.taskListFilter : "all";
     documentKind = ["all","Договор","Акт","Смета"].includes(v.documentKind) ? v.documentKind : "all";
   } else v = null;
+  const revealSelector = revealSavedItem(pendingSavedItem);
+  pendingSavedItem = null;
   render(); paintPanel();
   if (v) {
     (v.rootExpanded || []).forEach((open,index)=>{const node=root.querySelectorAll("details")[index];if(node)node.open=Boolean(open);});
@@ -901,17 +718,19 @@ function restore() {
         else if (values.has(field.name)) field.value = values.get(field.name);
       }
       syncTaskFields(form);
+      syncDocumentFields(form);
       if (form.elements.stage && values.has("stage")) form.elements.stage.value = values.get("stage");
     }
     enhanceSelects(detail);
     // Values must be restored before the form becomes interactive. A deferred draft
     // could overwrite an input typed immediately after returning from its editor.
-    const restoredActive = document.activeElement;
-    requestAnimationFrame(() => {
-      if (document.activeElement !== restoredActive) return;
+    // Restore scrolling before touch targets become interactive as well: mobile
+    // taps do not always focus a control, so a deferred scroll could move it.
+    if (revealSelector) {focusSavedItem(revealSelector);remember();}
+    else {
       if (detail.open) detail.scrollTop = Math.max(0,Number(v.panelScroll)||0);
       window.scrollTo(0,Number(v.scroll)||0); restoreFocus(v.focus);
-    });
+    }
   }
 }
 function notify(message) {
@@ -1069,54 +888,32 @@ function projectPanel(item) {
     <div class="project-tab-content">${content}</div>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
 }
 function documentPanel(doc) {
-  const item = project(doc.project);
-  return (
-    panelHeader(doc.name) +
-    '<div class="detail-body"><div class="document-paper"><span class="paper-mark">' +
-    icon("file") +
-    " Белхи</span><h3>" +
-    esc(doc.kind) +
-    "</h3><p>" +
-    esc(doc.name) +
-    "</p><dl><div><dt>Объект</dt><dd>" +
-    esc(item?.name) +
-    "</dd></div><div><dt>Место</dt><dd>" +
-    esc(item?.place) +
-    "</dd></div><div><dt>Дата</dt><dd>" +
-    fullDate(doc.date) +
-    "</dd></div>" +
-    (doc.kind === "Договор"
-      ? "<div><dt>Стоимость работ</dt><dd>" +
-        money(doc.amount) +
-        "</dd></div><div><dt>Получено</dt><dd>" +
-        money(doc.paid) +
-        "</dd></div><div><dt>Остаток</dt><dd>" +
-        money(doc.amount - doc.paid) +
-        "</dd></div>"
-      : "") +
-    "<div><dt>Состояние</dt><dd>" +
-    (doc.status === "waiting" ? "Ожидается документ" : "Документ получен") +
-    '</dd></div></dl><p class="paper-disclaimer">Учётная карточка. Не заменяет подписанный договор.</p></div>' +
-    '<div class="form-actions"><button class="secondary" data-download="' +
-    doc.id +
-    '">Скачать карточку · TXT</button>' +
-    (doc.status === "waiting"
-      ? '<button class="primary" data-receive="' +
-        doc.id +
-        '">Отметить полученным</button>'
-      : "") +
-    "</div></div>"
-  );
+  const item = project(doc.project), contract = doc.kind === "Договор";
+  const amount = Number(doc.amount || 0), paid = Number(doc.paid || 0), remaining = Math.max(0,amount-paid);
+  const payments = doc.payments || [];
+  return panelHeader(doc.name) + `<div class="detail-body document-detail"><div class="document-detail-heading"><span>${esc(doc.kind)}</span><span class="status ${doc.status === "waiting" ? "review" : "done"}">${doc.status === "waiting" ? "Получение не подтверждено" : "Документ получен"}</span></div>
+    <button type="button" class="document-project-link" data-project="${esc(doc.project)}">${icon("home")}<span><small>Объект</small><strong>${esc(item?.name || "Объект не найден")}</strong></span></button>
+    <dl class="document-facts"><div><dt>Дата документа</dt><dd>${fullDate(doc.date)}</dd></div><div><dt>Файл</dt><dd>${documentFileLabel(doc)}</dd></div></dl>
+    ${doc.status === "waiting" ? '<div class="document-receipt-prompt"><p>Когда получите документ, подтвердите это здесь. Статус получения не означает оплату.</p><button type="button" class="primary" data-receive="'+esc(doc.id)+'">Подтвердить получение</button></div>' : '<p class="document-received-note">'+(doc.file ? 'Получение подтверждено. Файл и учётная карточка доступны ниже.' : 'Получение подтверждено. Файл в эту карточку не прикреплён.')+'</p>'}
+    <section class="document-file-section"><h3>Файл документа</h3>${doc.file ? attachment(doc.file)+'<button type="button" class="secondary" data-share-file="'+esc(doc.id)+'">Поделиться файлом</button><details class="document-replace-file"><summary>Заменить файл</summary>' : '<p>Файл не добавлен. Прикрепите его, когда получите цифровую копию.</p>'}<form id="document-file-form" data-id="${esc(doc.id)}"><label>${doc.file ? "Новый файл документа" : "Файл документа"}<input name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><button type="submit" class="secondary">${doc.file ? "Заменить файл" : "Прикрепить файл"}</button></form>${doc.file ? '</details>' : ''}</section>
+    ${contract ? `<section class="document-payments"><h3>Оплаты по договору</h3>${amount > 0 ? '<dl class="document-payment-totals"><div><dt>Сумма договора</dt><dd>'+money(amount)+'</dd></div><div><dt>Записано оплат</dt><dd>'+money(paid)+'</dd></div><div><dt>Осталось получить</dt><dd>'+money(remaining)+'</dd></div></dl>' : '<p>Сумма договора не указана. Оплаты можно записывать для договора с указанной суммой.</p>'}${amount > 0 && remaining > 0 ? '<button type="button" class="primary" data-payment="'+esc(doc.id)+'">Записать полученную оплату</button>' : amount > 0 ? '<p class="document-paid-note">Вся сумма договора отмечена полученной.</p>' : ''}<p class="form-note">Это ручной учёт. Запись не выполняет перевод и не подтверждает его в банке.</p><section class="payment-history"><h3>История записей об оплате</h3>${payments.map(payment=>'<article><div><strong>'+money(payment.amount)+'</strong><span>'+esc(payment.method)+'</span></div><p>Дата оплаты: '+fullDate(payment.date)+'</p>'+(payment.note?'<p>'+esc(payment.note)+'</p>':'')+attachment(payment.receipt)+'</article>').join('') || '<p>Записей пока нет. Добавьте оплату, когда фактически её получите.</p>'}</section></section>` : ""}
+    <details class="document-card-export"><summary>Учётная карточка</summary><p>Скачать текстовую запись для своего учёта. Это не файл договора и не подписанный документ.</p><button type="button" class="secondary" data-download="${esc(doc.id)}">Скачать учётную карточку · TXT</button></details>
+    <p class="document-storage-note">Карточка, файлы и записи об оплатах хранятся только в этом браузере. Заказчик и другие устройства их не увидят.</p></div>`;
 }
+function documentFileLabel(doc) {
+  return doc.file ? "Файл прикреплён" : "Файл не прикреплён";
+}
+function syncDocumentFields(form) {
+  if (form?.id !== "document-form") return;
+  const label = form.querySelector("[data-contract-amount]");
+  if (!label) return;
+  const contract = form.elements.kind.value === "Договор";
+  label.hidden = !contract;
+  form.elements.amount.disabled = !contract;
+}
+document.addEventListener("change",event=>syncDocumentFields(event.target.form));
 function newDocumentForm() {
-  return (
-    panelHeader("Добавить документ") +
-    '<div class="detail-body"><form id="document-form"><label>Название<input name="name" required maxlength="120" placeholder="Например, акт по фундаменту"></label><label>Объект<select name="project" aria-label="Объект">' +
-    options(state.projects, history.state?.localDocumentProject || projectFilter) +
-    '</select></label><label>Тип<select name="kind" aria-label="Тип"><option>Договор</option><option>Акт</option><option>Смета</option></select></label><label>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" value="0" required></label><label>Дата документа<input type="date" name="date" required value="' +
-    crmToday() +
-    '"></label><p class="form-note">Карточка и файл сохранятся только в этом браузере. Заказчик и другие устройства их не увидят.</p><div class="form-actions"><button class="primary">Добавить документ</button></div></form></div>'
-  );
+  return panelHeader("Добавить документ") + `<div class="detail-body document-compose"><form id="document-form"><p class="form-note">Выберите объект и сохраните документ. Файл можно приложить по желанию.</p><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа"><option>Договор</option><option>Акт</option><option>Смета</option></select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Можно оставить 0, если сумма ещё не согласована.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">Карточка и файл останутся в этом браузере. Это не отправка заказчику и не подписание документа.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
 }
 function paintPanel() {
   revokeAttachmentURLs();
@@ -1137,6 +934,7 @@ function paintPanel() {
         taskForm(task) +
         "</div>";
   }
+  if (route === "journal-entry") {const entry = state.journal.find(item => item.id === id);if(entry)body = journalEntryPanel(entry);}
   if (route === "new-task")
     body =
       panelHeader("Новая задача") +
@@ -1203,7 +1001,7 @@ function paintPanel() {
   detail.dataset.route = route;
   if (body) {
     detail.innerHTML = body;
-    detail.querySelectorAll("form").forEach(syncTaskFields);
+    detail.querySelectorAll("form").forEach(form => {syncTaskFields(form);syncDocumentFields(form);});
     enhanceSelects(detail);
     if (!detail.open) detail.showModal();
     else detail.querySelector("#detail-title").focus({ preventScroll: true });
@@ -1221,20 +1019,26 @@ function addLog(text, projectId) {
     at: new Date().toLocaleString("ru-RU"), atMs: Date.now(),
   });
 }
-function commitChange(message) {
+function commitChange(message, savedItem = null) {
   if (!saveState()) {
     state = readState();
     return;
   }
   const scroll = window.scrollY;
+  const returnsToPrevious = Boolean(history.state?.conceptPanel);
+  let selector = "";
+  if (returnsToPrevious) pendingSavedItem = savedItem;
+  else selector = revealSavedItem(savedItem);
   render();
   window.scrollTo(0, scroll);
   closePanel();
+  if (selector) {focusSavedItem(selector);remember();}
   notify(message);
 }
 document.addEventListener("input",event=>{if(["target","type","status"].includes(event.target.name))syncTaskFields(event.target.form);});
 document.addEventListener("change", (event) => {
   syncTaskFields(event.target.form);
+  if (event.target.name === "task" && ["assign-form","assign-inline-form"].includes(event.target.form?.id)) syncAssignmentFields(event.target.form);
   if (event.target.name === "project" && ["task-form", "journal-form"].includes(event.target.form?.id) && openSharedProject(event.target.value)) return;
   if (event.target.id === "plan-date") {
     if (event.target.value) day = event.target.value;
@@ -1256,6 +1060,7 @@ document.addEventListener("change", (event) => {
   }
 });
 document.addEventListener("click", (event) => {
+  if (event.target.id === "plan-date") {try {event.target.showPicker?.();} catch {} return;}
   const button = event.target.closest("button");
   if (!button) return;
   if (button.hasAttribute("data-close-panel")) {
@@ -1405,7 +1210,7 @@ document.addEventListener("submit", async (event) => {
   try {
   const id = crypto.randomUUID();
   const name = String(data.name || "").trim();
-  if(form.elements.name && !name){notify("Введите название без пробелов.");return;}
+  if(form.elements.name && !name){notify(form.id === "person-form" ? "Укажите имя работника." : form.id === "journal-form" ? "Опишите, что сделано." : "Введите название, а не только пробелы.");return;}
   if(form.id==="person-form" && !String(data.role||"").trim()){notify("Укажите специальность работника.");return;}
   if(["task-form","document-form","journal-form"].includes(form.id) && !project(data.project)){notify("Сначала выберите существующий объект.");return;}
   for(const key of ["due","date"]){if(data[key] && !validDue(data[key])){notify("Укажите существующую дату.");return;}}
@@ -1565,7 +1370,7 @@ function applyWorkspaceInput(input) {
           cloud: !!item.cloud, stage: stage.name,
           status: task.done ? "done" : Number(task.count) > 0 ? "doing" : "planned",
           assignee: task.assignee || "", due: validDue(task.due),
-          amount: Number(task.count) || 0, time: item.cloud ? task.time || "" : "09:00"
+          amount: Number(task.count) || 0, time: task.time || ""
         });
     for (const [index, log] of (item.log || []).entries())
       state.journal.push({
@@ -1701,14 +1506,30 @@ function taskDetail(t) {
     <section class="detail-section task-discussion"><h3>Комментарии${t.comments?.length ? " · " + t.comments.length : ""}</h3><div class="task-comments">${(t.comments || []).map(c => `<p>${esc(c.text)}<small>${esc(c.at)}</small></p>`).join("")}</div><form id="comment-form" data-id="${esc(t.id)}" class="comment-entry"><label><span class="sr-only">Комментарий</span><input name="comment" required maxlength="1000" placeholder="Написать комментарий"></label><button class="icon-button" aria-label="Отправить комментарий">${icon("arrow")}</button></form></section>
     <div class="detail-actions task-secondary-actions"><button class="secondary" data-edit-task="${esc(t.id)}">Изменить задачу</button><button class="secondary" data-status-task="${esc(t.id)}">Выбрать статус</button></div></div>`;
 }
+function workerForm(member = {}) {
+  const editing = Boolean(member.id);
+  return panelHeader(editing ? "Изменить работника" : "Добавить работника") + '<div class="detail-body person-editor"><form id="person-form"' + (editing ? ' data-id="' + esc(member.id) + '"' : "") + '><p class="form-note">Запись нужна для назначения задач. Человек не получит приглашение или уведомление.</p><label>Имя и фамилия<input name="name" required maxlength="100" autocomplete="name" value="' + esc(member.name) + '" placeholder="Как обращаться к работнику"></label><label>Специальность<input name="role" required maxlength="100" value="' + esc(member.role) + '" placeholder="Например, отделочник"></label><label>Телефон · необязательно<input name="phone" type="tel" maxlength="25" inputmode="tel" autocomplete="tel" value="' + esc(member.phone) + '" placeholder="+7 999 123-45-67"></label>' + inputFile("Фото работника · необязательно","photo","image/jpeg,image/png,image/webp") +
+    (member.photo?.url && /^data:image\/(jpeg|png|webp);base64,/.test(member.photo.url) ? '<img class="worker-form-photo" src="' + esc(member.photo.url) + '" alt="Сохранённое фото работника">' : "") + '<div class="form-actions"><button class="primary" type="submit">' + (editing ? "Сохранить изменения" : "Добавить работника") + '</button></div></form></div>';
+}
+function assignmentTasks() {
+  return state.tasks.filter(task => task.status !== "done" && !project(task.project)?.cloud && (!projectFilter || task.project === projectFilter)).sort((a,b) => Number(Boolean(a.assignee)) - Number(Boolean(b.assignee)));
+}
+function syncAssignmentFields(form) {
+  if (!form || !["assign-form","assign-inline-form"].includes(form.id)) return;
+  const task = state.tasks.find(item => item.id === form.elements.task?.value);
+  if (!task) return;
+  if (form.elements.due) form.elements.due.value = validDue(task.due) || "";
+  const hint = form.querySelector("[data-assignment-current]");
+  if (hint) hint.textContent = task.assignee ? "Сейчас выполняет: " + taskAssignee(task) + ". Новое назначение заменит исполнителя." : "У задачи пока нет исполнителя.";
+}
 function assignmentForm(id = "", inline = false) {
-  const available = state.tasks.filter(
-    (t) =>
-      t.status !== "done" && !project(t.project)?.cloud && (!projectFilter || t.project === projectFilter),
-  );
+  const available = assignmentTasks();
   const shared = state.projects.filter(item => item.cloud && (!projectFilter || item.id === projectFilter));
-  if (!available.length && shared.length) return '<p class="form-note">Исполнителей общих задач назначают в карточке объекта.</p>' + shared.map(item => '<button type="button" class="secondary" data-project="' + esc(item.id) + '">' + esc(item.name) + ' · открыть задачи</button>').join("");
-  return `<form class="assignment-form" id="${inline ? "assign-inline-form" : "assign-form"}"><label>Задача<select name="task" required aria-label="Задача">${available.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} · ${esc(project(t.project)?.name)}</option>`).join("")}</select></label><label>Ответственный<select name="assignee" required aria-label="Ответственный">${options(state.people, id)}</select></label><label>Срок выполнения<input type="date" name="due" value="${day}" required></label><button class="primary" ${!available.length || !state.people.length ? "disabled" : ""}>Назначить задачу</button>${!available.length ? (state.projects.some(item=>item.cloud) ? '<p class="form-note">Задачи общего объекта назначаются в его карточке. Локальную задачу можно создать для отдельного объекта.</p>' : '<p class="form-note">Сначала создайте задачу для объекта.</p>') : ""}${!state.people.length ? '<p class="form-note">Добавьте работника для назначения.</p><button type="button" class="secondary" data-action="new-person">Добавить работника</button>' : ''}</form>`;
+  if (!available.length && shared.length) return '<div class="assignment-empty"><p class="form-note">' + esc(id && person(id) ? "Откройте общий объект, выберите задачу и назначьте работника «" + person(id).name + "»." : "Исполнителей общих задач назначают в плане объекта — он доступен заказчику.") + '</p>' + shared.map(item => '<button type="button" class="secondary" data-project="' + esc(item.id) + '">' + esc(item.name) + ' · открыть задачи</button>').join("") + '</div>';
+  if (!available.length) return '<div class="assignment-empty"><h3>Пока нет задач для назначения</h3><p>Создайте задачу и сразу выберите её исполнителя.</p><button type="button" class="primary" data-action="new-task" data-assignee="' + esc(id) + '">Создать задачу</button></div>';
+  if (!state.people.length) return '<div class="assignment-empty"><h3>Добавьте работника</h3><p>После этого можно будет назначить ему существующую задачу.</p><button type="button" class="primary" data-action="new-person">Добавить работника</button></div>';
+  const selected = available[0];
+  return `<form class="assignment-form" id="${inline ? "assign-inline-form" : "assign-form"}"><p class="form-note">Выберите существующую задачу и нового исполнителя.</p><label>Что нужно сделать<select name="task" required aria-label="Задача">${available.map(task => '<option value="' + esc(task.id) + '">' + esc(task.name) + ' · ' + esc(project(task.project)?.name || "Объект") + '</option>').join("")}</select></label><p class="assignment-current" data-assignment-current>${esc(selected.assignee ? "Сейчас выполняет: " + taskAssignee(selected) + ". Новое назначение заменит исполнителя." : "У задачи пока нет исполнителя.")}</p><label>Кто выполняет<select name="assignee" required aria-label="Ответственный">${options(state.people,id)}</select></label><label>Завершить до<input type="date" name="due" value="${validDue(selected.due) || ""}"><small class="form-note">Текущий срок задачи. Можно изменить или оставить пустым.</small></label><button class="primary" type="submit">Назначить задачу</button></form>`;
 }
 function extendPanel(route, id, body) {
   if (route === "attention")
@@ -1718,16 +1539,20 @@ function extendPanel(route, id, body) {
       attention() +
       "</div>"
     );
+  if (route === "new-person") return workerForm();
+  if (route === "edit-person") {
+    const member = person(id);
+    return member ? workerForm(member) : "";
+  }
   if (route === "person") {
     const m = person(id);
     if (!m) return "";
-    const tasks = state.tasks.filter((t) => t.assignee === id),
-      active = tasks.filter((t) => t.status !== "done"),
-      done = tasks.filter((t) => t.status === "done");
-    return (
-      panelHeader(m.name) +
-      `<div class="detail-body"><div class="member-intro">${avatar(id)}<div><strong>${esc(m.name)}</strong><small>${esc(m.role)}</small></div></div>${m.phone ? `<a class="secondary phone-action" href="tel:${esc(m.phone.replace(/[^+0-9]/g, ""))}">Позвонить · ${esc(m.phone)}</a>` : ""}<div class="member-workload"><span>Текущие объекты<strong>${esc([...new Set(active.map((t) => project(t.project)?.name))].join(", ") || "Не назначены")}</strong></span><span>Занятость<strong>${taskCount(active.length)}</strong></span></div><h3 class="member-section">Активные задачи (${active.length})</h3>${active.map((t) => taskRow(t)).join("") || empty("Нет активных задач.")}<details class="completed-tasks"><summary>Выполненные (${done.length})</summary>${done.map((t) => taskRow(t)).join("")}</details><button class="primary assign-wide" data-assign="${esc(id)}">Назначить задачу</button></div>`
-    );
+    const tasks = state.tasks.filter(task => task.assignee === id && (!projectFilter || task.project === projectFilter));
+    const active = tasks.filter(task => task.status !== "done"), done = tasks.filter(task => task.status === "done");
+    const scope = projectFilter ? "Задачи объекта «" + project(projectFilter)?.name + "»" : "Задачи на всех объектах";
+    const cleanedPhone = String(m.phone || "").replace(/[^+0-9]/g, "");
+    const phone = /^\+?\d{10,15}$/.test(cleanedPhone) ? cleanedPhone : "";
+    return panelHeader(m.name) + `<div class="detail-body person-profile"><div class="member-intro">${avatar(id)}<div><strong>${esc(m.role || "Специальность не указана")}</strong><small>Работник в вашем списке</small></div><button class="text-button" data-edit-person="${esc(id)}">Изменить</button></div>${phone ? '<a class="secondary phone-action" href="tel:' + esc(phone) + '">Позвонить · ' + esc(m.phone) + '</a>' : '<p class="member-phone-empty">' + (m.phone ? 'Телефон нужно уточнить. Проверьте данные работника.' : 'Телефон не добавлен. Его можно указать в данных работника.') + '</p>'}<p class="member-scope">${esc(scope)} · активных: ${active.length}</p><div class="member-main-actions"><button class="primary" data-action="new-task" data-assignee="${esc(id)}">Создать задачу</button><button class="secondary" data-assign="${esc(id)}">Назначить существующую</button></div><section class="member-active"><h3>Незавершённые задачи</h3><p class="member-task-help">Откройте задачу, чтобы посмотреть условия или записать результат.</p>${active.map(task => taskRow(task)).join("") || empty("Незавершённых задач нет. Создайте новую или назначьте существующую.")}</section><details class="completed-tasks"><summary>Выполненные задачи (${done.length})</summary>${done.map(task => taskRow(task)).join("") || '<p class="form-note">Завершённых задач пока нет.</p>'}</details><p class="member-local-note">Это список для назначения задач, а не приглашение в аккаунт Белхи.</p></div>`;
   }
   if (route === "task") {
     const t = state.tasks.find((t) => t.id === id);
@@ -1801,79 +1626,18 @@ function extendPanel(route, id, body) {
         .join("") +
       "</div>"
     );
-  if (route === "new-journal")
-    return (
-      panelHeader("Запись в журнал") +
-      '<div class="detail-body"><form id="journal-form"><label>Объект<select name="project">' +
-      options(state.projects, projectFilter) +
-      '</select></label><label>Что сделано<textarea name="name" required maxlength="1500" rows="4"></textarea></label>' +
-      inputFile("Фото", "photo", "image/jpeg,image/png,image/webp") +
-      '<button class="primary">Добавить запись</button></form></div>'
-    );
+  if (route === "new-journal") {
+    const localProjects = state.projects.filter(item => !item.cloud);
+    if (!localProjects.length && state.projects.length) return panelHeader("Отчёт по общему объекту") + '<div class="detail-body shared-task-choices"><p class="form-note">Отчёт по общему объекту добавляется в его задаче. Выберите объект и откройте нужную задачу.</p>' + state.projects.map(item => '<button type="button" class="secondary shared-task-choice" data-project="' + esc(item.id) + '"><strong>' + esc(item.name) + '</strong><small>Открыть задачи объекта</small></button>').join("") + '</div>';
+    return panelHeader("Запись в журнал") + '<div class="detail-body"><form id="journal-form"><label>Объект<select name="project" required>' + options(localProjects,projectFilter) + '</select></label><label>Что сделано<textarea name="name" required maxlength="1500" rows="4" placeholder="Кратко опишите работу или важное изменение"></textarea></label>' + inputFile("Фото · по желанию","photo","image/jpeg,image/png,image/webp") + '<p class="form-note">Эта отдельная заметка сохранится в этом браузере. Общие отчёты заказчику добавляются через задачи общего объекта.</p><button type="submit" class="primary">Добавить запись</button></form></div>';
+  }
   if (route === "payment") {
-    const d = state.documents.find((d) => d.id === id);
-    if (!d) return "";
-    return (
-      panelHeader("Добавить оплату") +
-      '<div class="detail-body"><p>' +
-      esc(d.name) +
-      " · остаток " +
-      money(d.amount - d.paid) +
-      '</p><form id="payment-form" data-id="' +
-      esc(id) +
-      '"><label>Сумма, ₽<input name="amount" required type="number" min="0.01" step="0.01" max="' +
-      (d.amount - d.paid) +
-      '"></label><label>Дата<input type="date" name="date" required value="' +
-      crmToday() +
-      '"></label><label>Способ<select name="method"><option>Перевод</option><option>Наличные</option></select></label><label>Комментарий<textarea name="note" maxlength="500"></textarea></label>' +
-      inputFile("Квитанция", "receipt", "image/*,application/pdf") +
-      '<button class="primary">Сохранить оплату</button></form></div>'
-    );
+    const doc = state.documents.find(item=>item.id === id);
+    if (!doc || doc.kind !== "Договор" || Number(doc.amount) <= Number(doc.paid || 0)) return "";
+    const remaining = Math.max(0,Number(doc.amount)-Number(doc.paid || 0));
+    return panelHeader("Записать полученную оплату") + `<div class="detail-body document-payment-form"><p class="payment-document-name">${esc(doc.name)}</p><p class="form-note">Введите уже полученную сумму. Осталось получить по договору: <strong>${money(remaining)}</strong>.</p><form id="payment-form" data-id="${esc(id)}"><label>Полученная сумма, ₽<input name="amount" type="number" required min="0.01" step="0.01" max="${remaining.toFixed(2)}" inputmode="decimal"></label><div class="form-pair"><label>Дата получения оплаты<input name="date" type="date" required value="${crmToday()}"></label><label>Как получили<select name="method"><option>Перевод</option><option>Наличные</option></select></label></div><label>Комментарий · по желанию<textarea name="note" maxlength="500" rows="2" placeholder="Например, аванс за первый этап"></textarea></label>${inputFile("Квитанция · по желанию","receipt","image/jpeg,image/png,image/webp,application/pdf")}<p class="form-note">Сохраняется запись для вашего учёта. Деньги через Белхи не переводятся.</p><button type="submit" class="primary">Сохранить запись об оплате</button></form></div>`;
   }
-  if (route === "document") {
-    const d = state.documents.find((d) => d.id === id);
-    if(!d)return "";
-    return body.replace(
-      '<div class="form-actions">',
-      '<section class="payment-history"><h3>История оплат</h3>' +
-        (d.payments || [])
-          .map(
-            (p) =>
-              "<p>" +
-              money(p.amount) +
-              " · " +
-              fullDate(p.date) +
-              " · " +
-              esc(p.method) +
-              (p.note?"<small>"+esc(p.note)+"</small>":"") +
-              attachment(p.receipt) +
-              "</p>",
-          )
-          .join("") +
-        "</section>" +
-        attachment(d.file) +
-        (d.file
-          ? '<button class="secondary" data-share-file="' +
-            esc(id) +
-            '">Поделиться файлом</button>'
-          : "") +
-        '<div class="form-actions">' +
-        (d.kind === "Договор" && d.paid < d.amount
-          ? '<button class="primary" data-payment="' +
-            esc(id) +
-            '">Добавить оплату</button>'
-          : ""),
-    );
-  }
-  if (route === "new-document")
-    return body.replace(
-      '<p class="form-note">',
-      inputFile(
-        "Файл документа",
-        "file",
-        "application/pdf,image/jpeg,image/png",
-      ) + '<p class="form-note">',
-    );
+  if (route === "document" || route === "new-document") return body;
   if (route === "new-project")
     return body
       .replace('name="place"', 'name="place" list="crm-places"')
@@ -1889,14 +1653,14 @@ function extendPanel(route, id, body) {
         '<div class="form-actions">',
         '<label>Этапы · один на строку<textarea name="stages" maxlength="1500" placeholder="Подготовка&#10;Фундамент&#10;Коробка"></textarea></label><label>Бюджет, ₽<input name="budget" type="number" min="0" value="0"></label><div class="form-actions">',
       );
-  if (route === "new-person")
-    return body.replace(
-      '<p class="form-note">',
-      '<label>Телефон<input name="phone" type="tel" maxlength="25"></label><p class="form-note">',
-    );
   return body;
 }
 function extraClick(b) {
+  if (b.dataset.taskFilter) {taskListFilter = ["all","active","done"].includes(b.dataset.taskFilter) ? b.dataset.taskFilter : "all"; renderContent(); remember(); return true;}
+  if (b.dataset.logPhoto) {openPanel("journal-entry",b.dataset.logPhoto,b);return true;}
+  if (b.dataset.editPerson) {openPanel("edit-person",b.dataset.editPerson,b);return true;}
+  if (b.hasAttribute("data-team-reset")) {query="";personFilter="all";render();remember();return true;}
+
   if (b.dataset.date) {
     day = b.dataset.date;
     renderContent();
@@ -1915,7 +1679,8 @@ function extraClick(b) {
     const inline = document.querySelector("#assign-inline-form");
     if (inline && innerWidth >= 1000 && !detail.open) {
       inline.elements.assignee.value = b.dataset.assign;
-      inline.elements.task.focus();
+      enhanceSelects(inline);
+      inline.querySelector(".modern-select-trigger")?.focus();
       return true;
     }
     openPanel("assign", b.dataset.assign, b);
@@ -1940,6 +1705,7 @@ function extraClick(b) {
   }
   if (b.dataset.navigate) {
     view = b.dataset.navigate;
+    query = "";
     const u = new URL(location.href);
     u.hash = "";
     history.replaceState({ crm: snapshot() }, "", u);
@@ -1950,7 +1716,9 @@ function extraClick(b) {
   }
   if (b.dataset.dayTab) {
     dayTab = b.dataset.dayTab;
-    renderContent();
+    query = "";
+    render();
+    root.querySelector('.day-switch [data-day-tab="' + dayTab + '"]')?.focus({preventScroll:true});
     remember();
     return true;
   }
@@ -2103,8 +1871,9 @@ async function extraSubmit(form, data) {
       const t = state.tasks.find((t) => t.id === data.task);
       if (!t || !person(data.assignee))
         throw Error("Выберите задачу и работника.");
+      if (data.due && !validDue(data.due)) throw Error("Укажите корректный срок задачи.");
       t.assignee = data.assignee;
-      t.due = data.due;
+      t.due = validDue(data.due) || "";
       addLog("Назначена задача · " + t.name, t.project);
       if (detail.open) commitChange("Задача назначена.");
       else {
@@ -2158,36 +1927,27 @@ async function extraSubmit(form, data) {
       return true;
     }
     if (form.id === "payment-form") {
-      const doc = state.documents.find((d) => d.id === form.dataset.id);
-      const amount = Number(data.amount);
-      if (
-        !Number.isFinite(amount) ||
-        amount <= 0 ||
-        amount > doc.amount - doc.paid
-      )
-        throw Error("Укажите сумму в пределах остатка договора.");
+      const doc = state.documents.find(item=>item.id === form.dataset.id);
+      const amount = Number(data.amount), cents = Math.round(amount*100);
+      const remainingCents = doc ? Math.round((Number(doc.amount)-Number(doc.paid || 0))*100) : 0;
+      if (!doc || doc.kind !== "Договор" || !Number.isFinite(amount) || !Number.isSafeInteger(cents) || !Number.isSafeInteger(remainingCents) || remainingCents < 0 || cents <= 0 || Math.abs(amount*100-cents) > 0.000001 || cents > remainingCents) throw Error("Введите сумму с точностью до копейки и не больше остатка договора.");
+      if (!validDue(data.date) || !["Перевод","Наличные"].includes(data.method)) throw Error("Укажите дату получения и способ оплаты.");
       const receipt = await readFile(form.elements.receipt.files[0]);
-      if(!formStillActive(form))return true;
+      if (!formStillActive(form)) return true;
       doc.payments ||= [];
-      doc.payments.push({
-        id: crypto.randomUUID(),
-        amount,
-        date: data.date,
-        method: data.method,
-        note: data.note,
-        receipt,
-      });
-      doc.paid = Number((doc.paid + amount).toFixed(2));
-      addLog("Оплата " + money(amount) + " · " + doc.name, doc.project);
-      commitChange("Оплата сохранена.");
+      doc.payments.push({id:crypto.randomUUID(),amount:cents/100,date:data.date,method:data.method,note:String(data.note || "").trim(),receipt});
+      doc.paid = (Math.round(Number(doc.paid || 0)*100)+cents)/100;
+      addLog("Записана полученная оплата · " + doc.name,doc.project);
+      commitChange("Запись об оплате сохранена.");
       return true;
     }
     if (form.id === "journal-form") {
+      if (!project(data.project) || !String(data.name || "").trim()) throw Error("Выберите объект и опишите, что сделано.");
       const photo = await readFile(form.elements.photo.files[0], true);
       if(!formStillActive(form))return true;
       addLog(String(data.name).trim(), data.project);
       state.journal[0].photo = photo;
-      commitChange("Запись добавлена.");
+      commitChange("Запись добавлена.",{kind:"journal",id:state.journal[0].id});
       return true;
     }
     if (form.id === "task-form") {
@@ -2244,6 +2004,7 @@ async function extraSubmit(form, data) {
       )
         throw Error("Добавьте фотоотчёт перед сдачей задачи.");
       if (upload) update.upload = upload;
+      const created = !t;
       if (!t) {
         t = { id: crypto.randomUUID(), comments: [] };
         state.tasks.push(t);
@@ -2261,45 +2022,50 @@ async function extraSubmit(form, data) {
         });
       }
       addLog("Задача · " + t.name, t.project);
-      commitChange("Задача сохранена.");
+      commitChange("Задача сохранена.",created ? {kind:"task",id:t.id} : null);
+      return true;
+    }
+    if (form.id === "document-file-form") {
+      const doc = state.documents.find(item=>item.id === form.dataset.id);
+      if (!doc) throw Error("Документ больше недоступен. Вернитесь к списку.");
+      const file = await readFile(form.elements.file.files[0]);
+      if (!formStillActive(form)) return true;
+      if (!file) throw Error("Выберите файл документа.");
+      doc.file = file;
+      addLog("Прикреплён файл документа · " + doc.name,doc.project);
+      if (!saveState()) {state = readState();return true;}
+      paintPanel();
+      notify("Файл документа сохранён.");
       return true;
     }
     if (form.id === "document-form") {
+      if (!["Договор","Акт","Смета"].includes(data.kind) || !validDue(data.date)) throw Error("Выберите тип документа и укажите дату документа.");
+      const amount = data.kind === "Договор" ? Number(data.amount || 0) : 0;
+      const cents = Math.round(amount*100);
+      if (!Number.isFinite(amount) || amount < 0 || amount > 1000000000 || Math.abs(amount*100-cents) > 0.000001) throw Error("Укажите сумму договора с точностью до копейки, не больше 1 млрд ₽.");
       const file = await readFile(form.elements.file.files[0]);
-      if(!formStillActive(form))return true;
-      state.documents.push({
-        id: crypto.randomUUID(),
-        name: String(data.name).trim(),
-        project: data.project,
-        kind: data.kind,
-        amount: data.kind === "Договор" ? Number(data.amount) : 0,
-        paid: 0,
-        payments: [],
-        status: "waiting",
-        date: data.date || snapshotDate,
-        file,
-      });
-      commitChange("Документ добавлен.");
+      if (!formStillActive(form)) return true;
+      const documentId = crypto.randomUUID();
+      state.documents.push({id:documentId,name:String(data.name).trim(),project:data.project,kind:data.kind,amount:cents/100,paid:0,payments:[],status:"waiting",date:data.date,file});
+      addLog("Добавлен документ · " + String(data.name).trim(),data.project);
+      commitChange("Документ сохранён.",{kind:"document",id:documentId});
       return true;
     }
     if (form.id === "person-form") {
+      const name = String(data.name || "").trim(), role = String(data.role || "").trim(), phone = String(data.phone || "").trim();
+      if (!name || name.length > 100) throw Error("Укажите имя работника длиной до 100 символов.");
+      if (!role || role.length > 100) throw Error("Укажите специальность длиной до 100 символов.");
+      const digits = phone.replace(/\D/g, "");
+      if (phone && (!/^\+?[\d\s()-]+$/.test(phone) || digits.length < 10 || digits.length > 15)) throw Error("Проверьте телефон: укажите от 10 до 15 цифр, например +7 999 123-45-67.");
+      const existing = form.dataset.id ? person(form.dataset.id) : null;
+      if (form.dataset.id && !existing) throw Error("Работник больше недоступен. Вернитесь к списку.");
       const photo = await readFile(form.elements.photo.files[0], true);
-      if(!formStillActive(form))return true;
-      const name = String(data.name).trim();
-      state.people.push({
-        id: crypto.randomUUID(),
-        name,
-        role: data.role,
-        phone: data.phone,
-        photo,
-        initials: name
-          .split(/\s+/)
-          .slice(0, 2)
-          .map((x) => x[0])
-          .join(""),
-        color: "green",
-      });
-      commitChange("Работник добавлен.");
+      if (!formStillActive(form)) return true;
+      const updated = {name,role,phone,photo:photo || existing?.photo || null,initials:name.split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase(),color:existing?.color || "green"};
+      const memberId = existing?.id || crypto.randomUUID();
+      if (existing) Object.assign(existing,updated);
+      else state.people.push({id:memberId,...updated});
+      commitChange(existing ? "Данные работника сохранены." : "Работник добавлен. Теперь можно назначить задачу.",existing ? null : {kind:"person",id:memberId});
       return true;
     }
   } catch (error) {

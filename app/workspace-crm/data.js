@@ -1,8 +1,8 @@
 export const statuses = {
-  planned: { label: "Запланировано", short: "План" },
+  planned: { label: "К выполнению", short: "Не начаты" },
   doing: { label: "В работе", short: "В работе" },
-  review: { label: "На приёмке", short: "Приёмка" },
-  done: { label: "Готово", short: "Готово" },
+  review: { label: "На проверке", short: "На проверке" },
+  done: { label: "Выполнено", short: "Выполнено" },
 };
 
 export const initialData = {
