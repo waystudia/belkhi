@@ -1884,3 +1884,12 @@ body[data-section="day"] .search-row {
 
 /* Native hidden state must outrank generic grid labels and layout utilities. */
 #detail [hidden],#app [hidden]{display:none!important}
+
+/* Give every object a distinct boundary, including the desktop list. */
+.object-list{gap:14px}
+.object-card{padding:14px;border:2px solid #97bba5;border-radius:14px;background:#f1f8f3}
+.object-table-head{padding-inline:16px;border-bottom:0}
+.object-card:hover,.object-card:focus-within{border-color:#008449}
+.object-card .object-next{border-top-color:#c5dccc}
+@media(max-width:799px){.object-card{padding:12px}.object-list{gap:14px}}
+.object-card>.object-heading,.object-card>.object-manager,.object-card>.object-next{background:transparent}
