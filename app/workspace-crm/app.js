@@ -1,5 +1,5 @@
-import {enhanceSelects} from "./modern-select.js?v=20261206-sections-1";
-import { statuses, initialData } from "./data.js?v=20261206-sections-1";
+import {enhanceSelects} from "./modern-select.js?v=20261206-task-form-1";
+import { statuses, initialData } from "./data.js?v=20261206-task-form-1";
 import {
   serviceAreas as servicePlaces,
   serviceRegion,
@@ -764,7 +764,7 @@ function openPanel(kind, id = "", trigger, tab = "") {
   paintPanel();
 }
 function closePanel() {
-  if (history.state?.conceptPanel) history.back();
+  if (history.state?.conceptPanel) {remember();history.back();}
   else {
     const target = new URL(location.href);
     target.hash = "";
@@ -825,6 +825,31 @@ function taskStageOptions(projectId, value = "") {
   const names = [...new Set([...(project(projectId)?.stages || []).map(stage=>stage.name), value].filter(Boolean))];
   return '<option value="">Без этапа</option>' + names.map(name=>'<option value="'+esc(name)+'" '+(name===value?'selected':'')+'>'+esc(name)+'</option>').join("");
 }
+function taskPhotoPreview(task, selected = null) {
+  const url = selected?.url || task?.upload?.url || (task?.photo ? "../media/" + task.photo + ".jpg" : "");
+  if (!url) return "";
+  return `<figure><img src="${esc(url)}" alt="${selected ? "Выбранное фото результата" : "Сохранённый фотоотчёт"}"><figcaption>${selected ? "Выбрано: " + esc(selected.name) : "Сохранённое фото"}</figcaption></figure>${selected ? '<button type="button" class="text-button" data-clear-task-photo>Отменить выбор</button>' : ""}`;
+}
+async function previewTaskPhoto(input) {
+  const form = input.form, file = input.files[0];
+  const host = form.querySelector("[data-task-photo-preview]"), error = form.querySelector("[data-task-photo-error]");
+  const task = state.tasks.find(task => task.id === decodeURIComponent(location.hash.slice(11)));
+  error.hidden = true;
+  if (!file) {host.innerHTML = taskPhotoPreview(task);return;}
+  try {
+    const selected = await readFile(file, true);
+    const image = new Image(); image.src = selected.url;
+    await image.decode();
+    if (!input.isConnected || input.files[0] !== file) return;
+    host.innerHTML = taskPhotoPreview(task, selected);
+  } catch (problem) {
+    if (!input.isConnected || input.files[0] !== file) return;
+    input.value = "";
+    host.innerHTML = taskPhotoPreview(task);
+    error.textContent = problem instanceof DOMException ? "Не удалось открыть фото. Выберите другой JPG, PNG или WebP." : problem.message;
+    error.hidden = false;
+  }
+}
 function taskForm(task = {}, assigned = "") {
   const editableProjects = state.projects.filter(item => !item.cloud);
   const editing = Boolean(task.id), projectId = task.project || (project(localTaskProject())?.cloud ? "" : localTaskProject()) || editableProjects[0]?.id;
@@ -832,19 +857,20 @@ function taskForm(task = {}, assigned = "") {
   return `<form id="task-form" class="task-compose">
     <p class="task-form-intro">${editing ? "Измените задание или уточните условия работы." : "Что нужно сделать, кто отвечает и как подтвердить результат."}</p>
     <label>Что нужно сделать<input name="name" required maxlength="120" value="${esc(task.name)}" placeholder="Например, уложить пол в гостиной"></label>
-    <div class="form-pair task-context-fields"><label>Объект<select name="project" aria-label="Объект" required>${options(editableProjects,projectId)}</select></label><label>Этап работ<select name="stage" aria-label="Этап работ">${taskStageOptions(projectId,task.stage || history.state?.localTaskStage || "")}</select></label></div>
-    ${state.projects.some(item => item.cloud) ? '<p class="form-note">Задачи общих объектов добавляются через их карточки в разделе «Работы».</p>' : ""}
-    <div class="form-pair"><label>Кто выполняет<select name="assignee" aria-label="Ответственный"><option value="">Пока не назначен</option>${options(state.people,task.assignee || assigned)}</select></label><label>Завершить до<input name="due" type="date" value="${esc(task.due || "")}"><small class="task-field-hint">Можно оставить без срока</small></label></div>
+    ${editing ? `<input type="hidden" name="project" value="${esc(projectId)}">` : `<div class="form-pair task-context-fields"><label>Объект<select name="project" aria-label="Объект" required>${options(editableProjects,projectId)}</select></label><label>Этап работ<select name="stage" aria-label="Этап работ">${taskStageOptions(projectId,task.stage || history.state?.localTaskStage || "")}</select></label></div>`}
+    ${!editing && state.projects.some(item => item.cloud) ? '<p class="form-note">Задачи общих объектов добавляются через их карточки в разделе «Работы».</p>' : ""}
+    ${editing ? `<div class="form-pair"><label>Этап работ<select name="stage" aria-label="Этап работ">${taskStageOptions(projectId,task.stage || "")}</select></label>` : ""}<label>Кто выполняет<select name="assignee" aria-label="Ответственный"><option value="">Пока не назначен</option>${options(state.people,task.assignee || assigned)}</select></label>${editing ? "</div>" : ""}
+    <div class="form-pair"><label>Завершить до<input name="due" type="date" value="${esc(task.due || "")}"><small class="task-field-hint">Можно без срока</small></label><label>Время выполнения<input type="time" name="time" value="${esc(task.time || "")}"><small class="task-field-hint">Необязательно</small></label></div>
     <section class="task-proof-fields"><label>Как подтвердить выполнение<select name="type" aria-label="Как подтвердить выполнение">${["Галочка","Количество","Фото","Текст"].map(type=>'<option '+(selectedType===type?'selected':'')+'>'+type+'</option>').join("")}</select></label>
     <p class="task-type-help" data-task-type-help></p>
-    <div class="form-pair"><label data-task-quantity>Плановый объём<input type="number" name="target" min="1" step="any" max="1000000000" value="${task.target || 1}"></label><label data-task-quantity>Единица измерения<input name="unit" maxlength="12" value="${esc(task.unit || "м²")}" placeholder="м², шт., м"></label></div>
+    <div class="form-pair"><label data-task-quantity>Плановый объём<input type="number" name="target" min="1" step="any" max="1000000000" value="${task.target || 1}"></label><label data-task-quantity>Единица<input name="unit" maxlength="12" value="${esc(task.unit || "м²")}" placeholder="м², шт., м"></label></div>
     <label data-task-amount>Уже выполнено<input name="amount" type="number" min="0" step="any" max="${task.target || 1}" value="${task.amount || 0}" required></label>
     <label data-task-text-report>Результат работы<textarea name="textReport" maxlength="1000" rows="3" placeholder="Заполните при сдаче задачи">${esc(task.textReport || "")}</textarea></label>
     <label data-task-upload>Фото результата<input type="file" name="upload" accept="image/jpeg,image/png,image/webp"></label>
-    ${task.upload ? '<img class="report-image" src="'+esc(task.upload.url)+'" alt="Сохранённый фотоотчёт">' : task.photo ? '<img class="report-image" src="../media/'+esc(task.photo)+'.jpg" alt="Сохранённый фотоотчёт">' : ""}
+    <div class="task-photo-preview" data-task-photo-preview>${taskPhotoPreview(task)}</div><p class="task-photo-error" data-task-photo-error role="alert" hidden></p>
     </section>
     <details class="task-advanced" ${editing ? "open" : ""}><summary>Дополнительно · статус, инструкции, чек-лист</summary><div class="task-advanced-content">
-    <div class="form-pair"><label>Статус<select name="status" aria-label="Статус">${Object.entries(statuses).map(([id,value])=>'<option value="'+id+'" '+((task.status || 'planned')===id?'selected':'')+'>'+value.label+'</option>').join("")}</select></label><label>Время выполнения<input type="time" name="time" value="${esc(task.time || "")}"></label></div>
+    <label>Статус<select name="status" aria-label="Статус">${Object.entries(statuses).map(([id,value])=>'<option value="'+id+'" '+((task.status || 'planned')===id?'selected':'')+'>'+value.label+'</option>').join("")}</select></label>
     <fieldset class="priority-field"><legend>Приоритет</legend><div class="priority-choices">${["Низкий","Обычный","Высокий"].map(v=>'<label><input type="radio" name="priority" value="'+v+'" '+((task.priority || "Обычный")===v?'checked':'')+'>'+v+'</label>').join("")}</div></fieldset>
     <label>Инструкции исполнителю<textarea name="note" rows="2" maxlength="1000" placeholder="Требования к работе, материалы и важные детали">${esc(task.note)}</textarea></label>
     <div class="checklist-items">${(task.checklist || []).map(c=>'<label><input type="checkbox" name="completedItem" value="'+esc(c.text)+'" '+(c.done?'checked':'')+'>'+esc(c.text)+'</label>').join("")}</div>
@@ -1038,6 +1064,7 @@ function commitChange(message, savedItem = null) {
 document.addEventListener("input",event=>{if(["target","type","status"].includes(event.target.name))syncTaskFields(event.target.form);});
 document.addEventListener("change", (event) => {
   syncTaskFields(event.target.form);
+  if (event.target.name === "upload" && event.target.form?.id === "task-form") event.target.previewPending = previewTaskPhoto(event.target);
   if (event.target.name === "task" && ["assign-form","assign-inline-form"].includes(event.target.form?.id)) syncAssignmentFields(event.target.form);
   if (event.target.name === "project" && ["task-form", "journal-form"].includes(event.target.form?.id) && openSharedProject(event.target.value)) return;
   if (event.target.id === "plan-date") {
@@ -1066,6 +1093,10 @@ document.addEventListener("click", (event) => {
   if (button.hasAttribute("data-close-panel")) {
     closePanel();
     return;
+  }
+  if (button.hasAttribute("data-clear-task-photo")) {
+    const input = button.closest("form").elements.upload;
+    input.value = ""; previewTaskPhoto(input); input.focus({preventScroll:true}); return;
   }
   if (extraClick(button)) return;
   if (button.dataset.view) {
@@ -1955,11 +1986,13 @@ async function extraSubmit(form, data) {
         ? decodeURIComponent(location.hash.slice(11))
         : "";
       let t = state.tasks.find((t) => t.id === id);
+      await form.elements.upload.previewPending;
+      if(!formStillActive(form))return true;
       const upload = await readFile(form.elements.upload.files[0], true);
       if(!formStillActive(form))return true;
       const update = {
         name: String(data.name).trim(),
-        project: data.project,
+        project: t?.project || data.project,
         assignee: data.assignee,
         due: data.due,
         status: data.status,
