@@ -116,6 +116,17 @@ await render();
    await p.waitForURL(/#crm\/shared-job\?task=task-done$/);await ready();
    assert.equal(await p.locator('[data-crm-task="task-done"]').evaluate(node=>node.open),true);
    await p.screenshot({path:'/tmp/belkhi-shared-task-'+width+'.png',fullPage:true});
+   await p.locator('.screen-heading a').click();await p.waitForURL(/#works$/);await ready();
+   await frame().locator('#project-filter').selectOption('');
+   await frame().locator('#workspace-search').fill('');
+   await frame().locator('.page-title [data-action="new-task"]').click();
+   await frame().locator('.shared-task-choices').waitFor();
+   assert.equal(await frame().locator('#task-form').count(),0,'shared task creation must not accept a draft into a local shadow form');
+   await frame().locator('.shared-task-choice').click();
+   await p.waitForURL(/#crm\/shared-job$/);await ready();
+   assert.equal(await p.locator('.crm-plan form[data-stage="foundation"]').count(),1);
+   assert.ok(await p.locator('.crm-plan .modern-select-trigger').count()>0,'shared-editor lists use the same modern picker');
+
    await context.close();
   }
   assert.deepEqual(errors,[]);

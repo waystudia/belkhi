@@ -1,4 +1,4 @@
-import {enhanceSelects} from "./modern-select.js?v=20261206-details-1";
+import {enhanceSelects} from "./modern-select.js?v=20261206-details-2";
 import { statuses, initialData } from "./data.js?v=20261111-crm-1";
 import {
   serviceAreas as servicePlaces,
@@ -1001,12 +1001,14 @@ function taskStageOptions(projectId, value = "") {
   return '<option value="">Без этапа</option>' + names.map(name=>'<option value="'+esc(name)+'" '+(name===value?'selected':'')+'>'+esc(name)+'</option>').join("");
 }
 function taskForm(task = {}, assigned = "") {
-  const editing = Boolean(task.id), projectId = task.project || localTaskProject() || state.projects[0]?.id;
+  const editableProjects = state.projects.filter(item => !item.cloud);
+  const editing = Boolean(task.id), projectId = task.project || (project(localTaskProject())?.cloud ? "" : localTaskProject()) || editableProjects[0]?.id;
   const selectedType = task.type || "Галочка";
   return `<form id="task-form" class="task-compose">
     <p class="task-form-intro">${editing ? "Измените задание или уточните условия работы." : "Что нужно сделать, кто отвечает и как подтвердить результат."}</p>
     <label>Что нужно сделать<input name="name" required maxlength="120" value="${esc(task.name)}" placeholder="Например, уложить пол в гостиной"></label>
-    <div class="form-pair task-context-fields"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,projectId)}</select></label><label>Этап работ<select name="stage" aria-label="Этап работ">${taskStageOptions(projectId,task.stage || history.state?.localTaskStage || "")}</select></label></div>
+    <div class="form-pair task-context-fields"><label>Объект<select name="project" aria-label="Объект" required>${options(editableProjects,projectId)}</select></label><label>Этап работ<select name="stage" aria-label="Этап работ">${taskStageOptions(projectId,task.stage || history.state?.localTaskStage || "")}</select></label></div>
+    ${state.projects.some(item => item.cloud) ? '<p class="form-note">Задачи общих объектов добавляются через их карточки в разделе «Работы».</p>' : ""}
     <div class="form-pair"><label>Кто выполняет<select name="assignee" aria-label="Ответственный"><option value="">Пока не назначен</option>${options(state.people,task.assignee || assigned)}</select></label><label>Завершить до<input name="due" type="date" value="${esc(task.due || "")}"><small class="task-field-hint">Можно оставить без срока</small></label></div>
     <section class="task-proof-fields"><label>Как подтвердить выполнение<select name="type" aria-label="Как подтвердить выполнение">${["Галочка","Количество","Фото","Текст"].map(type=>'<option '+(selectedType===type?'selected':'')+'>'+type+'</option>').join("")}</select></label>
     <p class="task-type-help" data-task-type-help></p>
@@ -1181,6 +1183,9 @@ function paintPanel() {
       panelHeader("Сбросить тестовые объекты?") +
       '<div class="detail-body"><p>Будут восстановлены только тестовые объекты с их задачами и документами. Ваши отдельные локальные объекты останутся.</p><div class="form-actions"><button class="secondary" data-close-panel>Отмена</button><button class="primary" data-reset-confirm>Сбросить демо</button></div></div>';
   body = extendPanel(route, id, body);
+  if (route === "new-task" && state.projects.length && state.projects.every(item => item.cloud)) {
+    body = panelHeader("Выберите объект для задачи") + '<div class="detail-body shared-task-choices"><p class="form-note">На общем объекте задачи добавляют в план работ — их прогресс виден заказчику. Выберите объект, затем добавьте задачу в нужный этап.</p>' + state.projects.map(item => '<button type="button" class="secondary shared-task-choice" data-project="' + esc(item.id) + '"><strong>' + esc(item.name) + '</strong><small>Открыть план работ</small></button>').join("") + '</div>';
+  }
   if (["new-task","new-document","new-journal"].includes(route) && !state.projects.length) {
     body=panelHeader(route==="new-task"?"Новая задача":route==="new-document"?"Добавить документ":"Запись в журнал")+
       '<div class="detail-body"><p>Сначала создайте объект, чтобы связать с ним задачи, документы и отчёты.</p><button type="button" class="primary" data-action="new-project">Создать объект</button></div>';

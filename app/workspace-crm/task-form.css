@@ -10,3 +10,4 @@
 .task-compose .task-form-submit{margin-top:0}.task-compose .task-form-submit>.primary{width:100%}
 @media(max-width:599px){.task-compose .task-context-fields{grid-template-columns:1fr!important}.task-compose .task-proof-fields{gap:10px}.task-compose .task-advanced{padding-inline:10px}}
 @media(max-width:599px){.task-compose>.form-pair{grid-template-columns:repeat(2,minmax(0,1fr))!important}.task-compose>.form-pair>label{min-width:0}.task-compose>.form-pair select{min-width:0}}
+.shared-task-choices{display:grid;gap:10px}.shared-task-choices .shared-task-choice{display:grid;gap:4px;min-height:54px;text-align:left;align-content:center;padding:10px 12px}.shared-task-choice strong{font-size:14px;overflow-wrap:anywhere}.shared-task-choice small{font-size:12px;font-weight:400;color:#365e45}
