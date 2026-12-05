@@ -194,7 +194,18 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
     await render();
   }
   const input=document.querySelector('.portrait input');
-  if(input)input.onchange=()=>{if(input.files[0])save(input.files[0],'Аватар',true).catch(e=>notice(e.message))};
+  if(input)input.onchange=async()=>{
+    const file=input.files[0];if(!file)return;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024){notice('Выберите JPG, PNG или WebP до 10 МБ.');input.value='';return;}
+    const portrait=input.closest('.portrait'), previous=portrait.querySelector('img');
+    const preview=new Image(),url=URL.createObjectURL(file);
+    preview.src=url;preview.alt='Выбранное фото профиля';
+    if(previous)previous.hidden=true;
+    portrait.prepend(preview);input.disabled=true;
+    try{await save(file,'Аватар',true)}
+    catch(e){preview.remove();if(previous)previous.hidden=false;input.value='';notice(e.message)}
+    finally{input.disabled=false;URL.revokeObjectURL(url)}
+  };
   const add=document.querySelector('#new-work');
   if(add)add.onclick=()=>compose();
   function compose(work){

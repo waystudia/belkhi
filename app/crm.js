@@ -1,11 +1,11 @@
-import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-task-form-1";
+import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-photos-delete-1";
 // Project data lives with the accepted order, so the customer sees the same progress.
 export function progress(plan=[]){
   const tasks=plan.flatMap(stage=>stage.tasks);
   return {done:tasks.filter(t=>t.done).length,total:tasks.length};
 }
 let cancelTaskFocus;
-export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel,objectURL,persistProject,focusTask}){
+export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel,objectURL,persistProject,focusTask,rememberDeletedProject}){
   const plan=t.plan||[], log=t.log||[], members=teamMembers(p);
   const {done,total}=progress(plan);
   const field=(label,name,attrs='')=>'<label>'+label+'<input required name="'+name+'" '+attrs+'></label>';
@@ -16,12 +16,12 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
     const status=task.done?'Готово':task.type==='Количество'?task.count+' / '+task.target+' '+esc(task.unit):'В работе';
     const report=task.type==='Количество'?field('Добавить за смену · '+esc(task.unit),'amount','type="number" min="1" max="'+(task.target-task.count)+'"'):task.type==='Текст'?field('Что выполнено','note','maxlength="1000"'):'';
     const meter=task.type==='Количество'?'<progress aria-label="Объём выполненных работ" max="'+task.target+'" value="'+task.count+'"></progress>':'';
-    const html=section('<span class="crm-task-title">'+esc(task.name)+'<span class="tag">'+esc(task.type)+'</span></span><small>'+esc(assignee)+(task.due?' · до '+esc(task.due):'')+' · '+status+'</small>',meter+(task.done?'<p class="crm-complete">Задача выполнена</p>':'<form data-task="'+esc(task.id)+'">'+report+'<label>Фотоотчёт '+(task.type==='Фото'?'· обязательно':'· по желанию')+'<input '+(task.type==='Фото'?'required':'')+' type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><button class="secondary">'+(task.type==='Количество'?'Записать объём':'Завершить задачу')+'</button></form>'));
+    const html=section('<span class="crm-task-title">'+esc(task.name)+'<span class="tag">'+esc(task.type)+'</span></span><small>'+esc(assignee)+(task.due?' · до '+esc(task.due):'')+' · '+status+'</small>',meter+(task.done?'<p class="crm-complete">Задача выполнена</p>':'<form data-task="'+esc(task.id)+'">'+report+'<label>Фотоотчёт '+(task.type==='Фото'?'· обязательно':'· по желанию')+'<input '+(task.type==='Фото'?'required':'')+' type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><button class="secondary">'+(task.type==='Количество'?'Записать объём':'Завершить задачу')+'</button></form>')+'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-task="'+esc(task.id)+'">Удалить задачу</button></div>');
     return html.replace('<details class="fold"','<details class="fold" data-crm-task="'+esc(task.id)+'"');
   }
   function stageView(s){
     const add='<form data-stage="'+s.id+'">'+field('Название задачи','name','maxlength="120"')+'<label>Ответственный<select name="assignee">'+assignees+'</select></label><label>Выполнить до<input name="due" type="date"></label><label>Форма отчёта<select name="type"><option>Галочка</option><option>Количество</option><option>Текст</option></select></label><fieldset hidden disabled>'+field('Плановый объём','target','type="number" min="1" max="1000000000"')+field('Единица измерения','unit','maxlength="24" placeholder="кирпичи, м²…"')+'</fieldset><button class="secondary">Создать задачу</button></form>';
-    return section(esc(s.name)+'<small>'+(s.due?'До '+esc(s.due)+' · ':'')+(s.tasks.length?'Готово задач: '+s.tasks.filter(x=>x.done).length+' из '+s.tasks.length:'Пока нет задач')+'</small>',s.tasks.map(taskView).join('')+section('Добавить задачу',add));
+    return section(esc(s.name)+'<small>'+(s.due?'До '+esc(s.due)+' · ':'')+(s.tasks.length?'Готово задач: '+s.tasks.filter(x=>x.done).length+' из '+s.tasks.length:'Пока нет задач')+'</small>',s.tasks.map(taskView).join('')+section('Добавить задачу',add)+'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-stage="'+esc(s.id)+'">Удалить этап</button></div>').replace('<details class="fold"','<details class="fold" data-crm-stage="'+esc(s.id)+'"');
   }
   const accepted=t.bids?.find(b=>b.id===p.id);
   const budget=t.manual?t.budget:accepted?.price||t.budget;
@@ -39,7 +39,7 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
   const attachedPhoto=(t.files||[]).find(file=>file.type?.startsWith('image/'));
   const cover=t.photo?'<img class="crm-cover" src="media/'+encodeURIComponent(t.photo)+'.jpg" alt="'+esc(t.kind)+'">':attachedPhoto?'<img class="crm-cover" src="'+objectURL(attachedPhoto)+'" alt="Фото объекта">':'';
   const files=(t.files||[]).map((f,i)=>'<a class="project" data-project-file="'+i+'">'+esc(f.name||'Файл проекта')+' · Открыть</a>').join('');
-  show(null,t.title||t.kind,'<div class="crm-project-cover">'+cover+'</div>'+summary+section('Проект и документы',files||'<p class="muted">Чертежи и фотографии, приложенные к тендеру, будут доступны здесь.</p>')+'<h3>План работ <small>'+plan.length+' этапов</small></h3><div class="crm-plan">'+plan.map(stageView).join('')+'</div>'+addStage+journal+link('crew','Управление командой','back'),'works');
+  show(null,t.title||t.kind,'<div class="crm-project-cover">'+cover+'</div>'+summary+section('Проект и документы',files||'<p class="muted">Чертежи и фотографии, приложенные к тендеру, будут доступны здесь.</p>')+'<h3>План работ <small>'+plan.length+' этапов</small></h3><div class="crm-plan">'+plan.map(stageView).join('')+'</div>'+addStage+journal+(t.manual&&!t.cloud?'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-object>Удалить объект</button></div>':'')+link('crew','Управление командой','back'),'works');
   const root=document.querySelector('main');
   enhanceSelects(root);
   cancelTaskFocus?.();cancelTaskFocus=null;
@@ -70,6 +70,69 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
     form.querySelector('input:not([type=file]),button')?.focus({preventScroll:true});
   };
   root.querySelectorAll('[name=type]').forEach(select=>select.onchange=()=>{const f=select.form.querySelector('fieldset');f.disabled=f.hidden=select.value!=='Количество'});
+  root.querySelectorAll('[data-crm-delete-task],[data-crm-delete-stage],[data-crm-delete-object]').forEach(trigger=>trigger.onclick=()=>{
+    const kind=trigger.hasAttribute('data-crm-delete-task')?'task':trigger.hasAttribute('data-crm-delete-stage')?'stage':'object';
+    const id=kind==='task'?trigger.dataset.crmDeleteTask:trigger.dataset.crmDeleteStage;
+    const target=kind==='task'?plan.flatMap(stage=>stage.tasks).find(task=>task.id===id):kind==='stage'?plan.find(stage=>stage.id===id):t;
+    if(!target)return;
+    const dialog=document.createElement('dialog');
+    dialog.className='moderation-confirm';
+    dialog.setAttribute('aria-labelledby','crm-delete-title');
+    dialog.setAttribute('aria-describedby','crm-delete-description');
+    const noun=kind==='task'?'задачу':kind==='stage'?'этап':'объект';
+    const name=kind==='object'?(target.title||target.kind):target.name;
+    const countPhotos=object=>(object.log||[]).filter(entry=>entry.photo).length+(object.files||[]).filter(file=>file.type?.startsWith('image/')).length;
+    const description=kind==='task'?'Задача будет удалена из плана. Записи журнала сохранятся.':kind==='stage'?('Будет удалён этап и все его задачи: '+target.tasks.length+'. Записи журнала сохранятся.'):('Объект будет удалён с этапами ('+plan.length+'), задачами ('+total+'), фотографиями ('+countPhotos(target)+') и файлами ('+(target.files||[]).length+').');
+    dialog.innerHTML='<h2 id="crm-delete-title">Удалить '+noun+'?</h2><p><strong>'+esc(name)+'</strong></p><p id="crm-delete-description">'+description+' Отменить удаление после подтверждения нельзя.</p><p class="account-error" role="alert" data-crm-delete-error></p><div class="actions"><button type="button" class="secondary" data-crm-delete-cancel>Отмена</button><button type="button" class="moderation-danger" data-crm-delete-confirm>Удалить '+noun+'</button></div>';
+    document.body.append(dialog);
+    let pending=false;
+    const close=()=>{observer.disconnect();dialog.close();dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});};
+    const observer=new MutationObserver(()=>{if(!trigger.isConnected&&!pending)close();});
+    observer.observe(root,{childList:true,subtree:true});
+    dialog.querySelector('[data-crm-delete-cancel]').onclick=close;
+    dialog.addEventListener('cancel',event=>{event.preventDefault();if(!pending)close();});
+    dialog.querySelector('[data-crm-delete-confirm]').onclick=async()=>{
+      if(pending)return;
+      pending=true;dialog.querySelectorAll('button').forEach(button=>button.disabled=true);
+      try{
+        const now=await records('readonly',store=>store.get(t.id));
+        if(!now||now.winner!==p.id)throw Error('Нет доступа к объекту.');
+        now.plan??=[];now.log??=[];
+        if(kind==='object'){
+          if(!now.manual||now.cloud)throw Error('Этот объект нельзя удалить из общего заказа.');
+          const undoMarker=rememberDeletedProject?.(now.id);
+          try {await records('readwrite',store=>store.delete(now.id));} catch(error) {undoMarker?.();throw error;}
+          channel.postMessage(t.id);close();location.hash='#works';await render();notice('Объект удалён.');return;
+        }
+        let removed;
+        if(kind==='task'){
+          const stage=now.plan.find(stage=>stage.tasks.some(task=>task.id===id));
+          removed=stage?.tasks.find(task=>task.id===id);
+          if(!removed)throw Error('Задача больше недоступна. Обновите объект.');
+          stage.tasks=stage.tasks.filter(task=>task.id!==id);
+        }else{
+          removed=now.plan.find(stage=>stage.id===id);
+          if(!removed)throw Error('Этап больше недоступен. Обновите объект.');
+          if(removed.tasks.map(task=>task.id).sort().join('\n')!==target.tasks.map(task=>task.id).sort().join('\n'))throw Error('Состав этапа изменился. Закройте подтверждение и обновите объект.');
+          now.plan=now.plan.filter(stage=>stage.id!==id);
+        }
+        now.log.push({at:Date.now(),text:(kind==='task'?'Удалена задача · ':'Удалён этап · ')+removed.name,photo:null});
+        let saved=now;
+        if(now.cloud){
+          if(typeof persistProject!=='function')throw Error('Сохранение общего прогресса пока недоступно. Обновите страницу.');
+          saved=await persistProject(now);
+          if(!saved||saved.id!==now.id)throw Error('Не удалось подтвердить сохранение объекта. Обновите страницу перед повторной попыткой.');
+        }
+        await records('readwrite',store=>store.put(saved));
+        const expanded=[...root.querySelectorAll('details')].filter(fold=>fold.open).map(fold=>fold.dataset.crmStage||fold.dataset.crmTask||fold.querySelector('summary').textContent);
+        channel.postMessage(t.id);close();await render();
+        for(const fold of root.querySelectorAll('details'))fold.open=expanded.includes(fold.dataset.crmStage||fold.dataset.crmTask||fold.querySelector('summary').textContent);
+        notice(kind==='task'?'Задача удалена.':'Этап удалён.');
+      }catch(error){dialog.querySelector('[data-crm-delete-error]').textContent=error.message||'Не удалось удалить. Проверьте подключение и повторите попытку.';}
+      finally{pending=false;if(dialog.isConnected&&!trigger.isConnected)close();else if(dialog.isConnected)dialog.querySelectorAll('button').forEach(button=>button.disabled=false);}
+    };
+    dialog.showModal();dialog.querySelector('[data-crm-delete-cancel]').focus();
+  });
   root.querySelectorAll('form').forEach(form=>form.onsubmit=async event=>{
     event.preventDefault();const button=event.submitter||form.querySelector('button');if(button)button.disabled=true;
     const data=new FormData(form),name=String(data.get('name')||'').trim();

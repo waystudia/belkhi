@@ -1,13 +1,13 @@
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
-export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange }) {
+export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, deletedProjectIds = [] }) {
   const scope = accountKey("workspace");
   screen.innerHTML =
     '<iframe id="crm-workspace" title="Работы — объекты, задачи, команда и документы"></iframe>';
   const frame = screen.querySelector("iframe");
   const send = () =>
     frame.contentWindow?.postMessage(
-      { type: "belkhi-crm-init", jobs, people, offers },
+      { type: "belkhi-crm-init", jobs, people, offers, deletedProjectIds },
       location.origin,
     );
   const receive = (e) => {
@@ -40,7 +40,7 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange }
     }
   };
   window.addEventListener("message", receive);
-  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261206-task-form-1";
+  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261206-photos-delete-1";
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);

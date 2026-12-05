@@ -1,5 +1,5 @@
-import {enhanceSelects} from "./modern-select.js?v=20261206-task-form-1";
-import { statuses, initialData } from "./data.js?v=20261206-task-form-1";
+import {enhanceSelects} from "./modern-select.js?v=20261206-photos-delete-1";
+import { statuses, initialData } from "./data.js?v=20261206-photos-delete-1";
 import {
   serviceAreas as servicePlaces,
   serviceRegion,
@@ -689,6 +689,7 @@ function focusSavedItem(selector) {
   if (item.matches("button,a,input")) item.focus({preventScroll:true});
 }
 function restore() {
+  if (skipDeletedNavigation()) return;
   let v = history.state?.crm;
   if (!v) { try { v = JSON.parse(sessionStorage.getItem(storageKey + "/navigation")); } catch {} }
   if (v && (!v.scope || v.scope === scope)) {
@@ -825,6 +826,39 @@ function taskStageOptions(projectId, value = "") {
   const names = [...new Set([...(project(projectId)?.stages || []).map(stage=>stage.name), value].filter(Boolean))];
   return '<option value="">Без этапа</option>' + names.map(name=>'<option value="'+esc(name)+'" '+(name===value?'selected':'')+'>'+esc(name)+'</option>').join("");
 }
+let deletedNavigation = null;
+function deletionSpec(kind, id, source = state) {
+  let item, owner, tasks = [], name;
+  if (kind === "task") {item = source.tasks.find(task => task.id === id);owner = source.projects.find(project => project.id === item?.project);tasks = item ? [item] : [];name = item?.name;}
+  if (kind === "project") {item = source.projects.find(project => project.id === id);owner = item;tasks = source.tasks.filter(task => task.project === id);name = item?.name;}
+  if (kind === "stage") {
+    let pair;try {pair = JSON.parse(id);} catch {return null;}
+    if (!Array.isArray(pair) || pair.length !== 2) return null;
+    owner = source.projects.find(project => project.id === pair[0]);name = pair[1];
+    tasks = source.tasks.filter(task => task.project === owner?.id && task.stage === name);
+    item = owner?.stages?.find(stage => stage.name === name) || (tasks.length ? {name} : null);
+  }
+  if (!item || !owner || owner.cloud) return null;
+  const docs = kind === "project" ? source.documents.filter(doc => doc.project === owner.id) : [];
+  const revision = JSON.stringify([kind,name,owner.id,tasks.map(task=>[task.id,task.name]).sort(),docs.map(doc=>doc.id).sort()]);
+  return {kind,id,name,owner,tasks,docs,revision};
+}
+function deletionPanel(kind, id) {
+  const spec = deletionSpec(kind,id);
+  if (!spec) return "";
+  const noun = {task:"задачу",stage:"этап",project:"объект"}[kind];
+  const description = kind === "project" ? `Вместе с объектом будут удалены его этапы, задачи (${spec.tasks.length}), фотоотчёты, журнал и документы (${spec.docs.length}) с записями об оплате. Работники останутся в команде.` : kind === "stage" ? `Будет удалён этап и все его задачи: ${spec.tasks.length}. Записи журнала объекта сохранятся.` : "Будут удалены задача, её фото и комментарии. Записи журнала объекта сохранятся.";
+  return panelHeader("Удалить " + noun + "?") + `<div class="detail-body deletion-confirmation"><h3>${esc(spec.name)}</h3><p>${description}</p><p>После подтверждения восстановить данные нельзя.</p><form id="delete-record-form" data-kind="${kind}" data-id="${esc(id)}" data-revision="${esc(spec.revision)}"><div class="form-actions"><button type="button" class="secondary" data-close-panel data-delete-cancel>Отмена</button><button type="submit" class="danger-button">Удалить ${noun}</button></div></form></div>`;
+}
+function skipDeletedNavigation() {
+  if (!deletedNavigation) return false;
+  const [route,param=""] = location.hash.slice(1).split("=");
+  let id;try {id=decodeURIComponent(param.split("?")[0]);} catch {return false;}
+  const missing = (["task","edit-task","status"].includes(route) && deletedNavigation.tasks.has(id)) || (["project","edit-project"].includes(route) && deletedNavigation.projects.has(id));
+  if (missing && history.state?.conceptPanel) {history.back();return true;}
+  if (missing) {const url=new URL(location.href);url.hash="";history.replaceState({...history.state,conceptPanel:false},"",url);}
+  deletedNavigation=null;return false;
+}
 function taskPhotoPreview(task, selected = null) {
   const url = selected?.url || task?.upload?.url || (task?.photo ? "../media/" + task.photo + ".jpg" : "");
   if (!url) return "";
@@ -877,7 +911,7 @@ function taskForm(task = {}, assigned = "") {
     <label>Чек-лист · один пункт на строку<textarea name="checklist" maxlength="1500" rows="2">${esc((task.checklist || []).map(c=>c.text).join("\n"))}</textarea></label>
     <label>Комментарий к изменению<textarea name="comment" maxlength="1000" rows="2"></textarea></label>
     </div></details>
-    <div class="form-actions task-form-submit"><button class="primary" type="submit">${editing ? "Сохранить изменения" : "Создать задачу"}</button></div></form>`;
+    <div class="form-actions task-form-submit"><button class="primary" type="submit">${editing ? "Сохранить изменения" : "Создать задачу"}</button></div>${editing ? `<button type="button" class="text-button danger-text" data-delete-task="${esc(task.id)}">Удалить задачу</button>` : ""}</form>`;
 }
 function projectTaskRow(task) {
   const volume = task.type === "Количество" ? `${esc(task.amount || 0)} / ${esc(task.target || 0)} ${esc(task.unit)}` : esc(task.type || "Галочка");
@@ -890,7 +924,7 @@ function projectStages(item, tasks) {
   if (unassigned.length) groups.push({name:"",tasks:unassigned});
   return '<div class="project-stages">' + (groups.map(group => {
     const done = group.tasks.filter(task => task.status === "done").length;
-    return `<section class="project-stage"><header><div><h3>${esc(group.name || "Без этапа")}</h3><p>${group.tasks.length ? "Выполнено " + done + " из " + group.tasks.length : "Пока нет задач"}</p></div><button type="button" class="text-button" data-action="new-task" data-task-stage="${esc(group.name)}">${icon("plus")} Задача</button></header>${group.tasks.map(projectTaskRow).join("") || '<p class="project-stage-empty">Добавьте задачу, чтобы начать этот этап.</p>'}</section>`;
+    return `<section class="project-stage"><header><div><h3>${esc(group.name || "Без этапа")}</h3><p>${group.tasks.length ? "Выполнено " + done + " из " + group.tasks.length : "Пока нет задач"}</p></div><button type="button" class="text-button" data-action="new-task" data-task-stage="${esc(group.name)}">${icon("plus")} Задача</button>${group.name ? `<button type="button" class="text-button danger-text" data-delete-stage="${esc(group.name)}" data-delete-project-id="${esc(item.id)}" aria-label="Удалить этап ${esc(group.name)}">Удалить этап</button>` : ""}</header>${group.tasks.map(projectTaskRow).join("") || '<p class="project-stage-empty">Добавьте задачу, чтобы начать этот этап.</p>'}</section>`;
   }).join("") || '<div class="project-plan-empty"><h3>Составьте план работ</h3><p>Добавьте первую задачу. Если работ много, объедините их в этапы.</p></div>') +
     `<details class="stage-add"><summary>Добавить этап работ</summary><form id="stage-form" data-id="${esc(item.id)}"><label>Название этапа<input name="name" required maxlength="100" placeholder="Например, подготовка стен"></label><button type="submit" class="secondary">Добавить этап</button></form></details></div>`;
 }
@@ -909,7 +943,7 @@ function projectPanel(item) {
   if (tab === "documents") content = documents.map(doc => `<button class="attention-row project-document-row" data-document="${esc(doc.id)}">${icon("file")}<span><strong>${esc(doc.name)}</strong><small>${esc(doc.kind)} · ${doc.status === "waiting" ? "Ожидается получение" : "Получен"}</small></span><span>Открыть</span></button>`).join("") + '<button type="button" class="secondary project-add-document" data-action="new-document">Добавить документ</button>' + '<p class="form-note">Документы и оплаты этого объекта хранятся в этом браузере.</p>';
   return panelHeader(item.name) + `<div class="detail-body project-workspace"><div class="project-detail-intro">${projectImage(item)}<div><small>${esc(item.place)}</small><strong>${esc(item.phase || "План работ")}</strong><span>${item.due ? "Завершить до " + fullDate(item.due) : "Срок завершения не задан"}</span></div></div>
     <div class="project-progress"><div><span>${tasks.length ? "Выполнено " + done + " из " + tasks.length + (tasks.length === 1 ? " задачи" : " задач") : "Задачи пока не добавлены"}</span>${tasks.length ? '<strong>' + Math.round(done / tasks.length * 100) + '%</strong>' : ""}</div>${tasks.length ? '<progress aria-label="Выполнено задач" max="' + tasks.length + '" value="' + done + '"></progress>' : ""}</div>
-    <div class="project-actions">${primary("Добавить задачу","new-task")}<button class="secondary" data-edit-project="${esc(item.id)}">Изменить объект</button></div>
+    <div class="project-actions">${primary("Добавить задачу","new-task")}<button class="secondary" data-edit-project="${esc(item.id)}">Изменить объект</button><button type="button" class="text-button danger-text" data-delete-project="${esc(item.id)}">Удалить объект</button></div>
     <div class="detail-tabs project-tabs" role="group" aria-label="Сведения об объекте">${tabs.map(([id,label,count]) => `<button type="button" data-project-tab-choice="${id}" data-id="${esc(item.id)}" aria-pressed="${tab === id}">${label}<span>${count}</span></button>`).join("")}</div>
     <div class="project-tab-content">${content}</div>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
 }
@@ -1012,6 +1046,7 @@ function paintPanel() {
     body =
       panelHeader("Сбросить тестовые объекты?") +
       '<div class="detail-body"><p>Будут восстановлены только тестовые объекты с их задачами и документами. Ваши отдельные локальные объекты останутся.</p><div class="form-actions"><button class="secondary" data-close-panel>Отмена</button><button class="primary" data-reset-confirm>Сбросить демо</button></div></div>';
+  if (["delete-task","delete-stage","delete-project"].includes(route)) body = deletionPanel(route.slice(7),id);
   body = extendPanel(route, id, body);
   if (route === "new-task" && state.projects.length && state.projects.every(item => item.cloud)) {
     body = panelHeader("Выберите объект для задачи") + '<div class="detail-body shared-task-choices"><p class="form-note">На общем объекте задачи добавляют в план работ — их прогресс виден заказчику. Выберите объект, затем добавьте задачу в нужный этап.</p>' + state.projects.map(item => '<button type="button" class="secondary shared-task-choice" data-project="' + esc(item.id) + '"><strong>' + esc(item.name) + '</strong><small>Открыть план работ</small></button>').join("") + '</div>';
@@ -1031,6 +1066,7 @@ function paintPanel() {
     enhanceSelects(detail);
     if (!detail.open) detail.showModal();
     else detail.querySelector("#detail-title").focus({ preventScroll: true });
+    detail.querySelector("[data-delete-cancel]")?.focus({preventScroll:true});
   } else if (detail.open) {
     detail.close();
     if (lastTrigger)
@@ -1357,6 +1393,15 @@ function applyWorkspaceInput(input) {
   if (!saved) state = {version: 1, projects: [], people: [], tasks: [], documents: [], journal: []};
   state.offers = Array.isArray(input.offers) ? input.offers : [];
   state.imported ||= [];
+  const deletedIds = new Set((Array.isArray(input.deletedProjectIds) ? input.deletedProjectIds : []).filter(id=>typeof id === "string" && id.length<=200));
+  if (deletedIds.size) {
+    state.projects=state.projects.filter(item=>item.cloud || !deletedIds.has(item.id));
+    const retained = new Set(state.projects.map(item=>item.id));
+    state.tasks=state.tasks.filter(item=>!deletedIds.has(item.project) || retained.has(item.project));
+    state.documents=state.documents.filter(item=>!deletedIds.has(item.project) || retained.has(item.project));
+    state.journal=state.journal.filter(item=>!deletedIds.has(item.project) || retained.has(item.project));
+    for (const id of deletedIds)if(!state.imported.includes(id))state.imported.push(id);
+  }
   for (const member of input.people || [])
     if (!state.people.some((p) => p.id === member.id))
       state.people.push({
@@ -1535,7 +1580,7 @@ function taskDetail(t) {
     ${(t.checklist || []).length ? `<section class="detail-section"><h3>Проверить перед завершением · ${t.checklist.filter(c => c.done).length} из ${t.checklist.length}</h3><div class="checklist-items">${t.checklist.map((c, i) => `<label><input type="checkbox" data-task-check="${esc(t.id)}" data-index="${i}" ${c.done ? "checked" : ""}>${esc(c.text)}</label>`).join("")}</div></section>` : ""}
     <details class="task-photo-fold" ${t.upload || t.photo ? "open" : ""}><summary>Фото результата${t.upload || t.photo ? " · 1" : " · нет фото"}</summary><div class="task-gallery">${taskPhoto(t) || '<p class="muted">Фотография необязательна для этой задачи.</p>'}<button class="secondary" data-edit-task="${esc(t.id)}">Добавить фото</button></div></details>
     <section class="detail-section task-discussion"><h3>Комментарии${t.comments?.length ? " · " + t.comments.length : ""}</h3><div class="task-comments">${(t.comments || []).map(c => `<p>${esc(c.text)}<small>${esc(c.at)}</small></p>`).join("")}</div><form id="comment-form" data-id="${esc(t.id)}" class="comment-entry"><label><span class="sr-only">Комментарий</span><input name="comment" required maxlength="1000" placeholder="Написать комментарий"></label><button class="icon-button" aria-label="Отправить комментарий">${icon("arrow")}</button></form></section>
-    <div class="detail-actions task-secondary-actions"><button class="secondary" data-edit-task="${esc(t.id)}">Изменить задачу</button><button class="secondary" data-status-task="${esc(t.id)}">Выбрать статус</button></div></div>`;
+    <div class="detail-actions task-secondary-actions"><button class="secondary" data-edit-task="${esc(t.id)}">Изменить задачу</button><button class="secondary" data-status-task="${esc(t.id)}">Выбрать статус</button><button type="button" class="text-button danger-text" data-delete-task="${esc(t.id)}">Удалить задачу</button></div></div>`;
 }
 function workerForm(member = {}) {
   const editing = Boolean(member.id);
@@ -1687,6 +1732,9 @@ function extendPanel(route, id, body) {
   return body;
 }
 function extraClick(b) {
+  if (b.hasAttribute("data-delete-task")) {const task=state.tasks.find(task=>task.id===b.dataset.deleteTask);if(task && !openSharedProject(task.project,b))openPanel("delete-task",task.id,b);return true;}
+  if (b.hasAttribute("data-delete-project")) {if(!openSharedProject(b.dataset.deleteProject,b))openPanel("delete-project",b.dataset.deleteProject,b);return true;}
+  if (b.hasAttribute("data-delete-stage")) {if(!openSharedProject(b.dataset.deleteProjectId,b))openPanel("delete-stage",JSON.stringify([b.dataset.deleteProjectId,b.dataset.deleteStage]),b);return true;}
   if (b.dataset.taskFilter) {taskListFilter = ["all","active","done"].includes(b.dataset.taskFilter) ? b.dataset.taskFilter : "all"; renderContent(); remember(); return true;}
   if (b.dataset.logPhoto) {openPanel("journal-entry",b.dataset.logPhoto,b);return true;}
   if (b.dataset.editPerson) {openPanel("edit-person",b.dataset.editPerson,b);return true;}
@@ -1812,6 +1860,25 @@ function formStillActive(form) {
   return form.isConnected && form.dataset.submitRoute === location.hash;
 }
 async function extraSubmit(form, data) {
+    if (form.id === "delete-record-form") {
+      const fresh = readState(), spec = deletionSpec(form.dataset.kind,form.dataset.id,fresh);
+      if (!spec) throw Error("Запись больше недоступна. Вернитесь к списку.");
+      if (spec.revision !== form.dataset.revision) {state=fresh;paintPanel();notify("Состав данных изменился. Проверьте новое подтверждение.");return true;}
+      state = fresh;
+      const taskIds = new Set(spec.tasks.map(task=>task.id));
+      state.tasks = state.tasks.filter(task=>!taskIds.has(task.id));
+      if (spec.kind === "stage") spec.owner.stages=(spec.owner.stages || []).filter(stage=>stage.name!==spec.name);
+      if (spec.kind === "project") {
+        state.projects=state.projects.filter(project=>project.id!==spec.owner.id);
+        state.documents=state.documents.filter(doc=>doc.project!==spec.owner.id);
+        state.journal=state.journal.filter(entry=>entry.project!==spec.owner.id);
+        state.imported ||= [];if(!state.imported.includes(spec.owner.id))state.imported.push(spec.owner.id);
+      }
+      if (!saveState()) {state=readState();return true;}
+      deletedNavigation={tasks:taskIds,projects:new Set(spec.kind === "project" ? [spec.owner.id] : [])};
+      closePanel();notify({task:"Задача удалена.",stage:"Этап удалён.",project:"Объект удалён."}[spec.kind]);return true;
+    }
+
   try {
     if (form.id === "task-report-form") {
       let task = state.tasks.find(item => item.id === form.dataset.id);
