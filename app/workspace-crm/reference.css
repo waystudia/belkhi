@@ -1907,3 +1907,12 @@ body[data-section="day"] .search-row {
  .object-card>.object-due{grid-area:3/1/4/2;min-height:32px}
  .object-card>.object-next{grid-area:3/2/4/3;border-top:0;padding:0;gap:4px;min-height:32px;font-size:11.5px;line-height:1.3}
 }
+
+/* State the date's purpose and give the card an explicit action. */
+.object-due{white-space:normal;line-height:1.3}
+.object-due>span{min-width:0}
+.object-due small{display:block;color:#526359;font-size:10px;line-height:1.3;margin-bottom:2px}
+.object-due time{white-space:nowrap}
+.object-card>.object-next{justify-self:end;justify-content:center;width:max-content;max-width:100%;min-height:32px;padding:6px 9px;border:1px solid #aacdb7;border-radius:8px;background:#dcefe1;color:#195c35;font-weight:600;line-height:1.3}
+.object-card>.object-next:hover{background:#c9e6d2;border-color:#008449}
+.object-card>.object-next:focus-visible{outline:2px solid #008449;outline-offset:2px}

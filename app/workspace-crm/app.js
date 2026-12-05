@@ -394,8 +394,8 @@ function projectsView() {
       <span class="object-phase">${esc(p.phase)}</span>
       <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(person(p.manager)?.name || (p.cloud ? "Вы — исполнитель" : "Выбрать ответственного"))}</span></button>
       <div class="object-progress">${progressBar(p.id)}</div>
-      <span class="object-due">${icon("calendar")}${p.due ? date(p.due) : "Без срока"}</span>
-      <button class="object-next" ${nextWork(projectTasks(p.id))[0] ? 'data-task="' + esc(nextWork(projectTasks(p.id))[0].id) + '"' : 'data-project="' + esc(p.id) + '"'}>${icon("arrow")}<span>${esc(nextWork(projectTasks(p.id))[0]?.name || (projectTasks(p.id).length ? "План выполнен · открыть объект" : "Открыть объект и составить план"))}</span></button>
+      <span class="object-due">${icon("calendar")}<span><small>${p.due ? "Завершить до" : "Срок завершения"}</small>${p.due ? `<time datetime="${esc(p.due)}">${date(p.due)}</time>` : "Не указан"}</span></span>
+      <button class="object-next" data-project="${esc(p.id)}" aria-label="Открыть объект: ${esc(p.name)}">Открыть объект</button>
     </article>`,
         )
         .join("") || (state.projects.length ? empty("Объектов по этому запросу нет. Измените поиск или выберите «Все объекты».") : empty('Добавьте объект — затем создайте этапы и задачи. <button class="text-button" data-action="new-project">Создать первый объект</button>'))
