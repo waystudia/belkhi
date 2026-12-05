@@ -317,50 +317,38 @@ function documentMatches(doc) {
   return (!projectFilter || doc.project === projectFilter) &&
     (doc.name + " " + (project(doc.project)?.name || "")).toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru"));
 }
+function attentionItems() {
+  return [
+    ...activeTasks().filter(task => task.status === "review").map(task => ({
+      kind:"task", id:task.id, title:"Проверьте результат работы", name:task.name,
+      project:project(task.project)?.name || "", action:"Открыть задачу"
+    })),
+    ...state.documents.filter(doc => doc.status === "waiting" && documentMatches(doc)).map(doc => ({
+      kind:"document", id:doc.id, title:"Ожидается документ", name:doc.name,
+      project:project(doc.project)?.name || "", action:"Открыть документ"
+    }))
+  ];
+}
 function attention() {
-  const waiting = state.documents.filter(
-    (doc) =>
-      doc.status === "waiting" && documentMatches(doc),
-  );
-  const reviewing = activeTasks().filter((task) => task.status === "review");
-  return (
-    '<aside class="attention panel">' +
-    sectionTitle("Требует внимания") +
-    (reviewing
-      .map(
-        (task) =>
-          '<button class="attention-row" data-task="' +
-          task.id +
-          '">' +
-          icon("photo") +
-          "<span><strong>" +
-          esc(task.name) +
-          "</strong><small>" +
-          esc(project(task.project)?.name) +
-          " · На приёмке</small></span>" +
-          icon("arrow") +
-          "</button>",
-      )
-      .join("") +
-      waiting
-        .map(
-          (doc) =>
-            '<button class="attention-row" data-document="' +
-            doc.id +
-            '">' +
-            icon("file") +
-            "<span><strong>" +
-            esc(doc.name) +
-            "</strong><small>" +
-            esc(project(doc.project)?.place) +
-            " · Ожидается документ</small></span>" +
-            icon("arrow") +
-            "</button>",
-        )
-        .join("") ||
-      '<p class="muted">Нет задач на приёмке и ожидаемых документов.</p>') +
-    "</aside>"
-  );
+  return '<aside class="attention panel">' + sectionTitle("Проверка и документы") +
+    (attentionItems().map(item => '<button class="attention-row" data-' + item.kind + '="' + esc(item.id) + '">' + icon(item.kind === "document" ? "file" : "check") +
+      '<span><small>' + esc(item.title) + '</small><strong>' + esc(item.name) + '</strong><small>' + esc(item.project) + '</small><small class="attention-row-action">' + esc(item.action) + '</small></span></button>').join("") ||
+      '<p class="muted">Нет результатов на проверке и ожидаемых документов.</p>') + '</aside>';
+}
+function attentionTrigger() {
+  const items = attentionItems();
+  if (!items.length) return "";
+  const first = items[0];
+  const review = items.filter(item => item.kind === "task").length;
+  const documents = items.length - review;
+  const title = items.length === 1 ? first.title : [
+    review ? review + " " + plural(review,"результат","результата","результатов") + " на проверке" : "",
+    documents ? (documents === 1 ? "Ожидается " : "Ожидаются ") + documents + " " + plural(documents,"документ","документа","документов") : ""
+  ].filter(Boolean).join(" · ");
+  const target = items.length === 1 ? 'data-' + first.kind + '="' + esc(first.id) + '"' : 'data-action="attention"';
+  const detail = items.length === 1 ? first.name + " · " + first.project : "Откройте список и выберите, что проверить.";
+  return '<button class="attention-trigger" ' + target + '>' + icon(items.length === 1 && first.kind === "document" ? "file" : "check") +
+    '<span class="attention-copy"><strong>' + esc(title) + '</strong><small>' + esc(detail) + '</small></span><span class="attention-cta">' + (items.length === 1 ? "Открыть" : "Посмотреть") + '</span></button>';
 }
 function nextWork(tasks) {
   return tasks.filter(task => task.status !== "done").sort((a, b) => {
@@ -368,13 +356,10 @@ function nextWork(tasks) {
     return priority(a) - priority(b) || (validDue(a.due) || "9999").localeCompare(validDue(b.due) || "9999");
   });
 }
-function overviewNext() {
-  const tasks = nextWork(activeTasks()).slice(0, 1);
-  if (!tasks.length) return "";
-  return '<section class="overview-next" aria-label="Ближайшие действия"><h3>Ближайшее действие</h3>' + tasks.map(task => {
-    const label = task.status === "review" ? "Проверить результат" : validDue(task.due) && task.due < snapshotDate ? "Срок прошёл · " + date(task.due) : task.due ? "До " + date(task.due) : "Срок не задан";
-    return '<button class="small-task" data-task="' + esc(task.id) + '"><span class="task-copy"><strong>' + esc(task.name) + '</strong><small>' + esc(project(task.project)?.name) + ' · ' + esc(label) + '</small></span>' + icon("arrow") + '</button>';
-  }).join("") + '</section>';
+function objectTaskAction(item) {
+  const task = nextWork(projectTasks(item.id))[0];
+  return task ? '<button class="object-next" data-task="' + esc(task.id) + '" aria-label="Открыть задачу: ' + esc(task.name) + '"><small>Следующая задача</small><span>' + esc(task.name) + '</span></button>' :
+    '<button class="object-next" data-project="' + esc(item.id) + '"><small>' + (projectTasks(item.id).length ? "План выполнен" : "План ещё не создан") + '</small><span>' + (projectTasks(item.id).length ? "Открыть объект" : "Добавить задачи") + '</span></button>';
 }
 function projectsView() {
   const items = state.projects.filter(
@@ -384,7 +369,7 @@ function projectsView() {
         .toLocaleLowerCase("ru")
         .includes(query.toLocaleLowerCase("ru")),
   );
-  return `${overviewNext()}<div class="objects-layout"><section class="object-list" aria-label="Объекты">
+  return `<div class="objects-layout"><section class="object-list" aria-label="Объекты">
     <div class="object-table-head"><span>Объект</span><span>Этап</span><span>Ответственный</span><span>Прогресс</span><span>Срок</span></div>
     ${
       items
@@ -395,11 +380,11 @@ function projectsView() {
       <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(person(p.manager)?.name || (p.cloud ? "Вы — исполнитель" : "Выбрать ответственного"))}</span></button>
       <div class="object-progress">${progressBar(p.id)}</div>
       <span class="object-due">${icon("calendar")}<span><small>${p.due ? "Завершить до" : "Срок завершения"}</small>${p.due ? `<time datetime="${esc(p.due)}">${date(p.due)}</time>` : "Не указан"}</span></span>
-      <button class="object-next" data-project="${esc(p.id)}" aria-label="Открыть объект: ${esc(p.name)}">Открыть объект</button>
+      ${objectTaskAction(p)}
     </article>`,
         )
         .join("") || (state.projects.length ? empty("Объектов по этому запросу нет. Измените поиск или выберите «Все объекты».") : empty('Добавьте объект — затем создайте этапы и задачи. <button class="text-button" data-action="new-project">Создать первый объект</button>'))
-    }</section>${attention()}${activeTasks().some((t) => t.status === "review") || state.documents.some((d) => d.status === "waiting" && documentMatches(d)) ? `<button class="attention-trigger" data-action="attention">${icon("clock")}<strong>Требует внимания</strong><span>${activeTasks().filter((t) => t.status === "review").length + state.documents.filter((d) => d.status === "waiting" && documentMatches(d)).length}</span>${icon("arrow")}</button>` : ""}</div>`;
+    }</section>${attention()}${attentionTrigger()}</div>`;
 }
 function weekStrip() {
   const current = new Date(day + "T12:00:00Z");
@@ -1770,7 +1755,7 @@ function assignmentForm(id = "", inline = false) {
 function extendPanel(route, id, body) {
   if (route === "attention")
     return (
-      panelHeader("Требует внимания") +
+      panelHeader("Проверка и документы") +
       '<div class="detail-body">' +
       attention() +
       "</div>"
