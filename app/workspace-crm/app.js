@@ -1699,8 +1699,9 @@ function inputFile(label, name, accept) {
     '"></label>'
   );
 }
-async function readFile(file) {
+async function readFile(file, imagesOnly = false) {
   if (!file?.size) return null;
+  if (imagesOnly && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw Error("Для фотографии выберите JPG, PNG или WebP.");
   if (
     !["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(
       file.type,
@@ -2284,7 +2285,7 @@ async function extraSubmit(form, data) {
       return true;
     }
     if (form.id === "journal-form") {
-      const photo = await readFile(form.elements.photo.files[0]);
+      const photo = await readFile(form.elements.photo.files[0], true);
       if(!formStillActive(form))return true;
       addLog(String(data.name).trim(), data.project);
       state.journal[0].photo = photo;
@@ -2296,7 +2297,7 @@ async function extraSubmit(form, data) {
         ? decodeURIComponent(location.hash.slice(11))
         : "";
       let t = state.tasks.find((t) => t.id === id);
-      const upload = await readFile(form.elements.upload.files[0]);
+      const upload = await readFile(form.elements.upload.files[0], true);
       if(!formStillActive(form))return true;
       const update = {
         name: String(data.name).trim(),
@@ -2383,7 +2384,7 @@ async function extraSubmit(form, data) {
       return true;
     }
     if (form.id === "person-form") {
-      const photo = await readFile(form.elements.photo.files[0]);
+      const photo = await readFile(form.elements.photo.files[0], true);
       if(!formStillActive(form))return true;
       const name = String(data.name).trim();
       state.people.push({

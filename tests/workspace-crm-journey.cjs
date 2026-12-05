@@ -101,6 +101,10 @@ const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
     await p.locator('.day-switch [data-day-tab=journal]').click();
     await p.locator('[data-action=new-journal]').click();
     await p.locator('[name=name]').fill('Все работы проверены');
+    await p.locator('[name=photo]').setInputFiles({ name: 'wrong-photo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 fixture') });
+    await submit('journal-form');
+    await p.getByRole('status').filter({ hasText: 'Для фотографии выберите' }).waitFor();
+    assert.ok(!(await read()).journal.some(j => j.text === 'Все работы проверены'));
     await file('photo');
     await submit('journal-form');
     await p.locator('dialog').waitFor({ state: 'hidden' });
