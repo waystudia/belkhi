@@ -1,4 +1,4 @@
-import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-details-2";
+import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-details-3";
 // Project data lives with the accepted order, so the customer sees the same progress.
 export function progress(plan=[]){
   const tasks=plan.flatMap(stage=>stage.tasks);

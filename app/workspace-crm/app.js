@@ -1,4 +1,4 @@
-import {enhanceSelects} from "./modern-select.js?v=20261206-details-2";
+import {enhanceSelects} from "./modern-select.js?v=20261206-details-3";
 import { statuses, initialData } from "./data.js?v=20261111-crm-1";
 import {
   serviceAreas as servicePlaces,
@@ -888,7 +888,7 @@ function restore() {
     documentKind = ["all","Договор","Акт","Смета"].includes(v.documentKind) ? v.documentKind : "all";
   } else v = null;
   render(); paintPanel();
-  if (v) requestAnimationFrame(() => {
+  if (v) {
     (v.rootExpanded || []).forEach((open,index)=>{const node=root.querySelectorAll("details")[index];if(node)node.open=Boolean(open);});
     (v.panelExpanded || []).forEach((open,index)=>{const node=detail.querySelectorAll("details")[index];if(node)node.open=Boolean(open);});
     for (const draft of v.drafts || []) {
@@ -904,9 +904,15 @@ function restore() {
       if (form.elements.stage && values.has("stage")) form.elements.stage.value = values.get("stage");
     }
     enhanceSelects(detail);
-    if (detail.open) detail.scrollTop = Math.max(0,Number(v.panelScroll)||0);
-    window.scrollTo(0,Number(v.scroll)||0); restoreFocus(v.focus);
-  });
+    // Values must be restored before the form becomes interactive. A deferred draft
+    // could overwrite an input typed immediately after returning from its editor.
+    const restoredActive = document.activeElement;
+    requestAnimationFrame(() => {
+      if (document.activeElement !== restoredActive) return;
+      if (detail.open) detail.scrollTop = Math.max(0,Number(v.panelScroll)||0);
+      window.scrollTo(0,Number(v.scroll)||0); restoreFocus(v.focus);
+    });
+  }
 }
 function notify(message) {
   const notice = document.querySelector("#notice");
@@ -1492,8 +1498,18 @@ detail.addEventListener("cancel", (event) => {
 detail.addEventListener("click", (event) => {
   if (event.target === detail) closePanel();
 });
-window.addEventListener("popstate", restore);
-window.addEventListener("hashchange", paintPanel);
+let restoredHistoryURL = "";
+window.addEventListener("popstate", () => {
+  restoredHistoryURL = location.href;
+  restore();
+});
+window.addEventListener("hashchange", event => {
+  // Back across a fragment emits both events. Repainting twice would erase
+  // the draft that popstate has just restored.
+  if (restoredHistoryURL === event.newURL) { restoredHistoryURL = ""; return; }
+  restoredHistoryURL = "";
+  paintPanel();
+});
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey && !detail.open) {
     state = readState();
