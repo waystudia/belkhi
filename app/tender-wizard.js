@@ -43,7 +43,17 @@ export function tenderParameters(t, escape = defaultEscape) {
   const entries = fields(t.kind, t.subtype).filter(field => t.params?.[field.key] !== undefined && String(t.params[field.key]).trim() !== '');
   if (!entries.length && !t.subtype && !t.start && !t.locationNote) return '';
   const conditions = [[t.locationNote, 'Ориентир'], [t.start === 'В выбранную дату' ? t.startDate : t.start, 'Начало работ']].filter(([value]) => value);
-  return '<section class="tender-parameters"><h3>Параметры работ</h3><dl>' + (t.subtype ? '<div><dt>Вид работ</dt><dd>' + escape(t.subtype) + '</dd></div>' : '') + entries.map(field => '<div><dt>' + escape(field.label) + '</dt><dd>' + escape(t.params[field.key]) + (field.unit ? ' ' + escape(field.unit) : '') + '</dd></div>').join('') + conditions.map(([value,label]) => '<div><dt>' + escape(label) + '</dt><dd>' + escape(value) + '</dd></div>').join('') + '</dl></section>';
+  const rows = [
+    ...(t.subtype ? [['Вид работ', t.subtype]] : []),
+    ...entries.map(field => [field.label, String(t.params[field.key]) + (field.unit ? ' ' + field.unit : '')]),
+    ...conditions.map(([value, label]) => [label, value])
+  ];
+  const list = items => '<dl>' + items.map(([label, value]) =>
+    '<div><dt>' + escape(label) + '</dt><dd>' + escape(value) + '</dd></div>').join('') + '</dl>';
+  const fold = rows.length > 4;
+  return '<section class="tender-parameters"><h3>Параметры работ</h3>' + list(fold ? rows.slice(0, 3) : rows) +
+    (fold ? '<details><summary><span>Все параметры · ' + rows.length + '</span><span>Свернуть параметры</span></summary>' +
+      list(rows.slice(3)) + '</details>' : '') + '</section>';
 }
 export function mountTenderWizard({show, esc = defaultEscape, icon, placeField, bindPlacePicker, notice, onPublish, storage = localStorage, draftKey = 'belkhi-tender-draft-v2', initialDraft = {}, publishNote = 'Демо-версия: тендер сохранится на этом устройстве. Отклики для сравнения будут демонстрационными.'}) {
   const storageKey = 'belkhi-tender-draft-v2';
