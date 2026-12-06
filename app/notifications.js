@@ -1,3 +1,4 @@
+import {listTeamInvitations,respondTeamInvitation} from './project-team-cloud.js?v=20261206-team-invite-1';
 import {currentAuth} from './auth.js';
 import {listNotifications, unreadNotificationCount, markNotificationRead, markAllNotificationsRead} from './notifications-api.js';
 
@@ -115,6 +116,7 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
   const host = document.querySelector('#notifications-inbox');
   if (!host) return;
   const valid = () => isCurrent() && currentAuth()?.user?.id === account && document.querySelector('#notifications-inbox') === host;
+  let invitations=[], invitationError='', invitationBusy=new Set(), acceptedInvite=false;
   let rows = [], loading = false, loaded = false, hasMore = false, cursor, markingAll = false;
   let loadError = '', mutationError = '', status = '', retryAppend = false;
   const marking = new Set();
@@ -126,7 +128,7 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
     const tomorrow = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime();
     const today = row => { const at = Date.parse(row.created_at); return at >= midnight && at < tomorrow; };
     const rowHTML = row => {
-      const target = uuid.test(String(row.tender_id)) ? '#' + (row.type === 'new_bid' ? 'offers/' : 'sent/') + row.tender_id : '#market';
+      const target = row.type === 'team_invitation' ? '#notifications' : uuid.test(String(row.tender_id)) ? '#' + (row.type === 'new_bid' ? 'offers/' : 'sent/') + row.tender_id : '#market';
       const at = new Date(row.created_at), time = Number.isFinite(at.getTime()) ? (today(row) ? todayTime : absoluteDate).format(at) : '';
       return '<li class="notification-row" data-unread="'+!row.read_at+'">'+
         '<a class="notification-item" href="'+esc(target)+'" data-notification-id="'+esc(row.id)+'" data-view-key="notification/'+esc(row.id)+'">'+
@@ -139,13 +141,14 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
       const group = rows.filter(row=>today(row)===isToday);
       return group.length ? '<section class="notification-group" aria-labelledby="notification-group-'+(isToday?'today':'earlier')+'"><h2 id="notification-group-'+(isToday?'today':'earlier')+'">'+title+'</h2><ul class="notification-list">'+group.map(rowHTML).join('')+'</ul></section>' : '';
     }).join('');
-    host.innerHTML = '<div class="notification-toolbar"><p>Отклики и решения по вашим тендерам.</p>'+
+    const invitationHTML='<section class="team-incoming-invitations" aria-label="Приглашения на объекты">'+invitations.filter(item=>item.status==='pending').map(item=>'<article class="team-incoming-invitation"><h2>Приглашение в команду</h2><p><strong>'+esc(item.inviter_name || 'Руководитель')+'</strong> приглашает вас на объект «'+esc(item.tender_title)+'».</p><p>После принятия вы увидите только назначенные вам задачи и сможете отправлять отчёты.</p><div class="actions"><button type="button" class="primary" data-team-invitation="'+esc(item.id)+'" data-team-response="accept" '+(invitationBusy.has(item.id)?'disabled':'')+'>Принять</button><button type="button" class="secondary" data-team-invitation="'+esc(item.id)+'" data-team-response="decline" '+(invitationBusy.has(item.id)?'disabled':'')+'>Отклонить</button></div></article>').join('')+(invitationError?'<p role="alert" class="notification-error">'+esc(invitationError)+'</p><button type="button" data-action="retry-load">Повторить загрузку приглашений</button>':'')+'</section>';
+    host.innerHTML = invitationHTML + '<div class="notification-toolbar"><p>Приглашения, отклики и решения по тендерам.</p>'+
       (rows.length?'<button type="button" class="notification-mark-all" data-action="mark-all" data-view-key="notifications-mark-all" '+(markingAll?'disabled':'')+'>'+(markingAll?'Отмечаем…':'Прочитать все')+'</button>':'')+'</div>'+
-      '<p class="notification-status" role="status">'+esc(status || (loading?'Загружаем уведомления…':''))+'</p>'+
+      '<p class="notification-status" role="status">'+esc(status || (loading?'Загружаем уведомления…':''))+'</p>'+(acceptedInvite?'<a class="btn secondary" href="#works" data-view-key="team-invitation-works">Открыть мои задачи</a>':'')+
       (loadError?'<div class="notification-error" role="alert"><p>'+esc(loadError)+'</p><button type="button" data-action="retry-load" data-view-key="notifications-retry" '+(loading?'disabled':'')+'>Попробовать ещё раз</button></div>':'')+
       (mutationError?'<p class="notification-error" role="alert">'+esc(mutationError)+'</p>':'')+
       '<div class="notification-results" aria-busy="'+loading+'">'+groups+
-      (loaded&&!rows.length&&!loadError?'<div class="notification-empty">'+heart+'<h2>Пока нет уведомлений</h2><p>Здесь появятся новые отклики и решения заказчиков по вашим предложениям.</p></div>':'')+'</div>'+
+      (loaded&&!rows.length&&!invitations.some(item=>item.status==='pending')&&!loadError?'<div class="notification-empty">'+heart+'<h2>Пока нет уведомлений</h2><p>Здесь появятся новые отклики и решения заказчиков по вашим предложениям.</p></div>':'')+'</div>'+
       (hasMore?'<div class="notification-pagination"><button type="button" data-action="load-more" data-view-key="notifications-more" '+(loading?'disabled':'')+'>'+(loading?'Загружаем…':'Показать ещё')+'</button></div>':'');
     if (focused) [...host.querySelectorAll('[data-view-key]')].find(node=>node.dataset.viewKey===focused)?.focus({preventScroll:true});
   }
@@ -154,7 +157,11 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
     if (loading || !valid()) return;
     loading = true; loadError = ''; status = ''; retryAppend = append; paint();
     try {
-      const batch = await listNotifications({limit:30,...(append&&cursor?{before:cursor}:{})});
+      const [notificationResult,invitationResult]=await Promise.allSettled([listNotifications({limit:30,...(append&&cursor?{before:cursor}:{})}),append?Promise.resolve(invitations):listTeamInvitations()]);
+      if(!valid())return;
+      if(invitationResult.status==='fulfilled'){invitations=invitationResult.value || [];invitationError='';}else invitationError='Не удалось загрузить приглашения. Проверьте подключение.';
+      if(notificationResult.status==='rejected')throw notificationResult.reason;
+      const batch=notificationResult.value;
       if (!valid()) return;
       const existing = new Set(append ? rows.map(row=>row.id) : []);
       rows = [...(append?rows:[]),...batch.filter(row=>!existing.has(row.id))];
@@ -166,6 +173,19 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
   }
 
   host.addEventListener('click',event=>{
+    const invitationButton=event.target.closest('[data-team-invitation]');
+    if(invitationButton){
+      const id=invitationButton.dataset.teamInvitation,accept=invitationButton.dataset.teamResponse==='accept';
+      if(invitationBusy.has(id)||!invitations.some(item=>item.id===id&&item.status==='pending'))return;
+      invitationBusy.add(id);invitationError='';paint();
+      void respondTeamInvitation(id,accept).then(result=>{
+        if(!valid())return;
+        if(!result || result.id!==id || result.status!==(accept?'accepted':'declined'))throw Error('Не удалось подтвердить ответ сервера.');
+        invitations=invitations.map(item=>item.id===id?result:item);acceptedInvite=accept;status=accept?'Приглашение принято. Назначенные вам задачи появятся в разделе «Работы».':'Приглашение отклонено.';
+        void syncNotificationBadge({force:true,enabled:badgeEnabled});
+      }).catch(error=>{if(valid())invitationError=error.message||'Не удалось ответить. Попробуйте ещё раз.';}).finally(()=>{invitationBusy.delete(id);paint();});return;
+    }
+
     const anchor = event.target.closest('[data-notification-id]');
     if (anchor) {
       const row = rows.find(item=>item.id===anchor.dataset.notificationId);

@@ -1,5 +1,5 @@
-import {enhanceSelects} from "./modern-select.js?v=20261206-remove-photos-1";
-import { statuses, initialData } from "./data.js?v=20261206-remove-photos-1";
+import {enhanceSelects} from "./modern-select.js?v=20261206-team-invite-1";
+import { statuses, initialData } from "./data.js?v=20261206-team-invite-1";
 import {
   serviceAreas as servicePlaces,
   serviceRegion,
@@ -29,6 +29,8 @@ let query = "";
 let lastTrigger;
 let publishedPeople = "";
 let pendingSavedItem = null;
+let canInviteTeam=false, teamInvitations=[];
+const invitationRequests=new Map();
 
 function readState() {
   try {
@@ -46,7 +48,7 @@ function readState() {
 function saveState() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
-    const people = state.people.map(member => ({id:member.id,name:member.name,role:member.role || member.job || ""}));
+    const people = state.people.filter(member=>!member.serverMember).map(member => ({id:member.id,name:member.name,role:member.role || member.job || ""}));
     const encodedPeople = JSON.stringify(people);
     if (parent !== window && publishedPeople !== encodedPeople) {
       parent.postMessage({type:"belkhi-crm-people",people},location.origin);
@@ -275,7 +277,7 @@ function toolBar(extra = "") {
   return extra ? '<div class="toolbar">' + extra + "</div>" : "";
 }
 function taskAssignee(task) {
-  return person(task.assignee)?.name || (task.cloud ? "Вы (исполнитель)" : "Без исполнителя");
+  return task.assignee ? (person(task.assignee)?.name || "Сотрудник недоступен") : (task.cloud ? "Вы (исполнитель)" : "Без исполнителя");
 }
 function taskRow(task, showProject = true) {
   const member = person(task.assignee);
@@ -440,6 +442,21 @@ function boardView() {
     return `<section class="board-column ${boardFilter === id ? "mobile-active" : ""}"><div class="column-title"><div><h2>${esc(value.label)}</h2><p>${esc(help[id])}</p></div><span>${column.length}</span></div>${column.map(task => workspaceTaskCard(task,"kanban-task work-task-row")).join("") || '<p class="column-empty">Задач в этом статусе нет. Выберите другой статус или создайте задачу кнопкой вверху.</p>'}</section>`;
   }).join("") + '</div>';
 }
+function teamInvitationSection() {
+  const rows=teamInvitations.filter(item=>!projectFilter || item.tender_id===projectFilter);
+  return '<section class="team-invitations"><div class="section-title"><h2>Сотрудники с доступом</h2><button type="button" class="primary" data-action="invite-person">Пригласить по нику</button></div><p class="section-help">Приглашённый сотрудник примет приглашение в уведомлениях и увидит только назначенные ему задачи общего объекта.</p>'+rows.map(item=>'<article class="team-invitation-row"><strong>'+esc(item.member_name || item.member_handle)+'</strong><span>@'+esc(item.member_handle)+'</span><small>'+esc(item.tender_title || project(item.tender_id)?.name || "Объект")+' · '+esc({pending:"Ждём ответа",accepted:"Приглашение принято",declined:"Приглашение отклонено",revoked:"Доступ отозван"}[item.status] || "Статус уточняется")+'</small></article>').join('')+'<p class="form-note">Добавление имени ниже — только запись в вашем справочнике. Оно не даёт сотруднику вход и доступ к задачам.</p></section>';
+}
+function invitePersonPanel() {
+  const projects=state.projects.filter(item=>item.cloud && item.canInviteTeam);
+  if(!canInviteTeam)return panelHeader("Пригласить сотрудника")+'<div class="detail-body"><p>Войдите в аккаунт, чтобы пригласить сотрудника на общий объект.</p></div>';
+  if(!projects.length)return panelHeader("Пригласить сотрудника")+'<div class="detail-body"><p>Для приглашения нужен общий объект с принятым заказом. В личном объекте можно вести справочник работников без доступа к аккаунтам.</p></div>';
+  return panelHeader("Пригласить сотрудника")+'<div class="detail-body"><form id="team-invite-form"><label>Общий объект<select name="projectId" required aria-label="Общий объект">'+options(projects,projectFilter)+'</select></label><label>Ник сотрудника<input name="handle" required maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@nickname"></label><p class="form-note">Сотрудник получит приглашение в Белхи. Доступ появится только после принятия и только к его задачам на выбранном объекте.</p><p role="alert" data-invite-error class="task-photo-error" hidden></p><button type="submit" class="primary">Отправить приглашение</button></form></div>';
+}
+window.addEventListener("message",event=>{
+  if(event.source!==parent || event.origin!==location.origin || event.data?.type!=="belkhi-team-invite-result")return;
+  const request=invitationRequests.get(event.data.requestId);if(!request)return;
+  invitationRequests.delete(event.data.requestId);clearTimeout(request.timer);request.resolve(event.data);
+});
 function teamView() {
   const tasks = state.tasks.filter(task => task.status !== "done" && (!projectFilter || task.project === projectFilter));
   const members = state.people.filter(member => {
@@ -457,7 +474,7 @@ function teamView() {
       '<div class="person-load"><span class="team-task-count">Активных задач: <strong>' + assigned.length + '</strong></span><button class="secondary" data-assign="' + esc(member.id) + '">Назначить задачу</button></div></article>';
   }).join("");
   const noRows = state.people.length ? '<div class="team-empty"><h3>Работники не найдены</h3><p>Измените поиск или сбросьте фильтр задач.</p><button class="secondary" data-team-reset>Сбросить поиск и фильтр</button></div>' : '<div class="team-empty"><h3>Добавьте первого работника</h3><p>Сохраните имя и специальность, чтобы назначать задачи.</p><button class="primary" data-action="new-person">Добавить работника</button></div>';
-  return '<p class="team-scope-note">' + esc(scopeText) + '</p>' + toolBar(filters) +
+  return teamInvitationSection() + '<p class="team-scope-note">' + esc(scopeText) + '</p>' + toolBar(filters) +
     '<div class="team-layout"><section class="team-roster panel">' + sectionTitle("Ваши работники",'<span class="muted">' + members.length + ' ' + plural(members.length,"человек","человека","человек") + '</span>') + (rows || noRows) +
     '</section><aside class="team-side panel">' + sectionTitle("Назначить существующую задачу") + assignmentForm("",true) + '</aside></div>';
 }
@@ -1075,6 +1092,7 @@ function paintPanel() {
       '<div class="detail-body"><p>Будут восстановлены только тестовые объекты с их задачами и документами. Ваши отдельные локальные объекты останутся.</p><div class="form-actions"><button class="secondary" data-close-panel>Отмена</button><button class="primary" data-reset-confirm>Сбросить демо</button></div></div>';
   if (["delete-task","delete-stage","delete-project"].includes(route)) body = deletionPanel(route.slice(7),id);
   if (route === "remove-photo") body=removePhotoPanel(id);
+  if (route === "invite-person") body=invitePersonPanel();
   body = extendPanel(route, id, body);
   if (route === "new-task" && state.projects.length && state.projects.every(item => item.cloud)) {
     body = panelHeader("Выберите объект для задачи") + '<div class="detail-body shared-task-choices"><p class="form-note">На общем объекте задачи добавляют в план работ — их прогресс виден заказчику. Выберите объект, затем добавьте задачу в нужный этап.</p>' + state.projects.map(item => '<button type="button" class="secondary shared-task-choice" data-project="' + esc(item.id) + '"><strong>' + esc(item.name) + '</strong><small>Открыть план работ</small></button>').join("") + '</div>';
@@ -1417,10 +1435,20 @@ window.addEventListener("storage", (event) => {
   }
 });
 function applyWorkspaceInput(input) {
+  canInviteTeam=input.canInviteTeam===true;
+  teamInvitations=Array.isArray(input.teamInvitations)?input.teamInvitations.filter(item=>item && typeof item.id==="string" && ["pending","accepted","declined","revoked"].includes(item.status)):[];
   const saved = localStorage.getItem(storageKey);
   if (!saved) state = {version: 1, projects: [], people: [], tasks: [], documents: [], journal: []};
   state.offers = Array.isArray(input.offers) ? input.offers : [];
   state.imported ||= [];
+  // Employee copies are never an offline authority for access to shared work.
+  const teamProjects=new Set((input.jobs || []).filter(item=>item.teamAccess===true).map(item=>item.id));
+  const revokedTeamIds=new Set(state.projects.filter(item=>item.teamAccess && (input.authoritativeTeamProjects!==true || !teamProjects.has(item.id))).map(item=>item.id));
+  if(revokedTeamIds.size){
+    state.projects=state.projects.filter(item=>!revokedTeamIds.has(item.id));
+    state.tasks=state.tasks.filter(item=>!revokedTeamIds.has(item.project));
+    state.journal=state.journal.filter(item=>!revokedTeamIds.has(item.project));
+  }
   const deletedIds = new Set((Array.isArray(input.deletedProjectIds) ? input.deletedProjectIds : []).filter(id=>typeof id === "string" && id.length<=200));
   if (deletedIds.size) {
     state.projects=state.projects.filter(item=>item.cloud || !deletedIds.has(item.id));
@@ -1430,6 +1458,12 @@ function applyWorkspaceInput(input) {
     state.journal=state.journal.filter(item=>!deletedIds.has(item.project) || retained.has(item.project));
     for (const id of deletedIds)if(!state.imported.includes(id))state.imported.push(id);
   }
+  state.people=state.people.filter(member=>!member.serverMember);
+  for(const member of input.serverPeople || []){
+    if(!member || typeof member.id!=="string" || typeof member.name!=="string")continue;
+    state.people=state.people.filter(existing=>existing.id!==member.id);
+    state.people.push({...member,serverMember:true,role:member.job || "Сотрудник команды",initials:member.name.split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase(),color:"green"});
+  }
   for (const member of input.people || [])
     if (!state.people.some((p) => p.id === member.id))
       state.people.push({
@@ -1438,6 +1472,7 @@ function applyWorkspaceInput(input) {
         color: "green"
       });
   for (const item of input.jobs || []) {
+    if(item.teamAccess && input.authoritativeTeamProjects!==true)continue;
     if (!item.cloud && state.imported.includes(item.id)) {
       const existing = project(item.id);
       if (existing) existing.thumbnailUrl = safeThumbnail(item.thumbnailUrl);
@@ -1455,7 +1490,7 @@ function applyWorkspaceInput(input) {
       due: validDue(item.due),
       phase: item.cloud ? currentPhase?.name || (phases.length ? "План выполнен" : "План ещё не создан") : phases.find(x => x.tasks?.some(t => !t.done))?.name || "Подготовка",
       budget: Number(item.cloud ? item.bids?.find(bid => bid.id === item.winner)?.price || item.budget : item.budget) || 0, legacy: true, cloud: !!item.cloud, demo: !!item.demo,
-      projectRevision: item.projectRevision,
+      projectRevision: item.projectRevision, canInviteTeam: item.canInviteTeam === true, teamAccess: item.teamAccess === true,
       stages: phases.map(stage => ({id: stage.id, name: stage.name}))
     };
     if (item.cloud) {
@@ -1646,7 +1681,7 @@ function extendPanel(route, id, body) {
   if (route === "new-person") return workerForm();
   if (route === "edit-person") {
     const member = person(id);
-    return member ? workerForm(member) : "";
+    return member?.serverMember ? panelHeader("Сотрудник команды")+'<div class="detail-body"><p>Профиль сотрудника обновляется из его аккаунта. Изменить имя или фотографию может сам сотрудник.</p></div>' : member ? workerForm(member) : "";
   }
   if (route === "person") {
     const m = person(id);
@@ -1656,7 +1691,7 @@ function extendPanel(route, id, body) {
     const scope = projectFilter ? "Задачи объекта «" + project(projectFilter)?.name + "»" : "Задачи на всех объектах";
     const cleanedPhone = String(m.phone || "").replace(/[^+0-9]/g, "");
     const phone = /^\+?\d{10,15}$/.test(cleanedPhone) ? cleanedPhone : "";
-    return panelHeader(m.name) + `<div class="detail-body person-profile"><div class="member-intro">${avatar(id)}<div><strong>${esc(m.role || "Специальность не указана")}</strong><small>Работник в вашем списке</small></div><button class="text-button" data-edit-person="${esc(id)}">Изменить</button></div>${phone ? '<a class="secondary phone-action" href="tel:' + esc(phone) + '">Позвонить · ' + esc(m.phone) + '</a>' : '<p class="member-phone-empty">' + (m.phone ? 'Телефон нужно уточнить. Проверьте данные работника.' : 'Телефон не добавлен. Его можно указать в данных работника.') + '</p>'}<p class="member-scope">${esc(scope)} · активных: ${active.length}</p><div class="member-main-actions"><button class="primary" data-action="new-task" data-assignee="${esc(id)}">Создать задачу</button><button class="secondary" data-assign="${esc(id)}">Назначить существующую</button></div><section class="member-active"><h3>Незавершённые задачи</h3><p class="member-task-help">Откройте задачу, чтобы посмотреть условия или записать результат.</p>${active.map(task => taskRow(task)).join("") || empty("Незавершённых задач нет. Создайте новую или назначьте существующую.")}</section><details class="completed-tasks"><summary>Выполненные задачи (${done.length})</summary>${done.map(task => taskRow(task)).join("") || '<p class="form-note">Завершённых задач пока нет.</p>'}</details><p class="member-local-note">Это список для назначения задач, а не приглашение в аккаунт Белхи.</p></div>`;
+    return panelHeader(m.name) + `<div class="detail-body person-profile"><div class="member-intro">${avatar(id)}<div><strong>${esc(m.role || "Специальность не указана")}</strong><small>${m.serverMember ? "Сотрудник с принятым приглашением" : "Работник в вашем списке"}</small></div>${m.serverMember ? "" : `<button class="text-button" data-edit-person="${esc(id)}">Изменить</button>`}</div>${phone ? '<a class="secondary phone-action" href="tel:' + esc(phone) + '">Позвонить · ' + esc(m.phone) + '</a>' : '<p class="member-phone-empty">' + (m.phone ? 'Телефон нужно уточнить. Проверьте данные работника.' : 'Телефон не добавлен. Его можно указать в данных работника.') + '</p>'}<p class="member-scope">${esc(scope)} · активных: ${active.length}</p><div class="member-main-actions"><button class="primary" data-action="new-task" data-assignee="${esc(id)}">Создать задачу</button><button class="secondary" data-assign="${esc(id)}">Назначить существующую</button></div><section class="member-active"><h3>Незавершённые задачи</h3><p class="member-task-help">Откройте задачу, чтобы посмотреть условия или записать результат.</p>${active.map(task => taskRow(task)).join("") || empty("Незавершённых задач нет. Создайте новую или назначьте существующую.")}</section><details class="completed-tasks"><summary>Выполненные задачи (${done.length})</summary>${done.map(task => taskRow(task)).join("") || '<p class="form-note">Завершённых задач пока нет.</p>'}</details><p class="member-local-note">${m.serverMember ? "Сотрудник видит только назначенные ему задачи тех объектов, на которые он принял приглашение." : "Это запись для назначения задач. Для доступа к аккаунту пригласите сотрудника по нику на общий объект."}</p></div>`;
   }
   if (route === "task") {
     const t = state.tasks.find((t) => t.id === id);
@@ -1889,6 +1924,17 @@ function formStillActive(form) {
   return form.isConnected && form.dataset.submitRoute === location.hash;
 }
 async function extraSubmit(form, data) {
+    if(form.id === "team-invite-form") {
+      const handle=String(data.handle || "").trim().replace(/^@/,"").toLowerCase(), projectId=data.projectId;
+      if(!canInviteTeam || !state.projects.some(item=>item.cloud && item.canInviteTeam && item.id===projectId))throw Error("Выберите доступный общий объект.");
+      if(!/^[a-z0-9._]{3,30}$/.test(handle))throw Error("Введите ник: от 3 до 30 латинских букв, цифр, точек или подчёркиваний.");
+      const requestId=crypto.randomUUID();
+      const response=await new Promise(resolve=>{const timer=setTimeout(()=>{invitationRequests.delete(requestId);resolve({ok:false,error:"Сервер не ответил. Проверьте подключение и повторите приглашение."});},20000);invitationRequests.set(requestId,{resolve,timer});parent.postMessage({type:"belkhi-team-invite",requestId,projectId,handle},location.origin);});
+      if(!formStillActive(form))return true;
+      if(!response.ok){const error=form.querySelector("[data-invite-error]");error.textContent=response.error || "Не удалось отправить приглашение.";error.hidden=false;return true;}
+      if(response.invitation && typeof response.invitation.id==="string"){teamInvitations=teamInvitations.filter(item=>item.id!==response.invitation.id);teamInvitations.push(response.invitation);}
+      renderContent();closePanel();notify(response.invitation?.status === "accepted" ? "Сотрудник уже в команде этого объекта." : "Приглашение отправлено. Ждём ответа сотрудника.");return true;
+    }
     if (form.id === "remove-photo-form") {
       const fresh=readState(),target=savedPhotoTarget(form.dataset.target,fresh);
       if(!target)throw Error("Фотография больше недоступна. Вернитесь к записи.");

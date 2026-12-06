@@ -86,3 +86,5 @@ body[data-surface="app"] #notifications-link:not([hidden]) + #workspace-saved { 
 .install-label-short{display:none}.head #switch-role .ui-icon{display:none}
 @media(max-width:600px){.install-label-wide{display:none}.install-label-short{display:inline}body[data-surface="app"] .head #switch-role{width:36px;min-width:36px;padding:0;flex:none}body[data-surface="app"] .head #switch-role>span{display:none}body[data-surface="app"] .head #switch-role .ui-icon{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6}}
 @media(max-width:359px){body[data-surface="app"] .head #switch-role{width:32px;min-width:32px}}
+
+.team-incoming-invitation{padding:14px 0;border-bottom:1px solid #d5e2d9}.team-incoming-invitation h2{font-size:16px;margin:0 0 8px}.team-incoming-invitation p{font-size:13px;line-height:1.5;color:#526359;margin:6px 0}.team-incoming-invitation .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.team-incoming-invitation .actions button{min-height:44px;flex:1;min-width:110px}

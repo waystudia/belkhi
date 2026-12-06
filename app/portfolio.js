@@ -1,4 +1,4 @@
-import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-remove-photos-1';
+import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-invite-1';
 import {accountKey, accountStorage} from './account-storage.js';
 import {icon} from './icons.js?v=20261109-2';
 import {packFile, unpackFile} from './file-storage.js';

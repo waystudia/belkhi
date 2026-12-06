@@ -1,4 +1,4 @@
-import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-remove-photos-1";
+import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-team-invite-1";
 // Project data lives with the accepted order, so the customer sees the same progress.
 export function progress(plan=[]){
   const tasks=plan.flatMap(stage=>stage.tasks);
@@ -12,7 +12,7 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
   const section=(title,html,open=false)=>'<details class="fold" '+(open?'open':'')+'><summary>'+title+'</summary><div>'+html+'</div></details>';
   const assignees='<option value="">Я сам</option>'+members.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+' · '+esc(m.job)+'</option>').join('');
   function taskView(task){
-    const assignee=members.find(m=>m.id===task.assignee)?.name||p.name;
+    const assignee=task.assignee?(members.find(m=>m.id===task.assignee)?.name||'Сотрудник недоступен'):p.name;
     const status=task.done?'Готово':task.type==='Количество'?task.count+' / '+task.target+' '+esc(task.unit):'В работе';
     const report=task.type==='Количество'?field('Добавить за смену · '+esc(task.unit),'amount','type="number" min="1" max="'+(task.target-task.count)+'"'):task.type==='Текст'?field('Что выполнено','note','maxlength="1000"'):'';
     const meter=task.type==='Количество'?'<progress aria-label="Объём выполненных работ" max="'+task.target+'" value="'+task.count+'"></progress>':'';
@@ -20,7 +20,7 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
     return html.replace('<details class="fold"','<details class="fold" data-crm-task="'+esc(task.id)+'"');
   }
   function stageView(s){
-    const add='<form data-stage="'+s.id+'">'+field('Название задачи','name','maxlength="120"')+'<label>Ответственный<select name="assignee">'+assignees+'</select></label><label>Выполнить до<input name="due" type="date"></label><label>Форма отчёта<select name="type"><option>Галочка</option><option>Количество</option><option>Текст</option></select></label><fieldset hidden disabled>'+field('Плановый объём','target','type="number" min="1" max="1000000000"')+field('Единица измерения','unit','maxlength="24" placeholder="кирпичи, м²…"')+'</fieldset><button class="secondary">Создать задачу</button></form>';
+    const add='<form data-stage="'+s.id+'">'+field('Название задачи','name','maxlength="120"')+'<label>Ответственный<select name="assignee">'+assignees+'</select></label><label>Выполнить до<input name="due" type="date"></label><label>Форма отчёта<select name="type"><option>Галочка</option><option>Количество</option><option>Фото</option><option>Текст</option></select></label><fieldset hidden disabled>'+field('Плановый объём','target','type="number" min="1" max="1000000000"')+field('Единица измерения','unit','maxlength="24" placeholder="кирпичи, м²…"')+'</fieldset><button class="secondary">Создать задачу</button></form>';
     return section(esc(s.name)+'<small>'+(s.due?'До '+esc(s.due)+' · ':'')+(s.tasks.length?'Готово задач: '+s.tasks.filter(x=>x.done).length+' из '+s.tasks.length:'Пока нет задач')+'</small>',s.tasks.map(taskView).join('')+section('Добавить задачу',add)+'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-stage="'+esc(s.id)+'">Удалить этап</button></div>').replace('<details class="fold"','<details class="fold" data-crm-stage="'+esc(s.id)+'"');
   }
   const accepted=t.bids?.find(b=>b.id===p.id);
@@ -61,7 +61,6 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
     }else notice('Задача не найдена в актуальном плане объекта.');
   }
   root.querySelectorAll('[data-project-file]').forEach(a=>{a.href=objectURL(t.files[Number(a.dataset.projectFile)]);a.target='_blank';a.rel='noopener'});
-  root.querySelectorAll('select[name=type]').forEach(select=>select.insertAdjacentHTML('beforeend','<option>Фото</option>'));
   const next=root.querySelector('#crm-next');
   if(next)next.onclick=()=>{
     const form=root.querySelector(nextForm);

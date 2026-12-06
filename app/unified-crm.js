@@ -1,19 +1,37 @@
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
-export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, deletedProjectIds = [] }) {
+export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onInviteTeam }) {
   const scope = accountKey("workspace");
   screen.innerHTML =
     '<iframe id="crm-workspace" title="Работы — объекты, задачи, команда и документы"></iframe>';
   const frame = screen.querySelector("iframe");
   const send = () =>
     frame.contentWindow?.postMessage(
-      { type: "belkhi-crm-init", jobs, people, offers, deletedProjectIds },
+      { type: "belkhi-crm-init", jobs, people, offers, deletedProjectIds, teamInvitations, serverPeople, authoritativeTeamProjects, canInviteTeam },
       location.origin,
     );
-  const receive = (e) => {
+  const pendingInvites = new Set();
+  const receive = async (e) => {
     if (!frame.isConnected || e.source !== frame.contentWindow || e.origin !== location.origin)
       return;
     if (e.data?.type === "belkhi-crm-ready") send();
+    if (e.data?.type === "belkhi-team-invite") {
+      const {requestId,projectId,handle}=e.data;
+      if(typeof requestId!=="string"||!requestId||requestId.length>120||pendingInvites.has(requestId))return;
+      const reply=result=>{if(frame.isConnected)frame.contentWindow?.postMessage({type:"belkhi-team-invite-result",requestId,...result},location.origin);};
+      const job=jobs.find(job=>job.id===projectId&&job.canInviteTeam===true);
+      if(!canInviteTeam||!job||typeof onInviteTeam!=="function"||typeof handle!=="string"||handle.length>31){reply({ok:false,error:"Приглашение недоступно. Выберите свой общий объект и проверьте ник."});return;}
+      if(pendingInvites.size){reply({ok:false,error:"Дождитесь отправки предыдущего приглашения."});return;}
+      pendingInvites.add(requestId);
+      try{
+        const invitation=await onInviteTeam({projectId,handle});
+        if(!frame.isConnected)return;
+        teamInvitations=[...teamInvitations.filter(item=>item.id!==invitation.id),invitation];
+        reply({ok:true,message:"Приглашение отправлено. Сотрудник получит его в уведомлениях.",invitation});
+      }catch(error){reply({ok:false,error:error.message||"Не удалось отправить приглашение. Попробуйте ещё раз."});}
+      finally{pendingInvites.delete(requestId);}
+      return;
+    }
     if (e.data?.type === "belkhi-crm-people" && typeof onPeopleChange === "function") {
       const members = e.data.people;
       if (!Array.isArray(members) || members.length > 500 || !members.every(member =>
@@ -21,7 +39,7 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, 
         typeof member.name === "string" && member.name.trim() && member.name.length <= 100 &&
         typeof member.role === "string" && member.role.length <= 100) ||
         new Set(members.map(member => member.id)).size !== members.length) return;
-      onPeopleChange(members.map(member => ({id:member.id,name:member.name.trim(),job:member.role.trim()})));
+      onPeopleChange(members.filter(member=>!member.serverMember).map(member => ({id:member.id,name:member.name.trim(),job:member.role.trim()})));
     }
     if (
       e.data?.type === "belkhi-crm-offer" &&
@@ -34,13 +52,13 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, 
       const taskId = e.data.taskId;
       if (taskId !== undefined && (typeof taskId !== "string" ||
         !(job.plan || []).some(stage => (stage.tasks || []).some(task => task.id === taskId)))) return;
-      const target = "#crm/" + encodeURIComponent(job.id) +
+      const target = (job.teamAccess ? "#team-project/" : "#crm/") + encodeURIComponent(job.id) +
         (taskId === undefined ? "" : "?task=" + encodeURIComponent(taskId));
       openWorkspaceRoute(target, frame);
     }
   };
   window.addEventListener("message", receive);
-  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261206-remove-photos-1";
+  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261206-team-invite-1";
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);
