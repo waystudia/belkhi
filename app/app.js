@@ -1,24 +1,24 @@
-import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-1';
+import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-2';
 import {saveProjectProgress} from './project-cloud.js';
-import {searchTeamCandidates,createTeamInviteLink,inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-link-1';
-import {renderTeamTasks} from './team-tasks.js?v=20261206-team-link-1';
-import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261206-team-link-1';
+import {searchTeamCandidates,createTeamInviteLink,inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-link-2';
+import {renderTeamTasks} from './team-tasks.js?v=20261206-team-link-2';
+import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261206-team-link-2';
 import {renderTeamJoin} from './team-join.js';
-import {pendingTeamJoin,forgetTeamJoin} from './team-join-intent.js';
+import {afterTeamAuth,forgetTeamJoin} from './team-join-intent.js';
 import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profile-cloud.js';
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261206-team-link-1';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261206-team-link-2';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
-import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-team-link-1';
-import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-1';
-import {crm,progress} from './crm.js?v=20261206-team-link-1';
+import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-team-link-2';
+import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-2';
+import {crm,progress} from './crm.js?v=20261206-team-link-2';
 import {catalog} from './catalog.js';
 import {seed} from './demo.js';
 import {api, accountDestination, currentAuth, currentIdentity, isOwner, registrationStep, restoreAuth, watchSession} from './auth.js';
-import {accountScreen, demoMode} from './account.js?v=20261109-1';
-import {registrationPages, registrationScreen} from './registration.js?v=20261202-1';
+import {accountScreen, demoMode} from './account.js';
+import {registrationPages, registrationScreen} from './registration.js';
 import {accountKey, accountStorage, initializeAccountStorage} from './account-storage.js';
 import {moderation} from './moderation.js';
 import {icon} from './icons.js?v=20261109-2';
@@ -938,9 +938,9 @@ async function render(){
       await renderTeamJoin(id,{...accountUI,syncNotificationBadge,isCurrent:()=>seq===generation,profile:myProfile,editProfile:p=>editProfile(p,true)});
       return;
     }
-    const invite=pendingTeamJoin();
-    if(auth && !pending && invite && ['start','market','list','login','signup-confirm'].includes(page)){
-      location.replace('#join/'+invite.token);return;
+    if(auth && !pending && (!location.hash || page==='login' || page==='signup-confirm')){
+      const next=afterTeamAuth(accountDestination());
+      if(next.startsWith('join/')){location.replace('#'+next);return;}
     }
     if(pending && page!==pending){location.replace('#'+pending);return}
     if(isRegistration){

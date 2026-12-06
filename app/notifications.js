@@ -1,4 +1,4 @@
-import {listTeamInvitations,respondTeamInvitation} from './project-team-cloud.js?v=20261206-team-link-1';
+import {listTeamInvitations,respondTeamInvitation} from './project-team-cloud.js?v=20261206-team-link-2';
 import {currentAuth} from './auth.js';
 import {listNotifications, unreadNotificationCount, markNotificationRead, markAllNotificationsRead} from './notifications-api.js';
 

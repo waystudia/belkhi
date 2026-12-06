@@ -1,4 +1,4 @@
-import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-1';
+import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-2';
 import {accountKey, accountStorage} from './account-storage.js';
 import {icon} from './icons.js?v=20261109-2';
 import {makeProfileAvatar, updateWorkerAvatar} from './profile-cloud.js';

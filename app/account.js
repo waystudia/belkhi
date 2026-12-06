@@ -1,3 +1,4 @@
+import {afterTeamAuth} from './team-join-intent.js';
 import {accountDestination, currentAuth, currentIdentity, enableWorkerProfile, setStartingMode, signIn, signOut} from './auth.js';
 
 import {openWorkspaceRoute, replaceWorkspaceRoute} from './workspace-nav.js';
@@ -118,7 +119,7 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
       const email = values.get('email').trim(), password = values.get('password');
       await signIn(email, password);
       sessionStorage.removeItem('belkhi-demo-session');
-      reloadAt(admin ? 'admin' : accountDestination());
+      reloadAt(admin ? 'admin' : afterTeamAuth(accountDestination()));
     } catch (error) {
       feedback.textContent = error.message;
     } finally {

@@ -20,3 +20,9 @@ export function rememberTeamJoin(token, expiresAt, extra = {}) {
 export function forgetTeamJoin(token) {
   if (pendingTeamJoin()?.token === token) localStorage.removeItem(key);
 }
+
+
+export function afterTeamAuth(destination) {
+  const invite = pendingTeamJoin();
+  return invite && !destination.startsWith('signup-') ? 'join/' + invite.token : destination;
+}

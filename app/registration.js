@@ -2,7 +2,7 @@ import {
   accountDestination, claimUsername, currentAuth, emailSignupEnabled, sendSignupEmail, setBirthDate,
   setSignupPassword, signOut, usernameAvailable, verifySignupEmail
 } from './auth.js';
-import {pendingTeamJoin, rememberTeamJoin} from './team-join-intent.js';
+import {afterTeamAuth, pendingTeamJoin, rememberTeamJoin} from './team-join-intent.js';
 import {reloadAt} from './account.js';
 
 const emailKey = 'belkhi-registration-email';
@@ -64,7 +64,7 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     secondary = '<button class="registration-secondary" type="button" id="registration-resend">Отправить письмо ещё раз</button>';
     action = async value => {
       await verifySignupEmail(email, value);
-      reloadAt(accountDestination());
+      reloadAt(afterTeamAuth(accountDestination()));
     };
   } else if (page === 'signup-password') {
     intro = 'Минимум 8 символов. С этим паролем вы сможете войти в «Белхи» с другого устройства.';
@@ -148,7 +148,7 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     try {
       await action(value);
       if (!form.isConnected || page === 'signup' || page === 'signup-confirm') return;
-      const next = accountDestination();
+      const next = afterTeamAuth(accountDestination());
       if (page === 'signup-username') sessionStorage.removeItem(emailKey);
       location.replace('#' + next);
     } catch (error) {

@@ -1,6 +1,6 @@
 import {invitationForm, bindInvitation, requestTeam} from "./team-invite.js";
-import {enhanceSelects} from "./modern-select.js?v=20261206-team-link-1";
-import { statuses, initialData } from "./data.js?v=20261206-team-link-1";
+import {enhanceSelects} from "./modern-select.js?v=20261206-team-link-2";
+import { statuses, initialData } from "./data.js?v=20261206-team-link-2";
 import {
   serviceAreas as servicePlaces,
   serviceRegion,

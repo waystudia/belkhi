@@ -1,5 +1,5 @@
 import {currentAuth} from './auth.js';
-import {listAssignedProjects,submitTeamTaskReport} from './project-team-cloud.js?v=20261206-team-link-1';
+import {listAssignedProjects,submitTeamTaskReport} from './project-team-cloud.js?v=20261206-team-link-2';
 
 // Employees receive only the tasks assigned to their accepted account membership.
 export function renderTeamTasks(initialProject,{show,esc,link,notice,focusTask='',isCurrent=()=>true}) {

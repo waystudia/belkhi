@@ -18,6 +18,13 @@ export async function renderTeamJoin(token, {show, esc, link, isCurrent, profile
     if (valid()) {
       if (['P0001','22023','42501'].includes(error.code)) forgetTeamJoin(token);
       unavailable(error.message);
+      if (!['P0001','22023','42501'].includes(error.code)) {
+        const retry = document.createElement('button');
+        retry.className = 'primary';
+        retry.textContent = 'Проверить ещё раз';
+        retry.onclick = () => location.reload();
+        document.querySelector('#screen').append(retry);
+      }
     }
     return;
   }

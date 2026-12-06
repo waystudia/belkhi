@@ -1,4 +1,4 @@
-import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-1';
+import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-2';
 const kinds = ['Строительство дома', 'Фундамент', 'Кровля', 'Электромонтаж', 'Отделочные работы'];
 const steps = ['Работа', 'Параметры', 'Место и сроки', 'Фото', 'Проверка'];
 const periods = ['До 2 недель', 'До 1 месяца', '1–2 месяца', '3–5 месяцев', 'Обсудить с мастером'];
