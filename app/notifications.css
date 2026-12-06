@@ -8,8 +8,8 @@
   overflow: visible;
 }
 body[data-surface="app"] #notifications-link:not([hidden]) + #workspace-saved { margin-left: 0; }
-#notifications-link .notification-heart { width: 25px; height: 25px; stroke-width: 1.8; }
-#notifications-link[aria-current="page"] .notification-heart { stroke: var(--green,#007e47); }
+#notifications-link .notification-bell { width: 25px; height: 25px; stroke-width: 1.8; }
+#notifications-link[aria-current="page"] .notification-bell { stroke: var(--green,#007e47); }
 #notifications-link .notification-count {
   position: absolute;
   top: -3px;
@@ -63,7 +63,7 @@ body[data-surface="app"] #notifications-link:not([hidden]) + #workspace-saved { 
 .notification-error button, .notification-pagination button { min-height: 40px; padding: 8px 16px; border: 1px solid #bbcbbf; border-radius: 99px; background: white; color: #006c38; }
 .notification-pagination { margin-top: 20px; text-align: center; }
 .notification-empty { padding: 64px 16px 48px; text-align: center; }
-.notification-empty > .notification-heart { width: 42px; height: 42px; color: #53625a; }
+.notification-empty > .notification-bell { width: 42px; height: 42px; color: #53625a; }
 #notifications-inbox .notification-empty h2 { margin: 18px 0 8px; font-size: 18px; letter-spacing: -.3px; line-height: 1.35; }
 .notification-empty p { max-width: 34ch; margin: 0 auto; color: #53625a; font-size: 14px; line-height: 1.6; }
 @media(max-width:359px) {
@@ -79,8 +79,8 @@ body[data-surface="app"] #notifications-link:not([hidden]) + #workspace-saved { 
   .notification-event { width: 36px; height: 36px; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  #notifications-link .notification-heart { transition: transform 140ms ease-out; }
-  #notifications-link:active .notification-heart { transform: scale(.92); }
+  #notifications-link .notification-bell { transition: transform 140ms ease-out; }
+  #notifications-link:active .notification-bell { transform: scale(.92); }
 }
 
 .install-label-short{display:none}.head #switch-role .ui-icon{display:none}

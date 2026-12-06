@@ -1,6 +1,6 @@
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
-export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onInviteTeam }) {
+export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
   const scope = accountKey("workspace");
   screen.innerHTML =
     '<iframe id="crm-workspace" title="Работы — объекты, задачи, команда и документы"></iframe>';
@@ -15,6 +15,29 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, 
     if (!frame.isConnected || e.source !== frame.contentWindow || e.origin !== location.origin)
       return;
     if (e.data?.type === "belkhi-crm-ready") send();
+    if (e.data?.type === "belkhi-team-search" || e.data?.type === "belkhi-team-link") {
+      const {type, projectId, requestId, query} = e.data;
+      if (typeof requestId !== "string" || !requestId || requestId.length > 120) return;
+      const reply = result => {
+        if (frame.isConnected) frame.contentWindow?.postMessage({type: type + "-result", requestId, ...result}, location.origin);
+      };
+      try {
+        if (!canInviteTeam || !jobs.some(job => job.id === projectId && job.canInviteTeam))
+          throw Error("Выберите общий объект, на который можете приглашать сотрудников.");
+        if (type === "belkhi-team-search") {
+          if (typeof query !== "string" || query.length > 100) throw Error("Введите имя или ник сотрудника.");
+          reply({ok: true, candidates: await onSearchTeam({projectId, query})});
+        } else {
+          const link = await onCreateTeamLink({projectId});
+          const url = new URL(location.pathname, location.origin);
+          url.hash = "join/" + encodeURIComponent(link.token);
+          reply({ok: true, url: url.href, expires_at: link.expires_at});
+        }
+      } catch (error) {
+        reply({ok: false, error: error.message || "Не удалось связаться с сервером. Попробуйте ещё раз."});
+      }
+      return;
+    }
     if (e.data?.type === "belkhi-team-invite") {
       const {requestId,projectId,handle}=e.data;
       if(typeof requestId!=="string"||!requestId||requestId.length>120||pendingInvites.has(requestId))return;
@@ -58,7 +81,7 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, 
     }
   };
   window.addEventListener("message", receive);
-  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261206-team-invite-1";
+  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261206-team-link-1";
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);

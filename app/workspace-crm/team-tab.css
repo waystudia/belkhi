@@ -24,3 +24,15 @@ body[data-section="team"] .team-scope-note{margin:0 0 12px;color:#526359;font-si
 @media(max-width:999px){.team-roster .person-row{grid-template-columns:minmax(0,1fr);gap:8px;padding:11px}.person-row .person-load{flex-direction:row;align-items:center;justify-content:space-between;gap:8px}.person-row .person-tasks{margin-left:41px}.team-task-filter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.team-task-filter button{font-size:11px;padding-inline:5px}.person-profile .task-row .task-state{width:18px;height:18px;flex:0 0 18px}.person-load .secondary{min-height:38px}.person-profile .task-row .task-copy{min-width:0}.person-profile .task-row .task-tail{max-width:85px}}
 
 .team-invitations{margin-bottom:18px}.team-invitations .section-title{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.team-invitations h2{font-size:15px;margin:0}.team-invitations .primary{font-size:12px;min-height:40px}.team-invitation-row{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid #d5e2d9}.team-invitation-row strong{font-size:13px}.team-invitation-row span,.team-invitation-row small{font-size:12px;color:#526359;overflow-wrap:anywhere}
+
+#team-invite-form .invite-method{display:grid;gap:9px;border-top:1px solid #d5e2d9;padding-top:16px;min-width:0}
+.invite-method h3,.invite-method .form-note{margin:0}
+.invite-method [hidden],.invite-method .form-note:empty,.invite-candidates:empty{display:none!important}
+.invite-candidates,.invite-method [data-link-result]{display:grid;gap:6px;min-width:0}
+.invite-candidates .invite-candidate{display:flex;text-align:left;align-items:center;gap:10px;min-height:48px;border:1px solid #ccdcd1;background:#fff;border-radius:10px;padding:6px 10px;color:#163923}
+.invite-candidate[aria-pressed=true]{background:#e9f4ed;border-color:#568466}
+.invite-avatar{position:relative;display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:50%;background:#dfefe4;color:#225b35;overflow:hidden;font-weight:700}
+.invite-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.invite-candidate strong,.invite-candidate small{display:block;overflow-wrap:anywhere}
+.invite-candidate small{color:#526359}
+#team-invite-form [type=submit]:disabled{background:#e3eae5;color:#505f55;opacity:1}

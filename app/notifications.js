@@ -1,8 +1,8 @@
-import {listTeamInvitations,respondTeamInvitation} from './project-team-cloud.js?v=20261206-team-invite-1';
+import {listTeamInvitations,respondTeamInvitation} from './project-team-cloud.js?v=20261206-team-link-1';
 import {currentAuth} from './auth.js';
 import {listNotifications, unreadNotificationCount, markNotificationRead, markAllNotificationsRead} from './notifications-api.js';
 
-const heart = '<svg class="ui-icon notification-heart" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.7 4.8a5.4 5.4 0 0 0-7.6 0L12 5.9l-1.1-1.1a5.4 5.4 0 0 0-7.6 7.6L12 21l8.7-8.6a5.4 5.4 0 0 0 0-7.6Z"/></svg>';
+const bell = '<svg class="ui-icon notification-bell" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 20a2 2 0 0 0 4 0"/></svg>';
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 let initialized = false, badgeEnabled = true, badgeAccount = '', badgeCount = null;
 let badgeSequence = 0, lastAttempt = 0, inFlight;
@@ -45,15 +45,15 @@ export function initializeNotifications() {
     anchor.href = '#notifications';
     anchor.dataset.viewKey = 'notifications-inbox';
     anchor.hidden = true;
-    anchor.innerHTML = heart + '<span class="notification-count" aria-hidden="true" hidden></span>';
+    anchor.innerHTML = bell + '<span class="notification-count" aria-hidden="true" hidden></span>';
     const before = head.querySelector('#workspace-saved') || head.querySelector('#install-app');
     head.insertBefore(anchor,before);
   }
   anchor.classList.add('workspace-icon','notification-header-link');
   anchor.href = '#notifications';
   anchor.dataset.viewKey = 'notifications-inbox';
-  if (!anchor.querySelector('.notification-heart') || !anchor.querySelector('.notification-count')) {
-    anchor.innerHTML = heart + '<span class="notification-count" aria-hidden="true" hidden></span>';
+  if (!anchor.querySelector('.notification-bell') || !anchor.querySelector('.notification-count')) {
+    anchor.innerHTML = bell + '<span class="notification-count" aria-hidden="true" hidden></span>';
   }
   if (!initialized) {
     initialized = true;
@@ -128,7 +128,7 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
     const tomorrow = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime();
     const today = row => { const at = Date.parse(row.created_at); return at >= midnight && at < tomorrow; };
     const rowHTML = row => {
-      const target = row.type === 'team_invitation' ? '#notifications' : uuid.test(String(row.tender_id)) ? '#' + (row.type === 'new_bid' ? 'offers/' : 'sent/') + row.tender_id : '#market';
+      const target = row.type === 'team_invitation' ? '#notifications' : uuid.test(String(row.tender_id)) ? '#' + (row.type === 'team_joined' ? 'team-project/' : row.type === 'new_bid' ? 'offers/' : 'sent/') + row.tender_id : '#market';
       const at = new Date(row.created_at), time = Number.isFinite(at.getTime()) ? (today(row) ? todayTime : absoluteDate).format(at) : '';
       return '<li class="notification-row" data-unread="'+!row.read_at+'">'+
         '<a class="notification-item" href="'+esc(target)+'" data-notification-id="'+esc(row.id)+'" data-view-key="notification/'+esc(row.id)+'">'+
@@ -148,7 +148,7 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
       (loadError?'<div class="notification-error" role="alert"><p>'+esc(loadError)+'</p><button type="button" data-action="retry-load" data-view-key="notifications-retry" '+(loading?'disabled':'')+'>Попробовать ещё раз</button></div>':'')+
       (mutationError?'<p class="notification-error" role="alert">'+esc(mutationError)+'</p>':'')+
       '<div class="notification-results" aria-busy="'+loading+'">'+groups+
-      (loaded&&!rows.length&&!invitations.some(item=>item.status==='pending')&&!loadError?'<div class="notification-empty">'+heart+'<h2>Пока нет уведомлений</h2><p>Здесь появятся новые отклики и решения заказчиков по вашим предложениям.</p></div>':'')+'</div>'+
+      (loaded&&!rows.length&&!invitations.some(item=>item.status==='pending')&&!loadError?'<div class="notification-empty">'+bell+'<h2>Пока нет уведомлений</h2><p>Здесь появятся приглашения в команду, отклики и решения по тендерам.</p></div>':'')+'</div>'+
       (hasMore?'<div class="notification-pagination"><button type="button" data-action="load-more" data-view-key="notifications-more" '+(loading?'disabled':'')+'>'+(loading?'Загружаем…':'Показать ещё')+'</button></div>':'');
     if (focused) [...host.querySelectorAll('[data-view-key]')].find(node=>node.dataset.viewKey===focused)?.focus({preventScroll:true});
   }

@@ -2,6 +2,7 @@ import {
   accountDestination, claimUsername, currentAuth, emailSignupEnabled, sendSignupEmail, setBirthDate,
   setSignupPassword, signOut, usernameAvailable, verifySignupEmail
 } from './auth.js';
+import {pendingTeamJoin, rememberTeamJoin} from './team-join-intent.js';
 import {reloadAt} from './account.js';
 
 const emailKey = 'belkhi-registration-email';
@@ -28,7 +29,7 @@ function setFieldStatus(input, feedback, state, message) {
 
 export function registrationScreen(page, {show, esc, link}, authError) {
   const [title, step] = steps[page];
-  if (!emailSignupEnabled && ['signup', 'signup-confirm'].includes(page)) {
+  if (!emailSignupEnabled && !pendingTeamJoin()?.signup && ['signup', 'signup-confirm'].includes(page)) {
     show(null, 'Создать аккаунт', `<div class="registration">
       <p class="registration-intro">Подтверждение почты пока недоступно.</p>
       <div class="account-links">${link('login', 'Войти в аккаунт', 'btn')}
@@ -49,6 +50,8 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     field = '<label for="registration-field">Электронная почта</label>' +
       input('name="email" type="email" autocomplete="email" maxlength="254" value="' + esc(email) + '"');
     action = async value => {
+      const invitation = pendingTeamJoin();
+      if (invitation?.signup) rememberTeamJoin(invitation.token, invitation.expiresAt, {email: value.trim().toLowerCase(), userId: ''});
       await sendSignupEmail(value);
       sessionStorage.setItem(emailKey, value);
       location.hash = 'signup-confirm';

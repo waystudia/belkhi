@@ -1,3 +1,4 @@
+import {pendingTeamJoin, forgetTeamJoin} from './team-join-intent.js';
 import {projectUrl, publishableKey, publicEmailSignupEnabled} from './cloud.js';
 
 const key = 'belkhi-auth-session';
@@ -114,7 +115,13 @@ async function acceptSession(session) {
 }
 
 export async function sendSignupEmail(email) {
-  if (!emailSignupEnabled) throw new Error('Подтверждение почты пока недоступно.');
+  if (!emailSignupEnabled) {
+    const intent = pendingTeamJoin();
+    if (!intent?.signup) throw new Error('Подтверждение почты пока недоступно.');
+    // Public signup stays closed. Verify the invitation again before each email.
+    const {previewTeamInviteLink} = await import('./project-team-cloud.js');
+    await previewTeamInviteLink(intent.token);
+  }
   const returnUrl = location.origin + location.pathname;
   const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte =>
     byte.toString(16).padStart(2, '0')).join('');
@@ -221,6 +228,7 @@ export async function signOut() {
   try {
     await api('/auth/v1/logout?scope=local', {method: 'POST'});
   } finally {
+    forgetTeamJoin(pendingTeamJoin()?.token);
     save(null);
   }
 }

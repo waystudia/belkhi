@@ -50,3 +50,38 @@ export async function submitTeamTaskReport({tenderId,taskId,revision,amount,note
  if(!result?.task||result.task.id!==taskId||!Number.isSafeInteger(Number(result.revision))||Number(result.revision)<=Number(revision))fail('Не удалось подтвердить сохранение отчёта. Обновите задачи.');
  return result;
 }
+
+const inviteToken = /^[a-f0-9]{64}$/;
+function checkedToken(value) {
+ if (typeof value !== 'string' || !inviteToken.test(value)) fail('Ссылка приглашения недействительна.');
+ return value;
+}
+export async function searchTeamCandidates({tenderId,query}) {
+ const term = String(query || '').trim().replace(/^@/, '').trim();
+ if (!term) return [];
+ const rows = await call('belkhi_team_search', {p_tender_id:id(tenderId), p_query:term.slice(0,90)});
+ if (!Array.isArray(rows) || rows.some(row => !uuid.test(row?.id) || typeof row.name !== 'string' || typeof row.handle !== 'string')) {
+  fail('Не удалось загрузить сотрудников. Попробуйте ещё раз.');
+ }
+ return rows;
+}
+export async function createTeamInviteLink(tenderId) {
+ const link = await call('belkhi_team_create_link', {p_tender_id:id(tenderId)});
+ checkedToken(link?.token);
+ if (!Number.isFinite(Date.parse(link.expires_at))) fail('Не удалось получить срок действия ссылки.');
+ return link;
+}
+export async function previewTeamInviteLink(token) {
+ const body = {p_token:checkedToken(token)};
+ const preview = currentAuth() ? await call('belkhi_team_preview_link', body)
+  : await api('/rest/v1/rpc/belkhi_team_preview_link', {method:'POST',body,token:null});
+ if (!preview || typeof preview.title !== 'string' || !Number.isFinite(Date.parse(preview.expires_at))) {
+  fail('Ссылка приглашения недействительна.');
+ }
+ return preview;
+}
+export async function joinTeamInviteLink(token) {
+ const result = member(await call('belkhi_team_join_link', {p_token:checkedToken(token)}));
+ if (result.status !== 'accepted') fail('Не удалось подтвердить вступление в команду.');
+ return result;
+}

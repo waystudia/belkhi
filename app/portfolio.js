@@ -1,6 +1,7 @@
-import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-invite-1';
+import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-1';
 import {accountKey, accountStorage} from './account-storage.js';
 import {icon} from './icons.js?v=20261109-2';
+import {makeProfileAvatar, updateWorkerAvatar} from './profile-cloud.js';
 import {packFile, unpackFile} from './file-storage.js';
 import {replaceWorkspaceParams} from './workspace-nav.js';
 
@@ -29,8 +30,12 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   const stored=await photos('readonly',s=>s.index('owner').getAll(owner));
   if(location.hash!==here)return;
   const rows=stored.map(row=>({...row,file:unpackFile(row.file)}));
-  const avatar=rows.find(r=>r.id===owner+'/avatar');
-  const works=rows.filter(r=>r!==avatar).sort((a,b)=>b.created-a.created);
+  const localAvatar=rows.find(r=>r.id===owner+'/avatar');
+  const cloudAvatarKey='belkhi-cloud-avatar/'+owner;
+  const cloudProfile=editing && signedIn && !isCustomer && Boolean(p.city && p.skills?.length);
+  if(cloudProfile && p.avatar) accountStorage.setItem(cloudAvatarKey,'1');
+  const avatar=p.avatar?{url:p.avatar}:cloudProfile&&accountStorage.getItem(cloudAvatarKey)?null:localAvatar;
+  const works=rows.filter(r=>r!==localAvatar).sort((a,b)=>b.created-a.created);
   const samples=showSamples && !isCustomer && !p.demo?[
     ['site','Ленточный фундамент','Собрали опалубку по разметке и связали арматурный каркас перед заливкой.','Показали армирование до заливки. Было легко сверить размеры с планом.'],
     ['room','Отделка гостиной','Выровняли стены, подготовили их под покраску и уложили напольное покрытие.','Помогли выбрать оттенок стен. После сдачи комната была готова к расстановке мебели.']
@@ -47,8 +52,8 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   if(p.demo)for(const key of p.portfolio||[])works.push({
     id:'demo-'+key, ...demoImage(key),title:workTitles[key]||'Пример работы',sample:true
   });
-  const portrait=avatar?objectURL(avatar.file):p.demo?'media/'+encodeURIComponent(p.photo)+'.jpg':'';
-  const face=portrait?'<img alt="Аватар" src="'+portrait+'">':esc((p.name||'П').slice(0,1));
+  const portrait=avatar?(avatar.url || objectURL(avatar.file)):p.demo?'media/'+encodeURIComponent(p.photo)+'.jpg':'';
+  const face=portrait?'<img alt="Аватар" src="'+esc(portrait)+'">':esc((p.name||'П').slice(0,1));
   const avatarInput=editing?'<label class="portrait" title="Изменить фото профиля">'+face+'<span>＋</span><input type="file" aria-label="Изменить фото профиля" accept="image/png,image/jpeg,image/webp"></label>':'<div class="portrait">'+face+'</div>';
   const [path,query]=here.slice(1).split('?');
   const params=new URLSearchParams(query);
@@ -105,8 +110,13 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
     (isCustomer?'<a href="#new"><span class="shortcut-circle">'+icon('add')+'</span><span>Создать тендер</span></a>':'<a href="#crew"><span class="shortcut-circle">'+icon('person')+'</span><span>Команда</span></a>')+
     '<a href="#list"><span class="shortcut-circle">'+icon('folder')+'</span><span>Мои объекты</span></a></div>':'';
   async function removePhoto(row,trigger,isAvatar=false){
-    if(!editing||!rows.some(saved=>saved.id===row.id&&saved.owner===owner))return;
+    if(!row||!editing||!(isAvatar&&cloudProfile&&p.avatar)&&!rows.some(saved=>saved.id===row.id&&saved.owner===owner))return;
     await confirmPhotoRemoval({title:isAvatar?'Удалить фото профиля?':'Удалить публикацию с фото?',description:isAvatar?'Фотография профиля будет удалена. Позже можно загрузить другую.':'«'+row.title+'»: будут удалены фотография, название и описание этой публикации. Отменить удаление после подтверждения нельзя.',photoURL:mediaUrl(row),trigger,remove:async()=>{
+      if(isAvatar&&cloudProfile&&p.avatar){
+        const saved=await updateWorkerAvatar(null,p.avatar);
+        accountStorage.setItem('belkhi-specialist-v1',JSON.stringify(saved));
+        await render();notice('Фото профиля удалено.');return;
+      }
       const expected=stored.find(saved=>saved.id===row.id);
       let removed=false;
       await photos('readwrite',store=>{const request=store.get(row.id);request.onsuccess=()=>{
@@ -195,7 +205,7 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
     share.disabled=true;
     try{
       const encoded=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});
-      const cover=avatar?'<img class="face" src="'+await encoded(avatar.file)+'" alt="Аватар">':'';
+      const cover=avatar?'<img class="face" src="'+esc(avatar.url || await encoded(avatar.file))+'" alt="Аватар">':'';
       const gallery=await Promise.all(works.map(async w=>'<figure><img src="'+await encoded(w.file||await (await fetch(w.url)).blob())+'" alt=""><figcaption>'+(w.sample?'Демо · ':'')+esc(w.title)+(w.description?'<br>'+esc(w.description):'')+'</figcaption></figure>'));
       const html='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(p.name||'Профиль')+' · Белхи</title><style>body{font:16px/1.4 system-ui;color:#172521;max-width:620px;margin:auto;padding:20px}.face{width:80px;height:80px;border-radius:50%;object-fit:cover}section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}figure{margin:0}figure img{width:100%;aspect-ratio:1;object-fit:cover}figcaption{font-size:13px;overflow-wrap:anywhere}</style><main>'+cover+'<h1>'+esc(p.name||'Заказчик')+'</h1>'+facts+'<p>@'+esc(handle)+'</p><p>'+esc([p.type,p.city].filter(Boolean).join(' · '))+'</p><p>'+esc(p.about||'')+'</p><p>'+esc((p.skills||[]).join(', '))+'</p><h2>'+(isCustomer?'Публикации':'Выполненные работы')+'</h2><section>'+gallery.join('')+'</section></main></html>';
       const file=new File([html],'Белхи — профиль.html',{type:'text/html'});
@@ -205,6 +215,12 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   };
   async function save(file,title,isAvatar,description='',work=null){
     if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Выберите JPG, PNG или WebP до 10 МБ.');
+    if(isAvatar && cloudProfile){
+      const saved=await updateWorkerAvatar(await makeProfileAvatar(file));
+      accountStorage.setItem('belkhi-specialist-v1',JSON.stringify(saved));
+      accountStorage.setItem(cloudAvatarKey,'1');
+      await render();return;
+    }
     const bitmap=await createImageBitmap(file);
     const {width,height}=bitmap;
     bitmap.close();

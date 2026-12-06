@@ -47,8 +47,8 @@ function normalize(role, source) {
   }
   return profile;
 }
-function localProfile(role, profile, accountId) {
-  return role === 'worker' ? {...profile, id: accountId} : profile;
+function localProfile(role, profile, accountId, avatar) {
+  return role === 'worker' ? {...profile, id: accountId, ...(avatar ? {avatar} : {})} : profile;
 }
 function sameAccount(accountId) {
   if (currentAuth()?.user?.id !== accountId) throw error('Аккаунт изменился. Откройте профиль ещё раз.', 401);
@@ -61,14 +61,14 @@ export async function saveAccountProfile(role, source) {
   if (!accountId) throw error('Войдите в аккаунт, чтобы сохранить профиль.', 401);
   const profile = normalize(role, source);
   const rows = await api(table + '?on_conflict=user_id,role', {
-    method: 'POST', body: {user_id: accountId, role, profile}, representation: true, merge: true
+    method: 'POST', body: {user_id: accountId, role, profile, ...(role === 'worker' && source.avatar !== undefined ? {avatar: source.avatar} : {})}, representation: true, merge: true
   });
   sameAccount(accountId);
   const saved = Array.isArray(rows) ? rows[0] : null;
   if (!saved || saved.user_id !== accountId || saved.role !== role) {
     throw error('Не удалось подтвердить сохранение профиля. Обновите страницу и попробуйте ещё раз.', 403);
   }
-  return localProfile(role, normalize(role, saved.profile), accountId);
+  return localProfile(role, normalize(role, saved.profile), accountId, saved.avatar);
 }
 
 /** Fetch own profiles into the already initialized, account-scoped browser storage. Guests remain local. */
@@ -77,14 +77,14 @@ export async function syncAccountProfiles(accountStorage) {
   const result = {customer: null, worker: null};
   if (!accountId) return result;
   if (!accountStorage || typeof accountStorage.setItem !== 'function') throw error('Хранилище профиля недоступно.');
-  const rows = await api(table + '?user_id=eq.' + encodeURIComponent(accountId) + '&select=user_id,role,profile&limit=2');
+  const rows = await api(table + '?user_id=eq.' + encodeURIComponent(accountId) + '&select=user_id,role,profile,avatar&limit=2');
   sameAccount(accountId);
   if (!Array.isArray(rows)) throw error('Не удалось загрузить профили. Попробуйте ещё раз.');
   // Validate the entire response before changing any local cache.
   for (const row of rows) {
     if (row.user_id !== accountId) throw error('Профиль другого аккаунта недоступен.', 403);
     const role = validRole(row.role);
-    result[role] = localProfile(role, normalize(role, row.profile), accountId);
+    result[role] = localProfile(role, normalize(role, row.profile), accountId, row.avatar);
   }
   for (const role of Object.keys(storageKeys)) {
     const profile = result[role];
@@ -93,4 +93,40 @@ export async function syncAccountProfiles(accountStorage) {
     if (role === 'customer' && profile.handle) accountStorage.setItem('belkhi-public-handle/customer', profile.handle);
   }
   return result;
+}
+
+
+export async function makeProfileAvatar(file) {
+  if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) throw Error('Выберите JPG, PNG или WebP до 10 МБ.');
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  try {
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.82);
+  } catch {
+    throw Error('Не удалось открыть фото. Выберите другой файл.');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export async function updateWorkerAvatar(avatar, expectedAvatar) {
+  const accountId = currentAuth()?.user?.id;
+  if (!accountId) throw Error('Войдите заново.');
+  let path = table + '?user_id=eq.' + accountId + '&role=eq.worker';
+  if (avatar === null) {
+    const [existing] = await api(path + '&select=avatar,updated_at');
+    if (!existing || existing.avatar !== expectedAvatar) throw Error('Фото изменилось. Обновите страницу и попробуйте снова.');
+    path += '&updated_at=eq.' + encodeURIComponent(existing.updated_at);
+  }
+  const rows = await api(path, {method: 'PATCH', body: {avatar}, representation: true});
+  sameAccount(accountId);
+  if (!rows?.length) throw Error('Профиль изменился. Обновите страницу и попробуйте снова.');
+  return localProfile('worker', normalize('worker', rows[0].profile), accountId, rows[0].avatar);
 }

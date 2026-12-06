@@ -1,17 +1,19 @@
-import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-invite-1';
+import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-1';
 import {saveProjectProgress} from './project-cloud.js';
-import {inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-invite-1';
-import {renderTeamTasks} from './team-tasks.js?v=20261206-team-invite-1';
-import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261206-team-invite-1';
-import {syncAccountProfiles,saveAccountProfile} from './profile-cloud.js';
+import {searchTeamCandidates,createTeamInviteLink,inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-link-1';
+import {renderTeamTasks} from './team-tasks.js?v=20261206-team-link-1';
+import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261206-team-link-1';
+import {renderTeamJoin} from './team-join.js';
+import {pendingTeamJoin,forgetTeamJoin} from './team-join-intent.js';
+import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profile-cloud.js';
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261206-team-invite-1';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261206-team-link-1';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
-import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-team-invite-1';
-import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-invite-1';
-import {crm,progress} from './crm.js?v=20261206-team-invite-1';
+import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-team-link-1';
+import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-1';
+import {crm,progress} from './crm.js?v=20261206-team-link-1';
 import {catalog} from './catalog.js';
 import {seed} from './demo.js';
 import {api, accountDestination, currentAuth, currentIdentity, isOwner, registrationStep, restoreAuth, watchSession} from './auth.js';
@@ -472,7 +474,7 @@ function bindWorkerPickers(){
   skills.input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();addSkill()}};
 }
 
-function editProfile(p={}){
+function editProfile(p={},joining=false){
   const name=p.name||'Исполнитель';
   const types=[['Частный мастер','person'],['Строительная компания','home']];
   const draft=workspaceState()?.draft;
@@ -482,13 +484,14 @@ function editProfile(p={}){
     :values.get('areas');
   const customSkills=(p.skills||[]).filter(skill=>!kinds.includes(skill));
   const skillEditorOpen=values.get('skill_editor_open')==='1';
-  show(null,'Настройки профиля',`<form id="worker-profile">
+  show(null,joining?'Профиль специалиста':'Настройки профиля',`<form id="worker-profile" data-joining="${joining}">
     <div class="worker-editor-identity">
       <span class="settings-avatar" aria-hidden="true">${esc(name.slice(0,1).toUpperCase())}</span>
       <div><strong>${esc(name)}</strong><small>Профиль исполнителя</small></div>
     </div>
     <section aria-labelledby="work-identity">
       <h2 id="work-identity">Основные сведения</h2>
+      ${joining?'<label>Фото профиля<input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp" '+(p.avatar?'':'required')+'></label>'+(p.avatar?'<img width="64" height="64" src="'+esc(p.avatar)+'" alt="Текущее фото профиля">':''):''}
       <label>Имя или название команды<input id="work-name" name="name" maxlength="90" required value="${esc(p.name||'')}"></label>
       <fieldset class="worker-formats">
         <legend>Формат работы</legend>
@@ -506,7 +509,7 @@ function editProfile(p={}){
         <div class="worker-picked" role="group" aria-label="Выбранные места"></div>
         <p class="worker-picker-note" role="status"></p>
       </div>
-      <label class="worker-years">Стаж, лет<input id="work-years" type="number" inputmode="numeric" min="0" max="100" name="years" value="${esc(p.years??'')}"></label>
+      <label class="worker-years">Стаж, лет<input id="work-years" type="number" inputmode="numeric" min="0" max="100" name="years" ${joining?'required':''} value="${esc(p.years??'')}"></label>
     </section>
     <fieldset class="specialties">
       <legend>Специализация</legend>
@@ -524,9 +527,14 @@ function editProfile(p={}){
         <p class="worker-picker-note" role="status"></p>
       </div>
     </fieldset>
-    <button class="primary wide">Сохранить профиль</button>
-  </form>`,'worker');
+    <button class="primary wide">${joining?'Сохранить и вступить в команду':'Сохранить профиль'}</button>
+    ${joining?'<button type="button" class="wide" data-join-profile-cancel>Отмена</button>':''}
+  </form>`,joining?'':'worker');
   bindWorkerPickers();
+  if (joining) document.querySelector('[data-join-profile-cancel]').onclick = ()=>{
+    forgetTeamJoin(route().id);
+    location.replace('#works');
+  };
 }
 function myBid(t,p){return [...(t.bids||[]),...(t.demo?t.catalogBids||[]:[])].find(b=>b.id===p.id)}
 const marketCategories=[
@@ -783,7 +791,18 @@ async function workerScreen(page,id,params,seq){
     const offers=sorted.filter(t=>myBid(t,p)&&String(t.winner)!==p.id);
     show(null,'Работы','');
     screen.classList.add('unified-crm-host');
-    mountUnifiedCRM(screen,{teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),onInviteTeam:async({projectId,handle})=>{if(!accountId||currentAuth()?.user?.id!==accountId)throw Error('Войдите в аккаунт заново.');const job=jobs.find(job=>job.id===projectId&&job.canInviteTeam);if(!job)throw Error('Приглашать можно только на свой общий объект.');const invitation=await inviteTeamMember({tenderId:projectId,handle});if(currentAuth()?.user?.id!==accountId)throw Error('Аккаунт изменился. Откройте «Работы» снова.');return invitation;},deletedProjectIds:JSON.parse(accountStorage.getItem('belkhi-deleted-manual-projects')||'[]'),jobs:jobs.map(job=>{const thumbnail=tenderMedia(job).find(file=>file.image)?.url;return {...job,thumbnailUrl:thumbnail?new URL(thumbnail,location.href).href:''}}),people:teamMembers(p),onPeopleChange:members=>{try{accountStorage.setItem('belkhi-team-'+p.id,JSON.stringify(members))}catch{notice('Не удалось обновить список команды. Освободите место в хранилище браузера.')}},offers:offers.map(t=>({id:t.id,name:t.kind,status:t.winner==null?'На рассмотрении':'Тендер закрыт'}))});
+    const managerAction = async (projectId, run) => {
+      if (!accountId || currentAuth()?.user?.id !== accountId) throw Error('Войдите в аккаунт заново.');
+      if (!jobs.some(job => job.id === projectId && job.canInviteTeam)) throw Error('Выберите свой общий объект.');
+      const result = await run();
+      if (currentAuth()?.user?.id !== accountId) throw Error('Аккаунт изменился. Откройте «Работы» снова.');
+      return result;
+    };
+    mountUnifiedCRM(screen,{teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
+      onSearchTeam:({projectId,query})=>managerAction(projectId,()=>searchTeamCandidates({tenderId:projectId,query})),
+      onCreateTeamLink:({projectId})=>managerAction(projectId,()=>createTeamInviteLink(projectId)),
+      onInviteTeam:({projectId,handle})=>managerAction(projectId,()=>inviteTeamMember({tenderId:projectId,handle})),
+      deletedProjectIds:JSON.parse(accountStorage.getItem('belkhi-deleted-manual-projects')||'[]'),jobs:jobs.map(job=>{const thumbnail=tenderMedia(job).find(file=>file.image)?.url;return {...job,thumbnailUrl:thumbnail?new URL(thumbnail,location.href).href:''}}),people:teamMembers(p),onPeopleChange:members=>{try{accountStorage.setItem('belkhi-team-'+p.id,JSON.stringify(members))}catch{notice('Не удалось обновить список команды. Освободите место в хранилище браузера.')}},offers:offers.map(t=>({id:t.id,name:t.kind,status:t.winner==null?'На рассмотрении':'Тендер закрыт'}))});
     return;
   }
   if(page==='market'){const all=await records('readonly',s=>s.getAll());if(seq===generation)market(all,p,params);return}
@@ -859,8 +878,15 @@ document.addEventListener('submit',async event=>{
       const [city]=splitPlaces(value('areas'));
       if(!skills.length||!value('name')||!city)throw Error('Укажите имя, место работы и хотя бы одну специальность.');
       let profile={id:myProfile()?.id||portfolioOwner(),name:value('name'),city,years:value('years'),areas:value('areas'),about:value('about'),type:workerType(value('type'))||'Частный мастер',skills};
+      if (form.dataset.joining === 'true') {
+        const file = form.elements.profile_photo.files[0];
+        if (file) profile.avatar = await makeProfileAvatar(file);
+        else if (!myProfile()?.avatar) throw Error('Добавьте фото профиля.');
+        if (profile.years === '') throw Error('Укажите стаж. Если только начинаете, введите 0.');
+      }
       if(currentAuth()){profile=await saveAccountProfile('worker',profile);await api('/auth/v1/user',{method:'PUT',body:{data:{display_name:profile.name}}});await restoreAuth();profileSyncWarning='';}
       accountStorage.setItem(profileKey,JSON.stringify(profile));
+      if (form.dataset.joining === 'true') { if (form.isConnected) await render(); return; }
       const tender=route().params.get('tender');
       const target=tender&&/^[a-z0-9-]+$/i.test(tender)?'#apply/'+tender:'#worker';
       if(!finishWorkspaceEdit(target))await render();
@@ -903,11 +929,19 @@ async function render(){
   const auth=currentAuth();
   const isRegistration=registrationPages.includes(page);
   const isSettings=['account','activate-worker'].includes(page);
-  const isAccountPage=isRegistration||['login','start'].includes(page)||isSettings;
+  const isAccountPage=isRegistration||page==='join'||['login','start'].includes(page)||isSettings;
   document.body.dataset.surface = ['admin','admin-preview'].includes(page) ? 'admin' : page==='catalog' ? 'catalog'
     : isAccountPage&&!isSettings&&!(page==='start'&&auth?.user?.user_metadata?.belkhi_starting_mode) ? 'account' : 'app';
   try{
     const pending=registrationStep();
+    if(page==='join'){
+      await renderTeamJoin(id,{...accountUI,syncNotificationBadge,isCurrent:()=>seq===generation,profile:myProfile,editProfile:p=>editProfile(p,true)});
+      return;
+    }
+    const invite=pendingTeamJoin();
+    if(auth && !pending && invite && ['start','market','list','login','signup-confirm'].includes(page)){
+      location.replace('#join/'+invite.token);return;
+    }
     if(pending && page!==pending){location.replace('#'+pending);return}
     if(isRegistration){
       const guestStep=['signup','signup-confirm'].includes(page);
