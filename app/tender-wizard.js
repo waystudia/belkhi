@@ -1,3 +1,4 @@
+import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-remove-photos-1';
 const kinds = ['Строительство дома', 'Фундамент', 'Кровля', 'Электромонтаж', 'Отделочные работы'];
 const steps = ['Работа', 'Параметры', 'Место и сроки', 'Фото', 'Проверка'];
 const periods = ['До 2 недель', 'До 1 месяца', '1–2 месяца', '3–5 месяцев', 'Обсудить с мастером'];
@@ -231,7 +232,10 @@ export function mountTenderWizard({show, esc = defaultEscape, icon, placeField, 
       const button = event.target.closest('button');
       if (!button || busy) return;
       if (button.hasAttribute('data-tw-remove')) {
-        const [file] = state.files.splice(Number(button.dataset.twRemove), 1); URL.revokeObjectURL(state.urls.get(file)); state.urls.delete(file); render(false); return;
+        const file=state.files[Number(button.dataset.twRemove)];
+        if(!file)return;
+        collect(form);
+        confirmPhotoRemoval({title:file.type.startsWith('image/')?'Удалить фотографию?':'Удалить файл?',description:'«'+file.name+'» будет удалён из приложений к тендеру. Остальные поля сохранятся.',photoURL:file.type.startsWith('image/')?fileURL(file):'',trigger:button,remove:()=>{const index=state.files.indexOf(file);if(index<0)throw Error('Файл уже удалён.');state.files.splice(index,1);URL.revokeObjectURL(state.urls.get(file));state.urls.delete(file);render(false);}});return;
       }
       if (button.hasAttribute('data-tw-step') || button.hasAttribute('data-tw-back')) {
         collect(form); state.step = button.hasAttribute('data-tw-back') ? Math.max(0, state.step - 1) : Number(button.dataset.twStep); render();

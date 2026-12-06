@@ -74,6 +74,9 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
     await p.locator('#tw-upload').setInputFiles({name:'project.png',mimeType:'image/png',buffer:png});
     assert.equal(await p.locator('.tw-file').count(),1);
     await p.locator('[data-tw-remove]').click();
+    assert.equal(await p.locator('.tw-file').count(),1,'file stays until explicit confirmation');
+    await p.locator('.photo-removal-confirm .photo-removal-submit').click();
+    await p.locator('.photo-removal-confirm').waitFor({state:'hidden'});
     assert.equal(await p.locator('.tw-file').count(),0);
     await p.locator('#tw-upload').setInputFiles({name:'project.png',mimeType:'image/png',buffer:png});
     await next(p);

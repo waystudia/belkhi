@@ -1,14 +1,15 @@
+import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-remove-photos-1';
 import {saveProjectProgress} from './project-cloud.js';
 import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js';
 import {syncAccountProfiles,saveAccountProfile} from './profile-cloud.js';
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261206-photos-delete-1';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261206-remove-photos-1';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
-import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-photos-delete-1';
-import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261119-compact-2';
-import {crm,progress} from './crm.js?v=20261206-photos-delete-1';
+import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-remove-photos-1';
+import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-remove-photos-1';
+import {crm,progress} from './crm.js?v=20261206-remove-photos-1';
 import {catalog} from './catalog.js';
 import {seed} from './demo.js';
 import {api, accountDestination, currentAuth, currentIdentity, isOwner, registrationStep, restoreAuth, watchSession} from './auth.js';
@@ -254,6 +255,30 @@ function customerBadge(t){
   if(record?.deleted)return '';
   return '<span class="customer-badge">'+img(['maria','ivan','musa'].includes(t.owner)?t.owner:'man')+'<span>'+esc(record?.name||t.customer)+'</span></span>';
 }
+function tenderPhotoControls(t){
+  if(t.cloud||!ownsTender(t))return '';
+  const pictures=(t.files||[]).map((file,index)=>({file,index})).filter(({file})=>isStoredFile(file)&&file.type?.startsWith('image/'));
+  if(!pictures.length)return '';
+  return '<section class="tender-photo-management"><h3>Фотографии тендера</h3>'+pictures.map(({file,index})=>'<div class="tender-photo-item"><img src="'+esc(objectURL(file))+'" alt="'+esc(file.name||'Фото тендера')+'"><div><strong>'+esc(file.name||'Фото тендера')+'</strong><button type="button" class="saved-photo-remove" data-remove-tender-photo="'+index+'">Удалить фото</button></div></div>').join('')+'</section>';
+}
+function bindTenderPhotoControls(t){
+  if(t.cloud||!ownsTender(t))return;
+  for(const trigger of screen.querySelectorAll('[data-remove-tender-photo]'))trigger.onclick=()=>{
+    const index=Number(trigger.dataset.removeTenderPhoto),file=t.files?.[index];
+    if(!file||!file.type?.startsWith('image/'))return;
+    confirmPhotoRemoval({title:'Удалить фотографию тендера?',description:'«'+(file.name||'Фото тендера')+'» будет удалено из материалов тендера. Сам тендер, отклики и остальные файлы сохранятся.',photoURL:objectURL(file),trigger,remove:async()=>{
+      let changed=false;
+      await records('readwrite',store=>{const req=store.get(t.id);req.onsuccess=()=>{
+        const now=req.result,latest=now?.files?.[index];
+        if(!now||now.cloud||!ownsTender(now)||now.files.length!==t.files.length||!latest||latest.name!==file.name||latest.type!==file.type||latest.lastModified!==file.lastModified)return;
+        if(latest.bytes instanceof ArrayBuffer&&file.bytes instanceof ArrayBuffer){const bytes=new Uint8Array(file.bytes),current=new Uint8Array(latest.bytes);if(current.length!==bytes.length||!current.every((value,i)=>value===bytes[i]))return;}
+        now.files.splice(index,1);store.put(now);changed=true;
+      };return req;});
+      if(!changed)throw Error('Фотография или права изменились. Обновите тендер и попробуйте снова.');
+      channel.postMessage(t.id);await render();notice('Фотография тендера удалена.');
+    }});
+  };
+}
 function offers(t,filter){
   const types={'Компании':'Строительная компания','Мастера':'Частный мастер'};
   if(filter==='Бригады')filter='Компании';
@@ -271,7 +296,8 @@ function offers(t,filter){
     <small>${p.demo?'<b class="score">★ '+esc(p.rating)+'</b> · ':''}${esc(workerType(p.type))}${p.demo?' · Демо':''}</small>
     <div class="offer-foot"><div><b>${money(p.price)}</b><small>${esc(p.period)}</small></div>
     ${link('profile/'+t.id+'/'+encodeURIComponent(p.id),'Посмотреть','btn primary')}</div></div></article>`).join('');
-  show(1,'Отклики на тендер',post+'<h3 class="responses-title">Отклики <small>'+all.length+'</small></h3><div class="offer-filters">'+filters+'</div>'+ (cards||'<p class="muted">Таких откликов пока нет.</p>'),'list');
+  show(1,'Отклики на тендер',post+tenderPhotoControls(t)+'<h3 class="responses-title">Отклики <small>'+all.length+'</small></h3><div class="offer-filters">'+filters+'</div>'+ (cards||'<p class="muted">Таких откликов пока нет.</p>'),'list');
+  bindTenderPhotoControls(t);
 }
 function avatar(p){return p.demo?img(p.photo):'<span class="avatar">'+esc(p.name.trim().slice(0,1))+'</span>'}
 async function profile(t,p,tab,filter){
@@ -292,7 +318,8 @@ function project(t,tab){
   const plan=t.plan?.length?t.plan.map(stage=>'<details class="fold customer-project-stage"><summary><b>'+esc(stage.name)+'</b><span>'+progress([stage]).done+' / '+stage.tasks.length+' задач</span></summary><div>'+stage.tasks.map(task=>'<div class="stage"><div><b>'+esc(task.name)+'</b><div class="meta">'+(task.type==='Количество'?esc(task.count+' / '+task.target+' '+task.unit)+' · ':'')+(task.done?'Выполнено':'В работе')+'</div></div></div>').join('')+'</div></details>').join(''):stages.map((name,i)=>'<div class="stage"><span class="num">'+(i+1)+'</span><div><b>'+name+'</b><div class="meta">Запланировано</div></div></div>').join('');
   const log=(t.log||[]).slice().reverse().map(entry=>'<article class="project-log-entry"><time>'+esc(new Date(entry.at).toLocaleString('ru-RU'))+'</time><p>'+esc(entry.text)+'</p>'+(/^data:image\/(jpeg|png|webp);base64,/.test(entry.photo||'')?'<a href="'+esc(entry.photo)+'" download="Фотоотчёт"><img src="'+esc(entry.photo)+'" alt="Фотоотчёт по задаче" loading="lazy"></a>':'')+'</article>').join('')||'<p class="muted">Здесь появятся этапы, задачи и отчёты выбранного исполнителя.</p>';
   const cover=tenderMedia(t).find(file=>file.image),projectCover=cover?'<img src="'+esc(cover.url)+'" alt="Фото объекта">':'<span class="avatar">'+icon('tools')+'</span>';
-  show(3,'Мой объект','<div class="info">'+projectCover+'<div><strong>'+esc(t.title||t.kind)+'</strong><div class="meta">'+esc(t.district)+'</div><span class="tag">В работе</span></div></div>'+tabs(['Этапы','Команда','Документы','Журнал'],tab)+(tab==='Команда'?team:tab==='Документы'?files:tab==='Журнал'?log:plan)+'<h3>Условия заказа</h3><div class="summary"><b>'+esc(p.name)+'</b><br>'+money(p.price)+' · '+esc(p.period)+'<br>'+esc(p.terms)+'</div><p>'+esc(t.description)+'</p>','list');
+  show(3,'Мой объект','<div class="info">'+projectCover+'<div><strong>'+esc(t.title||t.kind)+'</strong><div class="meta">'+esc(t.district)+'</div><span class="tag">В работе</span></div></div>'+tabs(['Этапы','Команда','Документы','Журнал'],tab)+(tab==='Команда'?team:tab==='Документы'?files+tenderPhotoControls(t):tab==='Журнал'?log:plan)+'<h3>Условия заказа</h3><div class="summary"><b>'+esc(p.name)+'</b><br>'+money(p.price)+' · '+esc(p.period)+'<br>'+esc(p.terms)+'</div><p>'+esc(t.description)+'</p>','list');
+  bindTenderPhotoControls(t);
 }
 const profileKey='belkhi-specialist-v1';
 function portfolioOwner(){

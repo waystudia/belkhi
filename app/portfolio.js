@@ -1,3 +1,4 @@
+import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-remove-photos-1';
 import {accountKey, accountStorage} from './account-storage.js';
 import {icon} from './icons.js?v=20261109-2';
 import {packFile, unpackFile} from './file-storage.js';
@@ -78,7 +79,7 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   const metrics=isCustomer?metric(p.objectCount||0,'Объекты','objects')+metric(works.length,'Публикации','works'):metric(works.length,'Работы','works')+
     metric(p.reviews??(samples.length||Number(Boolean(p.review && p.review!=='Отзывов пока нет.'))),'Отзывы','reviews')+
     metric(experience,'Стаж');
-  const header='<div class="identity">'+avatarInput+'<div class="profile-numbers"><strong>'+esc(p.name||'Заказчик')+'</strong>'+'<div class="profile-metrics">'+metrics+'</div>'+'</div></div>';
+  const header='<div class="identity">'+(editing&&avatar?'<div class="profile-avatar-actions">'+avatarInput+'<button type="button" class="saved-photo-remove" data-remove-avatar>Удалить фото</button></div>':avatarInput)+'<div class="profile-numbers"><strong>'+esc(p.name||'Заказчик')+'</strong>'+'<div class="profile-metrics">'+metrics+'</div>'+'</div></div>';
   const areas=!isCustomer&&p.areas?'Работает в районах и городах · '+p.areas:'';
   const city=p.areas?.split(',').some(place=>place.trim().toLowerCase()===p.city?.toLowerCase())?'':p.city;
   const facts=[[p.type,!isCustomer&&p.teamSize?'Команда · '+p.teamSize+' чел.':'',city].filter(Boolean).join(' · '),areas].filter(Boolean).map(text=>'<small style="display:block">'+esc(text)+'</small>').join('');
@@ -103,6 +104,25 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   const shortcuts=editing?'<div class="round-shortcuts profile-shortcuts" aria-label="Разделы кабинета">'+
     (isCustomer?'<a href="#new"><span class="shortcut-circle">'+icon('add')+'</span><span>Создать тендер</span></a>':'<a href="#crew"><span class="shortcut-circle">'+icon('person')+'</span><span>Команда</span></a>')+
     '<a href="#list"><span class="shortcut-circle">'+icon('folder')+'</span><span>Мои объекты</span></a></div>':'';
+  async function removePhoto(row,trigger,isAvatar=false){
+    if(!editing||!rows.some(saved=>saved.id===row.id&&saved.owner===owner))return;
+    await confirmPhotoRemoval({title:isAvatar?'Удалить фото профиля?':'Удалить публикацию с фото?',description:isAvatar?'Фотография профиля будет удалена. Позже можно загрузить другую.':'«'+row.title+'»: будут удалены фотография, название и описание этой публикации. Отменить удаление после подтверждения нельзя.',photoURL:mediaUrl(row),trigger,remove:async()=>{
+      const expected=stored.find(saved=>saved.id===row.id);
+      let removed=false;
+      await photos('readwrite',store=>{const request=store.get(row.id);request.onsuccess=()=>{
+        const latest=request.result;
+        if(!latest||latest.owner!==owner||latest.created!==expected.created||latest.title!==expected.title)return;
+        const a=latest.file,b=expected.file;
+        if(a?.bytes instanceof ArrayBuffer&&b?.bytes instanceof ArrayBuffer){const actual=new Uint8Array(a.bytes),before=new Uint8Array(b.bytes);if(actual.length!==before.length||!actual.every((value,index)=>value===before[index]))return;}
+        else if(a?.size!==b?.size||a?.type!==b?.type)return;
+        store.delete(row.id);removed=true;
+      };return request;});
+      if(!removed)throw Error('Фотография изменилась. Обновите страницу и попробуйте снова.');
+      if(!isAvatar){params.delete('work');replaceWorkspaceParams(params);}
+      document.querySelector('#confirmation')?.close();
+      await render();notice(isAvatar?'Фото профиля удалено.':'Публикация с фотографией удалена.');
+    }});
+  }
   if(selectedWork){
     const fallback=new URLSearchParams(params);
     fallback.delete('work');
@@ -193,6 +213,8 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
       owner,file:packed,title,description,width,height,sample:work?.sample,created:work?.created??Date.now()}));
     await render();
   }
+  const removeAvatar=document.querySelector('[data-remove-avatar]');
+  if(removeAvatar)removeAvatar.onclick=()=>removePhoto(avatar,removeAvatar,true);
   const input=document.querySelector('.portrait input');
   if(input)input.onchange=async()=>{
     const file=input.files[0];if(!file)return;
@@ -214,7 +236,7 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
       <label class="photo-picker"><span>＋ Выбрать фотографию</span><input required name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
       <label>${isCustomer?'Название публикации':'Название работы'}<input required name="title" maxlength="120" placeholder="${isCustomer?'Например, фотографии участка':'Например, монтаж кровли'}"></label>
       <label>Описание <small>по желанию</small><textarea name="description" rows="2" maxlength="2000" placeholder="${isCustomer?'Расскажите о фотографии или объекте':'Что сделали на объекте?'}"></textarea></label>
-      <p role="alert" class="caption"></p><button class="primary publish">Опубликовать</button></form>`;
+      <p role="alert" class="caption"></p><button class="primary publish">Опубликовать</button>${work&&rows.some(saved=>saved.id===work.id)?'<button type="button" class="saved-photo-remove" data-remove-publication>Удалить публикацию с фото</button>':''}</form>`;
     const form=dialog.querySelector('form'), picker=form.elements.photo;
     if(work){
       form.elements.title.value=work.title;
@@ -225,6 +247,8 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
       picker.previousElementSibling.textContent='Заменить фото';
       form.querySelector('.publish').textContent='Сохранить изменения';
     }
+    const removePublication=form.querySelector('[data-remove-publication]');
+    if(removePublication)removePublication.onclick=()=>removePhoto(work,removePublication);
     let preview;
     const release=()=>{if(preview)URL.revokeObjectURL(preview)};
     dialog.addEventListener('close',release,{once:true});

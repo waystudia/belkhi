@@ -1,4 +1,4 @@
-import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-photos-delete-1";
+import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-remove-photos-1";
 // Project data lives with the accepted order, so the customer sees the same progress.
 export function progress(plan=[]){
   const tasks=plan.flatMap(stage=>stage.tasks);
@@ -35,7 +35,7 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
     ${total?'<small>Задачи · '+done+' из '+total+'</small><progress aria-label="Выполнено задач" max="'+total+'" value="'+done+'"></progress>':''}</section>
     <div class="crm-next"><small>${stage||!plan.length?'Следующий шаг':'План выполнен'}</small><strong>${nextHint}</strong>${nextForm?'<button class="secondary" id="crm-next">'+nextLabel+'</button>':''}</div>`;
   const addStage=section('Добавить этап','<form id="crm-stage">'+field('Название этапа','name','maxlength="120" placeholder="Например, фундамент"')+'<label>Завершить до<input name="due" type="date"></label><button class="primary">Сохранить этап</button></form>');
-  const journal=section('Журнал объекта <small>Записей: '+log.length+'</small>',log.slice().reverse().map(e=>'<p><small>'+esc(new Date(e.at).toLocaleString('ru'))+'</small><br>'+esc(e.text)+(e.photo?'<br><a href="'+e.photo+'" download="Отчёт">Скачать фото</a>':'')+'</p>').join('')||'Здесь появятся изменения плана и отчёты по задачам.');
+  const journal=section('Журнал объекта <small>Записей: '+log.length+'</small>',log.map((entry,index)=>({entry,index})).reverse().map(({entry:e,index})=>'<p><small>'+esc(new Date(e.at).toLocaleString('ru'))+'</small><br>'+esc(e.text)+(e.photo?'<br><a href="'+esc(e.photo)+'" download="Отчёт">Скачать фото</a><br><button type="button" class="moderation-danger" data-crm-delete-photo="'+index+'">Удалить фото</button>':'')+'</p>').join('')||'Здесь появятся изменения плана и отчёты по задачам.').replace('<details class="fold"','<details class="fold" data-crm-journal="journal"');
   const attachedPhoto=(t.files||[]).find(file=>file.type?.startsWith('image/'));
   const cover=t.photo?'<img class="crm-cover" src="media/'+encodeURIComponent(t.photo)+'.jpg" alt="'+esc(t.kind)+'">':attachedPhoto?'<img class="crm-cover" src="'+objectURL(attachedPhoto)+'" alt="Фото объекта">':'';
   const files=(t.files||[]).map((f,i)=>'<a class="project" data-project-file="'+i+'">'+esc(f.name||'Файл проекта')+' · Открыть</a>').join('');
@@ -70,19 +70,19 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
     form.querySelector('input:not([type=file]),button')?.focus({preventScroll:true});
   };
   root.querySelectorAll('[name=type]').forEach(select=>select.onchange=()=>{const f=select.form.querySelector('fieldset');f.disabled=f.hidden=select.value!=='Количество'});
-  root.querySelectorAll('[data-crm-delete-task],[data-crm-delete-stage],[data-crm-delete-object]').forEach(trigger=>trigger.onclick=()=>{
-    const kind=trigger.hasAttribute('data-crm-delete-task')?'task':trigger.hasAttribute('data-crm-delete-stage')?'stage':'object';
-    const id=kind==='task'?trigger.dataset.crmDeleteTask:trigger.dataset.crmDeleteStage;
-    const target=kind==='task'?plan.flatMap(stage=>stage.tasks).find(task=>task.id===id):kind==='stage'?plan.find(stage=>stage.id===id):t;
-    if(!target)return;
+  root.querySelectorAll('[data-crm-delete-task],[data-crm-delete-stage],[data-crm-delete-object],[data-crm-delete-photo]').forEach(trigger=>trigger.onclick=()=>{
+    const kind=trigger.hasAttribute('data-crm-delete-task')?'task':trigger.hasAttribute('data-crm-delete-stage')?'stage':trigger.hasAttribute('data-crm-delete-photo')?'photo':'object';
+    const id=kind==='task'?trigger.dataset.crmDeleteTask:kind==='photo'?Number(trigger.dataset.crmDeletePhoto):trigger.dataset.crmDeleteStage;
+    const target=kind==='task'?plan.flatMap(stage=>stage.tasks).find(task=>task.id===id):kind==='stage'?plan.find(stage=>stage.id===id):kind==='photo'?log[id]:t;
+    if(!target||(kind==='photo'&&!target.photo))return;
     const dialog=document.createElement('dialog');
     dialog.className='moderation-confirm';
     dialog.setAttribute('aria-labelledby','crm-delete-title');
     dialog.setAttribute('aria-describedby','crm-delete-description');
-    const noun=kind==='task'?'задачу':kind==='stage'?'этап':'объект';
-    const name=kind==='object'?(target.title||target.kind):target.name;
+    const noun=kind==='task'?'задачу':kind==='stage'?'этап':kind==='photo'?'фото':'объект';
+    const name=kind==='object'?(target.title||target.kind):kind==='photo'?String(target.text||'Фотоотчёт').slice(0,140):target.name;
     const countPhotos=object=>(object.log||[]).filter(entry=>entry.photo).length+(object.files||[]).filter(file=>file.type?.startsWith('image/')).length;
-    const description=kind==='task'?'Задача будет удалена из плана. Записи журнала сохранятся.':kind==='stage'?('Будет удалён этап и все его задачи: '+target.tasks.length+'. Записи журнала сохранятся.'):('Объект будет удалён с этапами ('+plan.length+'), задачами ('+total+'), фотографиями ('+countPhotos(target)+') и файлами ('+(target.files||[]).length+').');
+    const description=kind==='photo'?'Будет удалено только фото этой записи. Текст записи и статус задачи сохранятся.':kind==='task'?'Задача будет удалена из плана. Записи журнала сохранятся.':kind==='stage'?('Будет удалён этап и все его задачи: '+target.tasks.length+'. Записи журнала сохранятся.'):('Объект будет удалён с этапами ('+plan.length+'), задачами ('+total+'), фотографиями ('+countPhotos(target)+') и файлами ('+(target.files||[]).length+').');
     dialog.innerHTML='<h2 id="crm-delete-title">Удалить '+noun+'?</h2><p><strong>'+esc(name)+'</strong></p><p id="crm-delete-description">'+description+' Отменить удаление после подтверждения нельзя.</p><p class="account-error" role="alert" data-crm-delete-error></p><div class="actions"><button type="button" class="secondary" data-crm-delete-cancel>Отмена</button><button type="button" class="moderation-danger" data-crm-delete-confirm>Удалить '+noun+'</button></div>';
     document.body.append(dialog);
     let pending=false;
@@ -105,7 +105,11 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
           channel.postMessage(t.id);close();location.hash='#works';await render();notice('Объект удалён.');return;
         }
         let removed;
-        if(kind==='task'){
+        if(kind==='photo'){
+          removed=now.log[id];
+          if(!removed?.photo||removed.at!==target.at||removed.text!==target.text||removed.photo!==target.photo)throw Error('Фотоотчёт изменился. Закройте подтверждение и обновите объект.');
+          removed.photo=null;
+        }else if(kind==='task'){
           const stage=now.plan.find(stage=>stage.tasks.some(task=>task.id===id));
           removed=stage?.tasks.find(task=>task.id===id);
           if(!removed)throw Error('Задача больше недоступна. Обновите объект.');
@@ -116,7 +120,7 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
           if(removed.tasks.map(task=>task.id).sort().join('\n')!==target.tasks.map(task=>task.id).sort().join('\n'))throw Error('Состав этапа изменился. Закройте подтверждение и обновите объект.');
           now.plan=now.plan.filter(stage=>stage.id!==id);
         }
-        now.log.push({at:Date.now(),text:(kind==='task'?'Удалена задача · ':'Удалён этап · ')+removed.name,photo:null});
+        now.log.push({at:Date.now(),text:kind==='photo'?'Удалено фото отчёта · '+removed.text.slice(0,1900):(kind==='task'?'Удалена задача · ':'Удалён этап · ')+removed.name,photo:null});
         let saved=now;
         if(now.cloud){
           if(typeof persistProject!=='function')throw Error('Сохранение общего прогресса пока недоступно. Обновите страницу.');
@@ -124,10 +128,10 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
           if(!saved||saved.id!==now.id)throw Error('Не удалось подтвердить сохранение объекта. Обновите страницу перед повторной попыткой.');
         }
         await records('readwrite',store=>store.put(saved));
-        const expanded=[...root.querySelectorAll('details')].filter(fold=>fold.open).map(fold=>fold.dataset.crmStage||fold.dataset.crmTask||fold.querySelector('summary').textContent);
+        const expanded=[...root.querySelectorAll('details')].filter(fold=>fold.open).map(fold=>fold.dataset.crmStage||fold.dataset.crmTask||fold.dataset.crmJournal||fold.querySelector('summary').textContent);
         channel.postMessage(t.id);close();await render();
-        for(const fold of root.querySelectorAll('details'))fold.open=expanded.includes(fold.dataset.crmStage||fold.dataset.crmTask||fold.querySelector('summary').textContent);
-        notice(kind==='task'?'Задача удалена.':'Этап удалён.');
+        for(const fold of root.querySelectorAll('details'))fold.open=expanded.includes(fold.dataset.crmStage||fold.dataset.crmTask||fold.dataset.crmJournal||fold.querySelector('summary').textContent);
+        notice(kind==='photo'?'Фото удалено.':kind==='task'?'Задача удалена.':'Этап удалён.');
       }catch(error){dialog.querySelector('[data-crm-delete-error]').textContent=error.message||'Не удалось удалить. Проверьте подключение и повторите попытку.';}
       finally{pending=false;if(dialog.isConnected&&!trigger.isConnected)close();else if(dialog.isConnected)dialog.querySelectorAll('button').forEach(button=>button.disabled=false);}
     };

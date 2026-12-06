@@ -1,5 +1,5 @@
-import {enhanceSelects} from "./modern-select.js?v=20261206-photos-delete-1";
-import { statuses, initialData } from "./data.js?v=20261206-photos-delete-1";
+import {enhanceSelects} from "./modern-select.js?v=20261206-remove-photos-1";
+import { statuses, initialData } from "./data.js?v=20261206-remove-photos-1";
 import {
   serviceAreas as servicePlaces,
   serviceRegion,
@@ -482,7 +482,7 @@ function journalView(limit = 8) {
 function journalEntryPanel(entry) {
   const mime = /^data:(image\/(?:jpeg|png|webp));base64,/.exec(entry.photo?.url || "")?.[1];
   const photo = mime ? {...entry.photo,type:mime,name:entry.photo.name || "Фото отчёта." + (mime === "image/jpeg" ? "jpg" : mime.split("/")[1])} : null;
-  return panelHeader("Запись о работе") + `<div class="detail-body journal-detail"><time>${esc(entry.at || "Дата не указана")}</time><p>${esc(entry.text)}</p><small>Объект: ${esc(project(entry.project)?.name || "Не указан")}</small>${photo ? `<img class="report-image" src="${esc(photo.url)}" alt="Фото отчёта">${attachment(photo)}` : ""}</div>`;
+  return panelHeader("Запись о работе") + `<div class="detail-body journal-detail"><time>${esc(entry.at || "Дата не указана")}</time><p>${esc(entry.text)}</p><small>Объект: ${esc(project(entry.project)?.name || "Не указан")}</small>${photo ? `<img class="report-image" src="${esc(photo.url)}" alt="Фото отчёта">${attachment(photo)}${removePhotoButton("journal",entry.id)}` : ""}</div>`;
 }
 function tasksView() {
   const all = activeTasks();
@@ -859,6 +859,33 @@ function skipDeletedNavigation() {
   if (missing) {const url=new URL(location.href);url.hash="";history.replaceState({...history.state,conceptPanel:false},"",url);}
   deletedNavigation=null;return false;
 }
+function savedPhotoTarget(value, source = state) {
+  let kind,id,paymentId;try {[kind,id,paymentId]=JSON.parse(value);} catch {return null;}
+  const record = (kind === "task" ? source.tasks : kind === "worker" ? source.people : kind === "journal" ? source.journal : source.documents).find(item=>item.id===id);
+  if (!record) return null;
+  const owner = source.projects.find(item=>item.id===record.project);
+  if (owner?.cloud && ["task","journal"].includes(kind)) return null;
+  const holder = kind === "receipt" ? record.payments?.find(item=>item.id===paymentId) : record;
+  const key = kind === "task" ? "upload" : kind === "worker" || kind === "journal" ? "photo" : kind === "receipt" ? "receipt" : "file";
+  const image = holder?.[key];
+  if (!image && !(kind === "task" && record.photo)) return null;
+  if (image && !/^data:image\/(jpeg|png|webp);base64,/.test(image.url || "")) return null;
+  return {kind,record,holder,key,image,name:record.name || record.text || "Фото отчёта"};
+}
+function removePhotoButton(kind,id,paymentId) {
+  const value=JSON.stringify([kind,id,paymentId]);
+  return savedPhotoTarget(value) ? `<button type="button" class="text-button danger-text" data-remove-photo="${esc(value)}">Удалить фото</button>` : "";
+}
+function savedPhotoVersion(target) {
+  const value = target.image?.url || target.record.photo || "";
+  let hash=0;for(let index=0;index<value.length;index++)hash=(Math.imul(hash,31)+value.charCodeAt(index))|0;
+  return value.length+":"+hash;
+}
+function removePhotoPanel(id) {
+  const target=savedPhotoTarget(id);if(!target)return "";
+  const note=target.kind === "task" && target.record.type === "Фото" ? "Фото будет удалено. Задача снова станет незавершённой — для сдачи потребуется новое фото." : "Будет удалена только фотография. Сама запись и её остальные данные сохранятся.";
+  return panelHeader("Удалить фото?")+`<div class="detail-body deletion-confirmation"><h3>${esc(target.name)}</h3><p>${note}</p><p>Восстановить фотографию после подтверждения нельзя.</p><form id="remove-photo-form" data-target="${esc(id)}" data-photo-version="${savedPhotoVersion(target)}"><div class="form-actions"><button type="button" class="secondary" data-close-panel data-delete-cancel>Отмена</button><button type="submit" class="danger-button">Удалить фото</button></div></form></div>`;
+}
 function taskPhotoPreview(task, selected = null) {
   const url = selected?.url || task?.upload?.url || (task?.photo ? "../media/" + task.photo + ".jpg" : "");
   if (!url) return "";
@@ -901,7 +928,7 @@ function taskForm(task = {}, assigned = "") {
     <label data-task-amount>Уже выполнено<input name="amount" type="number" min="0" step="any" max="${task.target || 1}" value="${task.amount || 0}" required></label>
     <label data-task-text-report>Результат работы<textarea name="textReport" maxlength="1000" rows="3" placeholder="Заполните при сдаче задачи">${esc(task.textReport || "")}</textarea></label>
     <label data-task-upload>Фото результата<input type="file" name="upload" accept="image/jpeg,image/png,image/webp"></label>
-    <div class="task-photo-preview" data-task-photo-preview>${taskPhotoPreview(task)}</div><p class="task-photo-error" data-task-photo-error role="alert" hidden></p>
+    <div class="task-photo-preview" data-task-photo-preview>${taskPhotoPreview(task)}</div>${editing ? removePhotoButton("task",task.id) : ""}<p class="task-photo-error" data-task-photo-error role="alert" hidden></p>
     </section>
     <details class="task-advanced" ${editing ? "open" : ""}><summary>Дополнительно · статус, инструкции, чек-лист</summary><div class="task-advanced-content">
     <label>Статус<select name="status" aria-label="Статус">${Object.entries(statuses).map(([id,value])=>'<option value="'+id+'" '+((task.status || 'planned')===id?'selected':'')+'>'+value.label+'</option>').join("")}</select></label>
@@ -955,8 +982,8 @@ function documentPanel(doc) {
     <button type="button" class="document-project-link" data-project="${esc(doc.project)}">${icon("home")}<span><small>Объект</small><strong>${esc(item?.name || "Объект не найден")}</strong></span></button>
     <dl class="document-facts"><div><dt>Дата документа</dt><dd>${fullDate(doc.date)}</dd></div><div><dt>Файл</dt><dd>${documentFileLabel(doc)}</dd></div></dl>
     ${doc.status === "waiting" ? '<div class="document-receipt-prompt"><p>Когда получите документ, подтвердите это здесь. Статус получения не означает оплату.</p><button type="button" class="primary" data-receive="'+esc(doc.id)+'">Подтвердить получение</button></div>' : '<p class="document-received-note">'+(doc.file ? 'Получение подтверждено. Файл и учётная карточка доступны ниже.' : 'Получение подтверждено. Файл в эту карточку не прикреплён.')+'</p>'}
-    <section class="document-file-section"><h3>Файл документа</h3>${doc.file ? attachment(doc.file)+'<button type="button" class="secondary" data-share-file="'+esc(doc.id)+'">Поделиться файлом</button><details class="document-replace-file"><summary>Заменить файл</summary>' : '<p>Файл не добавлен. Прикрепите его, когда получите цифровую копию.</p>'}<form id="document-file-form" data-id="${esc(doc.id)}"><label>${doc.file ? "Новый файл документа" : "Файл документа"}<input name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><button type="submit" class="secondary">${doc.file ? "Заменить файл" : "Прикрепить файл"}</button></form>${doc.file ? '</details>' : ''}</section>
-    ${contract ? `<section class="document-payments"><h3>Оплаты по договору</h3>${amount > 0 ? '<dl class="document-payment-totals"><div><dt>Сумма договора</dt><dd>'+money(amount)+'</dd></div><div><dt>Записано оплат</dt><dd>'+money(paid)+'</dd></div><div><dt>Осталось получить</dt><dd>'+money(remaining)+'</dd></div></dl>' : '<p>Сумма договора не указана. Оплаты можно записывать для договора с указанной суммой.</p>'}${amount > 0 && remaining > 0 ? '<button type="button" class="primary" data-payment="'+esc(doc.id)+'">Записать полученную оплату</button>' : amount > 0 ? '<p class="document-paid-note">Вся сумма договора отмечена полученной.</p>' : ''}<p class="form-note">Это ручной учёт. Запись не выполняет перевод и не подтверждает его в банке.</p><section class="payment-history"><h3>История записей об оплате</h3>${payments.map(payment=>'<article><div><strong>'+money(payment.amount)+'</strong><span>'+esc(payment.method)+'</span></div><p>Дата оплаты: '+fullDate(payment.date)+'</p>'+(payment.note?'<p>'+esc(payment.note)+'</p>':'')+attachment(payment.receipt)+'</article>').join('') || '<p>Записей пока нет. Добавьте оплату, когда фактически её получите.</p>'}</section></section>` : ""}
+    <section class="document-file-section"><h3>Файл документа</h3>${doc.file ? attachment(doc.file)+removePhotoButton('document',doc.id)+'<button type="button" class="secondary" data-share-file="'+esc(doc.id)+'">Поделиться файлом</button><details class="document-replace-file"><summary>Заменить файл</summary>' : '<p>Файл не добавлен. Прикрепите его, когда получите цифровую копию.</p>'}<form id="document-file-form" data-id="${esc(doc.id)}"><label>${doc.file ? "Новый файл документа" : "Файл документа"}<input name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><button type="submit" class="secondary">${doc.file ? "Заменить файл" : "Прикрепить файл"}</button></form>${doc.file ? '</details>' : ''}</section>
+    ${contract ? `<section class="document-payments"><h3>Оплаты по договору</h3>${amount > 0 ? '<dl class="document-payment-totals"><div><dt>Сумма договора</dt><dd>'+money(amount)+'</dd></div><div><dt>Записано оплат</dt><dd>'+money(paid)+'</dd></div><div><dt>Осталось получить</dt><dd>'+money(remaining)+'</dd></div></dl>' : '<p>Сумма договора не указана. Оплаты можно записывать для договора с указанной суммой.</p>'}${amount > 0 && remaining > 0 ? '<button type="button" class="primary" data-payment="'+esc(doc.id)+'">Записать полученную оплату</button>' : amount > 0 ? '<p class="document-paid-note">Вся сумма договора отмечена полученной.</p>' : ''}<p class="form-note">Это ручной учёт. Запись не выполняет перевод и не подтверждает его в банке.</p><section class="payment-history"><h3>История записей об оплате</h3>${payments.map(payment=>'<article><div><strong>'+money(payment.amount)+'</strong><span>'+esc(payment.method)+'</span></div><p>Дата оплаты: '+fullDate(payment.date)+'</p>'+(payment.note?'<p>'+esc(payment.note)+'</p>':'')+attachment(payment.receipt)+removePhotoButton('receipt',doc.id,payment.id)+'</article>').join('') || '<p>Записей пока нет. Добавьте оплату, когда фактически её получите.</p>'}</section></section>` : ""}
     <details class="document-card-export"><summary>Учётная карточка</summary><p>Скачать текстовую запись для своего учёта. Это не файл договора и не подписанный документ.</p><button type="button" class="secondary" data-download="${esc(doc.id)}">Скачать учётную карточку · TXT</button></details>
     <p class="document-storage-note">Карточка, файлы и записи об оплатах хранятся только в этом браузере. Заказчик и другие устройства их не увидят.</p></div>`;
 }
@@ -1047,6 +1074,7 @@ function paintPanel() {
       panelHeader("Сбросить тестовые объекты?") +
       '<div class="detail-body"><p>Будут восстановлены только тестовые объекты с их задачами и документами. Ваши отдельные локальные объекты останутся.</p><div class="form-actions"><button class="secondary" data-close-panel>Отмена</button><button class="primary" data-reset-confirm>Сбросить демо</button></div></div>';
   if (["delete-task","delete-stage","delete-project"].includes(route)) body = deletionPanel(route.slice(7),id);
+  if (route === "remove-photo") body=removePhotoPanel(id);
   body = extendPanel(route, id, body);
   if (route === "new-task" && state.projects.length && state.projects.every(item => item.cloud)) {
     body = panelHeader("Выберите объект для задачи") + '<div class="detail-body shared-task-choices"><p class="form-note">На общем объекте задачи добавляют в план работ — их прогресс виден заказчику. Выберите объект, затем добавьте задачу в нужный этап.</p>' + state.projects.map(item => '<button type="button" class="secondary shared-task-choice" data-project="' + esc(item.id) + '"><strong>' + esc(item.name) + '</strong><small>Открыть план работ</small></button>').join("") + '</div>';
@@ -1578,14 +1606,14 @@ function taskDetail(t) {
     ${taskReportForm(t)}
     ${t.note ? `<section class="task-instructions"><h3>Что нужно сделать</h3><p class="task-note">${esc(t.note)}</p></section>` : ""}
     ${(t.checklist || []).length ? `<section class="detail-section"><h3>Проверить перед завершением · ${t.checklist.filter(c => c.done).length} из ${t.checklist.length}</h3><div class="checklist-items">${t.checklist.map((c, i) => `<label><input type="checkbox" data-task-check="${esc(t.id)}" data-index="${i}" ${c.done ? "checked" : ""}>${esc(c.text)}</label>`).join("")}</div></section>` : ""}
-    <details class="task-photo-fold" ${t.upload || t.photo ? "open" : ""}><summary>Фото результата${t.upload || t.photo ? " · 1" : " · нет фото"}</summary><div class="task-gallery">${taskPhoto(t) || '<p class="muted">Фотография необязательна для этой задачи.</p>'}<button class="secondary" data-edit-task="${esc(t.id)}">Добавить фото</button></div></details>
+    <details class="task-photo-fold" ${t.upload || t.photo ? "open" : ""}><summary>Фото результата${t.upload || t.photo ? " · 1" : " · нет фото"}</summary><div class="task-gallery">${removePhotoButton("task",t.id)}${taskPhoto(t) || '<p class="muted">Фотография необязательна для этой задачи.</p>'}<button class="secondary" data-edit-task="${esc(t.id)}">Добавить фото</button></div></details>
     <section class="detail-section task-discussion"><h3>Комментарии${t.comments?.length ? " · " + t.comments.length : ""}</h3><div class="task-comments">${(t.comments || []).map(c => `<p>${esc(c.text)}<small>${esc(c.at)}</small></p>`).join("")}</div><form id="comment-form" data-id="${esc(t.id)}" class="comment-entry"><label><span class="sr-only">Комментарий</span><input name="comment" required maxlength="1000" placeholder="Написать комментарий"></label><button class="icon-button" aria-label="Отправить комментарий">${icon("arrow")}</button></form></section>
     <div class="detail-actions task-secondary-actions"><button class="secondary" data-edit-task="${esc(t.id)}">Изменить задачу</button><button class="secondary" data-status-task="${esc(t.id)}">Выбрать статус</button><button type="button" class="text-button danger-text" data-delete-task="${esc(t.id)}">Удалить задачу</button></div></div>`;
 }
 function workerForm(member = {}) {
   const editing = Boolean(member.id);
   return panelHeader(editing ? "Изменить работника" : "Добавить работника") + '<div class="detail-body person-editor"><form id="person-form"' + (editing ? ' data-id="' + esc(member.id) + '"' : "") + '><p class="form-note">Запись нужна для назначения задач. Человек не получит приглашение или уведомление.</p><label>Имя и фамилия<input name="name" required maxlength="100" autocomplete="name" value="' + esc(member.name) + '" placeholder="Как обращаться к работнику"></label><label>Специальность<input name="role" required maxlength="100" value="' + esc(member.role) + '" placeholder="Например, отделочник"></label><label>Телефон · необязательно<input name="phone" type="tel" maxlength="25" inputmode="tel" autocomplete="tel" value="' + esc(member.phone) + '" placeholder="+7 999 123-45-67"></label>' + inputFile("Фото работника · необязательно","photo","image/jpeg,image/png,image/webp") +
-    (member.photo?.url && /^data:image\/(jpeg|png|webp);base64,/.test(member.photo.url) ? '<img class="worker-form-photo" src="' + esc(member.photo.url) + '" alt="Сохранённое фото работника">' : "") + '<div class="form-actions"><button class="primary" type="submit">' + (editing ? "Сохранить изменения" : "Добавить работника") + '</button></div></form></div>';
+    (member.photo?.url && /^data:image\/(jpeg|png|webp);base64,/.test(member.photo.url) ? '<img class="worker-form-photo" src="' + esc(member.photo.url) + '" alt="Сохранённое фото работника">' : "") + removePhotoButton('worker',member.id) + '<div class="form-actions"><button class="primary" type="submit">' + (editing ? "Сохранить изменения" : "Добавить работника") + '</button></div></form></div>';
 }
 function assignmentTasks() {
   return state.tasks.filter(task => task.status !== "done" && !project(task.project)?.cloud && (!projectFilter || task.project === projectFilter)).sort((a,b) => Number(Boolean(a.assignee)) - Number(Boolean(b.assignee)));
@@ -1732,6 +1760,7 @@ function extendPanel(route, id, body) {
   return body;
 }
 function extraClick(b) {
+  if (b.dataset.removePhoto) {openPanel("remove-photo",b.dataset.removePhoto,b);return true;}
   if (b.hasAttribute("data-delete-task")) {const task=state.tasks.find(task=>task.id===b.dataset.deleteTask);if(task && !openSharedProject(task.project,b))openPanel("delete-task",task.id,b);return true;}
   if (b.hasAttribute("data-delete-project")) {if(!openSharedProject(b.dataset.deleteProject,b))openPanel("delete-project",b.dataset.deleteProject,b);return true;}
   if (b.hasAttribute("data-delete-stage")) {if(!openSharedProject(b.dataset.deleteProjectId,b))openPanel("delete-stage",JSON.stringify([b.dataset.deleteProjectId,b.dataset.deleteStage]),b);return true;}
@@ -1860,6 +1889,15 @@ function formStillActive(form) {
   return form.isConnected && form.dataset.submitRoute === location.hash;
 }
 async function extraSubmit(form, data) {
+    if (form.id === "remove-photo-form") {
+      const fresh=readState(),target=savedPhotoTarget(form.dataset.target,fresh);
+      if(!target)throw Error("Фотография больше недоступна. Вернитесь к записи.");
+      if(form.dataset.photoVersion !== savedPhotoVersion(target)){state=fresh;paintPanel();notify("Фотография изменилась. Проверьте новое подтверждение.");return true;}
+      delete target.holder[target.key];
+      if(target.kind === "task") {delete target.record.photo;if(target.record.type === "Фото" && ["done","review"].includes(target.record.status))target.record.status="doing";}
+      state=fresh;if(!saveState()){state=readState();return true;}
+      closePanel();notify("Фотография удалена.");return true;
+    }
     if (form.id === "delete-record-form") {
       const fresh = readState(), spec = deletionSpec(form.dataset.kind,form.dataset.id,fresh);
       if (!spec) throw Error("Запись больше недоступна. Вернитесь к списку.");
