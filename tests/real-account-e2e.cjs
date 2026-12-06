@@ -55,7 +55,11 @@ const fixtures=[
    if(data.some(row=>row.key===t.key))continue;
    await customer.setViewportSize({width:t.width,height:900});await customer.goto(base+'#new');await customer.locator('#tw-title').fill(t.title);await choose(customer,'kind',t.kind);await choose(customer,'subtype',t.subtype);
    await customer.locator('#tw-description').fill('Это тестовый тендер для проверки Белхи, реальные работы не заказываются. Нужны подробная смета, согласование материалов и поэтапная приёмка. Параметры указаны для проверки формы и передачи данных между аккаунтами.');await next(customer);
-   for(const [key,value]of Object.entries(t.params))await customer.locator(`[name="param:${key}"]`).fill(value);
+   for(const [key,value] of Object.entries(t.params)){
+     const field=customer.locator(`[name="param:${key}"]`);
+     if(!await field.isVisible())await customer.locator('.tw-extra > summary').click();
+     await field.fill(value);
+   }
    await shot(customer,t.key+'-parameters');await next(customer);await customer.locator('#tw-district').fill('Грозный');await customer.locator('#tw-budget').fill(String(t.budget));await choose(customer,'period',t.period);await choose(customer,'start','В течение месяца');await next(customer);
    if(t.photo)await customer.locator('#tw-upload').setInputFiles(path.join(__dirname,'../app/media/'+t.photo+'.jpg'));
    await next(customer);await shot(customer,t.key+'-review');await next(customer);await customer.waitForURL(/#offers\//);
