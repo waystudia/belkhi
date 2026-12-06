@@ -259,6 +259,11 @@ export function mountTenderWizard({show, esc = defaultEscape, icon, placeField, 
       } else {collect(form); if (element.name === 'start') render(false);}
     });
     root.addEventListener('click', event => {
+      if (event.target.matches('.tw-choice input[type=radio]:checked')) {
+        const menu = event.target.closest('details');
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
       const summary = event.target.closest('.tw-choice > summary');
       if (summary) {
         event.preventDefault();
