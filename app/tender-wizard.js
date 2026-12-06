@@ -37,15 +37,41 @@ function fields(kind, subtype) {
   }
   return [...result, ...shared];
 }
+// Rank the scope and quantities a specialist needs to estimate each job.
+const previewFields = new Map([
+  ['Дом под ключ', ['houseArea','floors','wallMaterial']],
+  ['Коробка дома', ['houseArea','wallMaterial','floors']],
+  ['Кладка стен', ['wallMaterial','floors','houseArea']],
+  ['Пристройка', ['houseArea','wallMaterial','stage']],
+  ['Ленточный', ['length','width','depth']],
+  ['Плитный', ['slabLength','slabWidth','slabThickness']],
+  ['Свайный', ['pileCount','pileLength','pileDiameter']],
+  ['Нужна консультация', ['measurement','project','access']],
+  ['Новая кровля', ['roofArea','roofShape','covering']],
+  ['Ремонт кровли', ['roofArea','covering','demolition']],
+  ['Замена покрытия', ['roofArea','covering','demolition']],
+  ['Разводка с нуля', ['objectArea','wiring','sockets']],
+  ['Замена проводки', ['objectArea','demolition','wiring']],
+  ['Розетки и выключатели', ['sockets','switches','wiring']],
+  ['Электрощит', ['circuits','project','objectArea']],
+  ['Освещение', ['lights','wiring','switches']],
+  ['Комплексная отделка', ['surfaceArea','condition','surface']],
+  ['Штукатурка', ['surfaceArea','layer','wallBase']],
+  ['Шпаклёвка и покраска', ['surfaceArea','condition','surface']],
+  ['Укладка плитки', ['surfaceArea','surface','wallBase']],
+  ['Напольное покрытие', ['surfaceArea','finishMaterial','condition']]
+]);
 const memories = new Map();
 const defaultEscape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 export function tenderParameters(t, escape = defaultEscape) {
   const entries = fields(t.kind, t.subtype).filter(field => t.params?.[field.key] !== undefined && String(t.params[field.key]).trim() !== '');
   if (!entries.length && !t.subtype && !t.start && !t.locationNote) return '';
   const conditions = [[t.locationNote, 'Ориентир'], [t.start === 'В выбранную дату' ? t.startDate : t.start, 'Начало работ']].filter(([value]) => value);
+  const ranked = (previewFields.get(t.subtype) || []).map(key => entries.find(field => field.key === key)).filter(Boolean);
+  const ordered = [...ranked, ...entries.filter(field => !ranked.includes(field))];
   const rows = [
     ...(t.subtype ? [['Вид работ', t.subtype]] : []),
-    ...entries.map(field => [field.label, String(t.params[field.key]) + (field.unit ? ' ' + field.unit : '')]),
+    ...ordered.map(field => [field.label, String(t.params[field.key]) + (field.unit ? ' ' + field.unit : '')]),
     ...conditions.map(([value, label]) => [label, value])
   ];
   const list = items => '<dl>' + items.map(([label, value]) =>
