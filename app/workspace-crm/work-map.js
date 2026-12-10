@@ -1,32 +1,34 @@
-// Each map belongs to the currently open panel. Release Leaflet's event handlers on navigation.
+// Each map belongs to the currently open panel.
 let activeMap;
 let activeSheet;
 export function releaseMap() {
   activeSheet?.remove();
   activeSheet=null;
-  activeMap?.remove();
+  activeMap?.dispose();
   activeMap = null;
 }
 
 export function drawWorkMap(container, projects, locations, editing, onOpen, preview) {
-  const map = L.map(container).setView([43.317, 45.695], 10);
-  activeMap = map;
-  map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-  }).addTo(map);
-  const dot = L.divIcon({className:'work-map-pin',iconSize:[22,22],iconAnchor:[11,11]});
-  const points = [];
-  const markers=new Map();
+  const view=new ol.View({center:ol.proj.fromLonLat([45.695,43.317]),zoom:10,maxZoom:19});
+  const map=new ol.Map({target:container,view,layers:[new ol.layer.Tile({source:new ol.source.OSM({attributionsCollapsible:false})})]});
+  activeMap=map;
+  const points=[], markers=new Map();
   let marker;
-  function pin(point) {
-    return L.marker(point,{icon:dot}).addTo(map);
+  const coordinates=point=>ol.proj.fromLonLat([point[1],point[0]]);
+  function pin(point,element){
+    if(!element){element=document.createElement('span');element.className='work-map-pin';}
+    const overlay=new ol.Overlay({element,position:coordinates(point),positioning:'bottom-center'});
+    map.addOverlay(overlay);
+    return overlay;
+  }
+  function fit(coords){
+    map.updateSize();
+    if(coords.length)view.fit(ol.extent.boundingExtent(coords),{padding:[88,60,18,60],maxZoom:16});
   }
   for (const project of projects) {
     const location = locations[project.id];
     if (!location?.point || (editing && editing.id !== project.id)) continue;
-    points.push(location.point);
+    points.push(coordinates(location.point));
     const info=preview(project);
     const badge=document.createElement('span');
     badge.className='map-pin-content';
@@ -39,15 +41,14 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
       label.append(specialty);
     }
     badge.append(label);
-    marker = editing ? pin(location.point) : L.marker(location.point,{icon:L.divIcon({
-      className:'work-photo-marker',html:badge,iconSize:[116,project.kind && project.kind!==project.name?83:68],iconAnchor:[58,project.kind && project.kind!==project.name?83:68]
-    })}).addTo(map);
-    const name = document.createElement('span');
-    name.textContent = project.name;
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='work-photo-marker';
+    button.append(badge);
+    button.setAttribute('aria-label',project.name);
+    marker=pin(location.point,editing?null:button);
     markers.set(project.id,marker);
-    marker.bindTooltip(name);
-    marker.getElement().setAttribute('aria-label',project.name);
-    if (!editing) marker.on('click',()=>{
+    if (!editing) button.addEventListener('click',()=>{
       activeSheet?.remove();
       const sheet=document.createElement('dialog');
       sheet.className='map-project-sheet';
@@ -94,23 +95,24 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
       sheet.querySelector('[data-open-map-object]').onclick=()=>{sheet.close();onOpen(project.id);};
     });
   }
-  if (points.length) map.fitBounds(points,{paddingTopLeft:[60,88],paddingBottomRight:[60,18],maxZoom:16});
+  fit(points);
   if (editing) {
-    map.on('click',event=>{
-      const point = [event.latlng.lat,L.Util.wrapNum(event.latlng.lng,[-180,180])];
-      if (marker) marker.setLatLng(point);
+    map.on('singleclick',event=>{
+      const [lng,lat]=ol.proj.toLonLat(event.coordinate);
+      const point=[lat,lng];
+      if (marker) marker.setPosition(coordinates(point));
       else marker = pin(point);
       editing.form.dataset.point=JSON.stringify(point);
       editing.form.querySelector('[role=status]').textContent='Точка выбрана';
     });
   }
-  requestAnimationFrame(()=>{if(activeMap===map)map.invalidateSize();});
+  requestAnimationFrame(()=>{if(activeMap===map)map.updateSize();});
   return ids=>{
     const visible=[];
     for(const [id,pin] of markers){
-      if(ids.has(id)){pin.addTo(map);visible.push(pin.getLatLng());}
-      else pin.remove();
+      if(ids.has(id)){if(!pin.getMap())map.addOverlay(pin);visible.push(pin.getPosition());}
+      else if(pin.getMap())map.removeOverlay(pin);
     }
-    if(visible.length)map.fitBounds(visible,{paddingTopLeft:[60,88],paddingBottomRight:[60,18],maxZoom:16});
+    fit(visible);
   };
 }

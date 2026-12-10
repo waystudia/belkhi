@@ -70,5 +70,7 @@ dialog.map-project-sheet[open]{position:fixed;inset:auto 0 0;margin:0 auto;width
 .map-directory[open]{width:min(420px,calc(100% - 20px))}
 .map-directory summary{cursor:pointer;padding:10px 14px;color:#154730;font-weight:700}
 .map-directory-content{padding:0 12px 10px}.map-directory .map-tools{grid-template-columns:1fr}.map-directory .map-project button:first-child{justify-self:start}
-.leaflet-container .work-photo-marker .map-pin-content>img{width:42px!important;height:42px!important;min-width:42px;max-width:42px!important;aspect-ratio:1;border-radius:50%;object-fit:cover;box-sizing:border-box}
+.work-map .work-photo-marker .map-pin-content>img{width:42px!important;height:42px!important;min-width:42px;max-width:42px!important;aspect-ratio:1;border-radius:50%;object-fit:cover;box-sizing:border-box}
 dialog.map-project-sheet{touch-action:none;overscroll-behavior:contain}
+
+.work-map .work-photo-marker{width:116px;background:transparent;border:0;padding:0}.work-map .work-map-pin{display:block;width:22px;height:22px}
