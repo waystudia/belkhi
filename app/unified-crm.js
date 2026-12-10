@@ -81,7 +81,7 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, 
     }
   };
   window.addEventListener("message", receive);
-  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261206-team-link-2";
+  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261211-demo-pins";
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);

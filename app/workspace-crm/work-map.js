@@ -64,7 +64,7 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
       sheet.querySelector('[data-open-map-object]').onclick=()=>{sheet.close();onOpen(project.id);};
     });
   }
-  if (points.length) map.fitBounds(points,{padding:[24,24],maxZoom:16});
+  if (points.length) map.fitBounds(points,{paddingTopLeft:[60,88],paddingBottomRight:[60,18],maxZoom:16});
   if (editing) {
     map.on('click',event=>{
       const point = [event.latlng.lat,L.Util.wrapNum(event.latlng.lng,[-180,180])];

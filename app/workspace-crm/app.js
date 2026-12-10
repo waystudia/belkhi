@@ -35,6 +35,20 @@ let pendingSavedItem = null;
 let canInviteTeam=false, teamInvitations=[];
 
 
+function locateDemoProjects(workspace) {
+  if(scope !== "workspace") return workspace;
+  workspace.locations ||= {};
+  for(const item of workspace.projects){
+    if(!item.demo || item.cloud || !item.id.startsWith("crm-demo-")) continue;
+    const finish=item.id.endsWith("-finish");
+    workspace.locations[item.id] ??= {
+      address:(finish?"Цоци-Юрт":"Грозный")+" · демонстрационная точка",
+      point:finish?[43.325,46.006]:[43.318,45.695]
+    };
+    if(item.kind?.startsWith("Демо · ")) item.kind=finish?"Отделочные работы":"Фундамент";
+  }
+  return workspace;
+}
 function readState() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -44,7 +58,7 @@ function readState() {
         Array.isArray(saved[key]),
       )
     )
-      return saved;
+      return locateDemoProjects(saved);
   } catch {}
   return structuredClone(initialData);
 }
@@ -1591,6 +1605,7 @@ function applyWorkspaceInput(input) {
     }
     state.demoTaskStatusVersion = 1;
   }
+  locateDemoProjects(state);
   state.imported = [...new Set(state.imported)];
   if (!activeTasks().some(task => task.status === boardFilter)) boardFilter = ["doing", "planned", "review", "done"].find(status => activeTasks().some(task => task.status === status)) || "planned";
   saveState();
