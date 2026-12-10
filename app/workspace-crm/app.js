@@ -973,6 +973,17 @@ function projectStages(item, tasks) {
   }).join("") || '<div class="project-plan-empty"><h3>Составьте план работ</h3><p>Добавьте первую задачу. Если работ много, объедините их в этапы.</p></div>') +
     `<details class="stage-add"><summary>Добавить этап работ</summary><form id="stage-form" data-id="${esc(item.id)}"><label>Название этапа<input name="name" required maxlength="100" placeholder="Например, подготовка стен"></label><button type="submit" class="secondary">Добавить этап</button></form></details></div>`;
 }
+function mapPreview(item){
+  const tasks=projectTasks(item.id);
+  const task=tasks.find(t=>t.status==='doing') || tasks.find(t=>t.status!=='done');
+  const members=[person(task?.assignee),person(item.manager),item.mapContractor,...tasks.map(t=>person(t.assignee))].filter(Boolean);
+  const contacts=[...new Map(members.map(m=>[m.id||m.name,m])).values()].map(m=>{
+    const phone=String(m.phone||'').replace(/[ ()-]/g,'');
+    const actions=/^\+?\d{10,15}$/.test(phone)?`<div class="map-contact-actions"><a href="sms:${phone}">Написать SMS</a><a href="tel:${phone}">Позвонить</a></div>`:'<small>Телефон не указан</small>';
+    return `<div class="map-contact"><strong>${esc(m.name)}</strong>${actions}</div>`;
+  }).join('');
+  return {image:projectImage(item),body:`<h2>${esc(item.name)}</h2><p>${esc([item.kind,state.locations?.[item.id]?.address||item.place].filter(Boolean).join(' · '))}</p><dl><dt>Этап</dt><dd>${esc(task?.stage||item.phase||'Не указан')}</dd><dt>${task?.status==='doing'?'В работе':'Следующая задача'}</dt><dd>${esc(task?.name||(tasks.length?'Все задачи завершены':'Задач пока нет'))}</dd></dl><h3>Исполнители</h3>${contacts||'<p>Мастер пока не назначен</p>'}`};
+}
 function projectPanel(item) {
   const requested = new URLSearchParams(location.hash.split("?")[1] || "").get("tab");
   const tab = ["tasks","people","photos","documents"].includes(requested) ? requested : "tasks";
@@ -1126,7 +1137,7 @@ function paintPanel() {
     if (!detail.open) detail.showModal();
     else detail.querySelector("#detail-title").focus({ preventScroll: true });
     const map=detail.querySelector('.work-map');
-    if(map)drawWorkMap(map,route==='address'?[project(id)]:mappedProjects,locations,route==='address'?{id,form:detail.querySelector('form')}:null,id=>openPanel('project',id));
+    if(map)drawWorkMap(map,route==='address'?[project(id)]:mappedProjects,locations,route==='address'?{id,form:detail.querySelector('form')}:null,id=>openPanel('project',id),mapPreview);
     detail.querySelector("[data-delete-cancel]")?.focus({preventScroll:true});
   } else if (detail.open) {
     detail.close();
@@ -1510,7 +1521,7 @@ function applyWorkspaceInput(input) {
     if(item.teamAccess && input.authoritativeTeamProjects!==true)continue;
     if (!item.cloud && state.imported.includes(item.id)) {
       const existing = project(item.id);
-      if (existing) {existing.thumbnailUrl = safeThumbnail(item.thumbnailUrl); existing.winningTerms=item.winningTerms||"";}
+      if (existing) {existing.thumbnailUrl = safeThumbnail(item.thumbnailUrl); existing.mapContractor=item.mapContractor; existing.winningTerms=item.winningTerms||"";}
       continue;
     }
     if (!state.imported.includes(item.id)) state.imported.push(item.id);
@@ -1519,7 +1530,7 @@ function applyWorkspaceInput(input) {
     const next = {
       id: item.id,
       name: item.title || String(item.kind || "Объект").replace(/^Демо · /, ""),
-      winningTerms:item.winningTerms || "", kind: item.kind || "", place: item.district || "",
+      mapContractor:item.mapContractor, winningTerms:item.winningTerms || "", kind: item.kind || "", place: item.district || "",
       image: item.photo || (item.cloud ? "" : "site"),
       thumbnailUrl: safeThumbnail(item.thumbnailUrl), manager: "",
       due: validDue(item.due),
