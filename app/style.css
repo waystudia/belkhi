@@ -442,3 +442,19 @@ dialog.bid-sheet {position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,560
 .bid-sheet .bid-profile>.avatar{display:grid;place-items:center;line-height:1;width:42px;height:42px;}
 @keyframes bid-rise{from{transform:translateY(100%)}to{transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.bid-sheet[open]{animation:none;}}
+
+.bid-scope{border:0;padding:0;margin:14px 0;min-width:0}
+.bid-scope legend{font-size:14px;font-weight:700}
+.bid-scope>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+.bid-scope label{display:flex;align-items:center;gap:7px;margin:0;min-height:36px;font-size:13px;line-height:1.25}
+.bid-scope input[type=checkbox]{flex:none;width:18px;height:18px;margin:0;accent-color:var(--ink)}
+.bid-phrases{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0 6px}
+.bid-phrases button,.bid-scope>button{min-height:32px;padding:4px 9px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:12px}
+.bid-scope>button{margin:5px 0}
+
+dialog.bid-sheet{padding-top:0;overscroll-behavior:contain}
+.bid-sheet .bid-grip{position:sticky;top:0;z-index:2;display:grid;place-items:center;width:100%;height:34px;min-height:34px;margin:0;padding:0;border:0;background:white;touch-action:none;cursor:grab}
+.bid-grip span{width:42px;height:5px;border-radius:4px;background:#aeb8b3}
+.bid-fields>div{min-width:0}
+.bid-fields>div>small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.bid-sheet .bid-scope label{display:flex;flex-direction:row;align-items:center}

@@ -861,20 +861,69 @@ async function workerScreen(page,id,params,seq){
     return;
   }
   if(currentAuth()&&t.demo){show(2,'Тестовый тендер',requestCard+'<p class="demo-note">Предложения в этом тендере демонстрационные. Для проверки ролей откройте демоверсию без входа в аккаунт. Для настоящих откликов создайте новый тендер.</p>','market');return;}
+  const stages=({
+    'Фундамент':['Закупка материалов','Разметка','Копка траншей','Подготовка основания','Опалубка','Армирование','Заливка бетона','Распалубка'],
+    'Кровля':['Закупка материалов','Демонтаж покрытия','Монтаж обрешётки','Укладка покрытия','Монтаж водостока'],
+    'Электромонтаж':['Закупка материалов','Прокладка кабеля','Установка розеток','Сборка щита','Подключение освещения'],
+    'Отделочные работы':['Закупка материалов','Демонтаж','Подготовка поверхностей','Чистовая отделка'],
+    'Строительство дома':['Закупка материалов','Фундамент','Возведение стен','Перекрытия','Кровля']
+  })[t.kind] || [];
+  const scope=stages.length?'<fieldset class="bid-scope"><legend>Какие работы возьмёте?</legend><label class="bid-select-all"><input type="checkbox" data-all-stages>Выбрать все</label><div>'+stages.map(stage=>'<label><input type="checkbox" name="stage" value="'+esc(stage)+'">'+esc(stage)+'</label>').join('')+'</div></fieldset>':'';
+  const phrases={'Об опыте':'Мой опыт подобных работ — ','О сроках':'Готов начать ','Задать вопрос':'Есть ли проект для уточнения сметы?'};
   const performer='<div class="bid-profile">'+avatar(p)+'<div><small>Отклик от</small><strong>'+esc(p.name)+'</strong><span>'+esc([p.type,p.city].filter(Boolean).join(' · '))+'</span></div>'+'</div>';
   show(2,'Отклик на заявку',requestCard+materials+
-    '<button type="button" class="primary wide" data-open-bid>'+ (editing?'Редактировать отклик':'Откликнуться')+'</button><dialog class="bid-sheet" aria-label="Оформление отклика"><button type="button" data-close-bid>Закрыть</button>'+performer+'<section class="bid-compose"><div class="bid-compose-head"><h3>Ваше предложение</h3><span>Заказчик увидит цену, срок и комментарий</span></div>'+
-    '<form id="bid-form"><div class="bid-fields"><label for="bid-price">Стоимость работ, ₽<input id="bid-price" name="price" type="number" inputmode="numeric" min="1" max="100000000000" required placeholder="Например, '+Math.round(Number(t.budget)*.9).toLocaleString('ru-RU')+'"></label>'+
-    '<label for="bid-period">Срок выполнения<input id="bid-period" name="period" list="period-options" required maxlength="80" placeholder="Например, 3 недели"><datalist id="period-options"><option value="До 2 недель"><option value="3 недели"><option value="1 месяц"><option value="1–2 месяца"></datalist></label></div>'+
-    '<label for="bid-comment">Комментарий заказчику <small>по желанию</small><textarea id="bid-comment" name="terms" maxlength="1500" placeholder="Укажите, что входит в стоимость, когда готовы начать и какую гарантию даёте"></textarea></label>'+
+    '<button type="button" class="primary wide" data-open-bid>'+ (editing?'Редактировать отклик':'Откликнуться')+'</button><dialog class="bid-sheet" aria-label="Оформление отклика"><button type="button" class="bid-grip" data-close-bid aria-label="Закрыть панель"><span></span></button>'+performer+'<section class="bid-compose"><div class="bid-compose-head"><h3>Ваш отклик</h3><span>'+esc(t.subtype||t.kind)+'</span></div>'+
+    '<form id="bid-form"><div class="bid-fields"><div><label for="bid-price">Стоимость работ, ₽<input id="bid-price" name="price" type="number" inputmode="numeric" min="1" max="100000000000" required aria-describedby="price-example"></label><small id="price-example">Например, '+Math.round(Number(t.budget)*.9).toLocaleString('ru-RU')+' ₽</small></div>'+
+    '<div><label for="bid-period">Срок выполнения<input id="bid-period" name="period" list="period-options" required maxlength="80" aria-describedby="period-example"><datalist id="period-options"><option value="До 2 недель"><option value="3 недели"><option value="1 месяц"><option value="1–2 месяца"></datalist></label><small id="period-example">Например, 3 недели</small></div></div>'+
+    scope+'<label for="bid-comment">Сообщение заказчику</label><div class="bid-phrases">'+Object.keys(phrases).map(label=>'<button type="button" data-phrase="'+esc(label)+'">'+esc(label)+'</button>').join('')+'</div>'+
+    '<textarea id="bid-comment" name="terms" maxlength="1500" placeholder="Укажите, что входит в стоимость, когда готовы начать и какую гарантию даёте"></textarea>'+
     '<p data-bid-error role="alert" hidden></p><div class="bid-submit"><span>Контакты откроются после выбора исполнителя.</span><button class="primary" type="submit">'+(editing?'Сохранить изменения':'Отправить отклик')+'</button></div></form></section></dialog>','market');
   const sheet=screen.querySelector('.bid-sheet'), form=sheet.querySelector('form');
   if(editing){
     form.dataset.edit='1';
     for(const key of ['price','period','terms'])form.elements[key].value=own[key]??'';
   }
+  const comment=form.elements.terms;
+  const boxes=[...form.querySelectorAll('[name=stage]')];
+  const all=form.querySelector('[data-all-stages]');
+  if(all){
+    const [first,...rest]=comment.value.split('\n');
+    const selected=first.startsWith('Беру на себя: ')?first.slice('Беру на себя: '.length).split(', '):[];
+    if(selected.length && selected.every(stage=>stages.includes(stage))){
+      boxes.forEach(box=>box.checked=selected.includes(box.value));
+      comment.value=rest.join('\n').trimStart();
+    }
+    const sync=()=>{all.checked=boxes.every(box=>box.checked);all.indeterminate=!all.checked && boxes.some(box=>box.checked);};
+    all.onclick=()=>{const check=!boxes.every(box=>box.checked);boxes.forEach(box=>box.checked=check);sync();};
+    boxes.forEach(box=>box.onchange=sync);
+    sync();
+  }
+  form.querySelectorAll('[data-phrase]').forEach(button=>button.onclick=()=>{
+    const addition=(comment.value.trim()?'\n':'')+phrases[button.dataset.phrase];
+    if(comment.value.length+addition.length<=comment.maxLength)comment.setRangeText(addition,comment.value.length,comment.value.length,'end');
+    comment.focus();
+  });
   screen.querySelector('[data-open-bid]').onclick=()=>sheet.showModal();
-  sheet.querySelector('[data-close-bid]').onclick=()=>sheet.close();
+  const grip=sheet.querySelector('[data-close-bid]');
+  let startY=null, dragged=false;
+  grip.onpointerdown=e=>{startY=e.clientY;dragged=false;grip.setPointerCapture(e.pointerId);};
+  grip.onpointermove=e=>{
+    if(startY===null)return;
+    const dy=Math.max(0,e.clientY-startY);
+    if(dy>6)dragged=true;
+    sheet.style.transform='translateY('+dy+'px)';
+  };
+  grip.onpointerup=e=>{
+    if(startY!==null && e.clientY-startY>55)sheet.close();
+    startY=null;sheet.style.transform='';
+  };
+  grip.onpointercancel=()=>{startY=null;dragged=false;sheet.style.transform='';};
+  grip.onclick=e=>{if(!dragged||e.detail===0)sheet.close();dragged=false;};
+  sheet.onclick=e=>{
+    if(e.target!==sheet)return;
+    const r=sheet.getBoundingClientRect();
+    if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)sheet.close();
+  };
   if(editing || params.has('respond'))sheet.showModal();
 }
 document.addEventListener('submit',async event=>{
@@ -913,7 +962,10 @@ document.addEventListener('submit',async event=>{
     if(!p||!period||!Number.isSafeInteger(price)||price<=0||price>100000000000)throw Error('Проверьте цену и срок выполнения.');
     if(ownsTender(current))throw Error('Нельзя откликнуться на собственный тендер.');
     if(currentAuth()&&current.demo)throw Error('Это тестовый тендер. Для проверки откликов выберите тестового пользователя в демоверсии.');
-    const bid={...p,id:currentAuth()?.user.id||p.id,price,period,terms:value('terms')};
+    const selected=data.getAll('stage');
+    const terms=[selected.length?'Беру на себя: '+selected.join(', '):'',value('terms')].filter(Boolean).join('\n\n');
+    if(terms.length>1500)throw Error('Сократите комментарий. Выбранные работы и сообщение должны поместиться в 1500 символов.');
+    const bid={...p,id:currentAuth()?.user.id||p.id,price,period,terms};
     const editing=form.dataset.edit==='1';
     if(editing){
       if(!myBid(current,p)||current.winner!=null)throw Error('Редактирование недоступно.');
