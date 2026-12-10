@@ -481,3 +481,8 @@ dialog.bid-sheet{padding-top:0;overscroll-behavior:contain}
 .bid-sheet .bid-fields{align-items:start}
 .bid-sheet .bid-fields>div>label{display:flex;flex-direction:column;gap:6px;margin:0}
 .bid-sheet .bid-fields input,.bid-sheet .bid-fields select{height:42px;margin:0;box-sizing:border-box}
+
+.apply-facts .bid-count-people{display:flex;align-items:center;justify-content:center;gap:5px}
+.bid-people{display:inline-flex;align-items:center;color:var(--muted)}
+.bid-people svg{width:13px;height:16px;flex:none}
+.bid-people svg+svg{margin-left:-3px}

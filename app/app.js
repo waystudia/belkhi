@@ -846,7 +846,7 @@ async function workerScreen(page,id,params,seq){
   const requestCard='<article class="apply-request">'+
     (cover?'<button type="button" class="apply-cover" data-cover aria-label="Открыть фото объекта"><img src="'+esc(cover.url)+'" alt="'+esc(cover.name)+'"></button>':'')+
     '<div class="apply-request-body"><div class="apply-request-head"><div><h2>'+esc(t.title||t.kind)+'</h2><span>'+esc([t.kind,t.district].filter(Boolean).join(' · '))+'</span></div><span class="tag">'+(t.winner==null?'Приём откликов':'Закрыт')+'</span></div>'+
-    '<dl class="apply-facts"><div><dt>Бюджет заказчика</dt><dd>'+money(t.budget)+'</dd></div><div><dt>Желаемый срок</dt><dd>'+esc(t.period)+'</dd></div><div><dt>Откликов</dt><dd>'+bidCount(t)+'</dd></div></dl>'+
+    '<dl class="apply-facts"><div><dt>Бюджет заказчика</dt><dd>'+money(t.budget)+'</dd></div><div><dt>Желаемый срок</dt><dd>'+esc(t.period)+'</dd></div><div><dt>Откликов</dt><dd class="bid-count-people"><span>'+bidCount(t)+'</span><span class="bid-people" aria-hidden="true">'+Array.from({length:Math.min(3,Math.max(0,Number(bidCount(t))||0))},()=>icon('person')).join('')+'</span></dd></div></dl>'+
     tenderDescription(t.description)+tenderParameters(t,esc)+'</div></article>';
   const intro=requestCard;
   const editing=Boolean(own && t.winner==null && params.has('edit'));

@@ -1,6 +1,6 @@
 // Cache only the public application shell. Auth, API responses and user media never enter CacheStorage.
-const CACHE = 'belkhi-shell-20261210-fields-aligned';
-const SHELL = ['./', './offline.html', './style.css?v=20261210-fields-aligned', './accounts.css?v=20261202-1', './workspace.css?v=20261210-fields-aligned', './design-tokens.css?v=20261112-pill-2', './tender-wizard.css?v=20261119-compact-2', './tender-feed.css?v=20261210-fields-aligned', './pwa.css', './pwa.js', './manifest.webmanifest'];
+const CACHE = 'belkhi-shell-20261210-bid-people';
+const SHELL = ['./', './offline.html', './style.css?v=20261210-bid-people', './accounts.css?v=20261202-1', './workspace.css?v=20261210-bid-people', './design-tokens.css?v=20261112-pill-2', './tender-wizard.css?v=20261119-compact-2', './tender-feed.css?v=20261210-bid-people', './pwa.css', './pwa.js', './manifest.webmanifest'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('belkhi-shell-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', event => {
