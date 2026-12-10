@@ -563,6 +563,7 @@ function tenderMedia(t){
   }
   return files;
 }
+const bidPlural=new Intl.PluralRules('ru');
 function feedPost(t,p,saved){
   const target=ownsTender(t)?'#offers/'+encodeURIComponent(t.id):detailRoute(t,p), own=myBid(t,p);
   const files=tenderMedia(t);
@@ -573,15 +574,18 @@ function feedPost(t,p,saved){
   const responseAction=ownsTender(t)?`<a class="btn primary" href="${esc(target)}">Смотреть отклики</a>`:own
     ? `<a class="btn primary" href="${esc(target)}">Мой отклик</a>`
     : t.winner==null?`<a class="btn primary" href="${esc(responseTarget)}">Откликнуться</a>`:'';
+  const bookmark=`<button class="workspace-icon bookmark" type="button" data-save-tender="${esc(t.id)}" aria-label="Сохранить тендер" aria-pressed="${saved}">${icon('bookmark')}</button>`;
+  const count=bidCount(t);
+  const countWord={one:'отклик',few:'отклика',many:'откликов',other:'отклика'}[bidPlural.select(count)];
+  const title=(t.title||t.kind).replace(/(\d)\s+(м[²³]?)(?=\s|$|[,.])/gu,'$1\u00a0$2');
   return `<article class="feed-post">
-    <div class="post-heading"><span class="feed-subject-icon">${icon('tools')}</span><div><a href="${esc(target)}"><strong>${esc(t.kind)}</strong></a><small>${esc(t.district)}${t.demo||t.localDemo?' · Демо':''}${t.winner!=null?' · Закрыт':''}</small></div></div>
-    ${media?'<div class="feed-cover feed-gallery" data-gallery="'+esc(t.id)+'">'+media+'</div>':''}
+    <div class="post-heading"><span class="feed-subject-icon">${icon('tools')}</span><div><a href="${esc(target)}"><strong>${esc(t.kind)}</strong></a><small>${esc(t.district)}${t.demo||t.localDemo?' · Демо':''}${t.winner!=null?' · Закрыт':''}</small></div>${media?'':bookmark}</div>
+    ${media?'<div class="feed-visual"><div class="feed-cover feed-gallery" data-gallery="'+esc(t.id)+'">'+media+'</div>'+bookmark+'</div>':''}
     <div class="feed-caption">
-      <div class="feed-summary-head"><h3>${esc(t.title||t.kind)}</h3><button class="workspace-icon bookmark" type="button" data-save-tender="${esc(t.id)}" aria-label="Сохранить тендер" aria-pressed="${saved}">${icon('bookmark')}</button></div>
-      <div class="feed-budget"><strong>${money(t.budget)}</strong><span>Бюджет заказчика</span></div>
-      <div class="feed-quick-facts"><span>Срок: ${esc(t.period)}</span><span>Откликов: ${bidCount(t)}</span></div>
+      <h3 class="feed-title">${esc(title)}</h3>
+      <div class="feed-conditions"><strong aria-label="Бюджет заказчика ${esc(money(t.budget))}">${money(t.budget)}</strong>${t.period?'<span>'+esc(t.period)+'</span>':''}<span>${count} ${countWord}</span></div>
       ${t.description?'<p class="feed-summary-description">'+esc(t.description)+'</p>':''}
-      <div class="feed-tender-actions"><a class="btn secondary" href="${esc(target)}">Открыть тендер ${icon('arrow')}</a>${responseAction}</div>
+      <div class="feed-tender-actions"><a class="feed-details-link" aria-label="Подробнее — Открыть тендер" href="${esc(target)}">Подробнее ${icon('arrow')}</a>${responseAction}</div>
     </div></article>`;
 }
 function marketTile(t,p){
@@ -868,12 +872,13 @@ async function workerScreen(page,id,params,seq){
     'Отделочные работы':['Закупка материалов','Демонтаж','Подготовка поверхностей','Чистовая отделка'],
     'Строительство дома':['Закупка материалов','Фундамент','Возведение стен','Перекрытия','Кровля']
   })[t.kind] || [];
-  const scope=stages.length?'<fieldset class="bid-scope"><legend>Какие работы возьмёте?</legend><label class="bid-select-all"><input type="checkbox" data-all-stages>Выбрать все</label><div>'+stages.map(stage=>'<label><input type="checkbox" name="stage" value="'+esc(stage)+'">'+esc(stage)+'</label>').join('')+'</div></fieldset>':'';
-  const phrases={'Об опыте':'Мой опыт подобных работ — ','О сроках':'Готов начать ','Задать вопрос':'Есть ли проект для уточнения сметы?'};
+  const scope=stages.length?'<fieldset class="bid-scope"><legend>Какие работы возьмёте?</legend><div>'+stages.map(stage=>'<label><input type="checkbox" name="stage" value="'+esc(stage)+'">'+esc(stage)+'</label>').join('')+'</div></fieldset>':'';
+  const topics=['Об опыте','О сроках','Задать вопрос'];
   show(2,'Отклик на заявку',requestCard+materials+
     '<button type="button" class="primary wide" data-open-bid>'+ (editing?'Редактировать отклик':'Откликнуться')+'</button><dialog class="bid-sheet" aria-label="Оформление отклика"><button type="button" class="bid-grip" data-close-bid aria-label="Закрыть панель"><span></span></button><section class="bid-compose"><div class="bid-compose-head"><h3>Ваш отклик</h3><span>'+esc(t.subtype||t.kind)+'</span></div>'+
     '<form id="bid-form">' +
-    scope+'<label for="bid-comment">Сообщение заказчику</label><div class="bid-phrases">'+Object.keys(phrases).map(label=>'<button type="button" data-phrase="'+esc(label)+'">＋ '+esc(label)+'</button>').join('')+'</div>'+
+    scope+'<label for="bid-comment">Сообщение заказчику</label><div class="bid-phrases">'+topics.map((label,i)=>'<button type="button" aria-expanded="false" aria-controls="bid-topic-'+i+'" data-phrase="'+i+'">＋ '+esc(label)+'</button>').join('')+'</div>'+
+    topics.map((label,i)=>'<label hidden class="bid-topic">'+(i===2?'Вопрос заказчику':label)+'<input id="bid-topic-'+i+'" data-topic="'+(i===2?'Вопрос заказчику':label)+'" maxlength="1500" disabled></label>').join('')+
     '<textarea id="bid-comment" name="terms" maxlength="1500" placeholder="Укажите, что входит в стоимость, когда готовы начать и какую гарантию даёте"></textarea>'+
     '<div class="bid-fields"><div><label for="bid-price">Стоимость работ, ₽<input id="bid-price" name="price" type="number" inputmode="numeric" min="1" max="100000000000" required aria-describedby="price-example"></label><small id="price-example">Например, '+Math.round(Number(t.budget)*.9).toLocaleString('ru-RU')+' ₽</small></div>'+
     '<div><label for="bid-period">Срок выполнения<input id="bid-period" name="period" list="period-options" required maxlength="80" aria-describedby="period-example"><datalist id="period-options"><option value="До 2 недель"><option value="3 недели"><option value="1 месяц"><option value="1–2 месяца"></datalist></label><small id="period-example">Например, 3 недели</small></div></div>'+
@@ -885,24 +890,34 @@ async function workerScreen(page,id,params,seq){
   }
   const comment=form.elements.terms;
   const boxes=[...form.querySelectorAll('[name=stage]')];
-  const all=form.querySelector('[data-all-stages]');
-  if(all){
+  if(boxes.length){
     const [first,...rest]=comment.value.split('\n');
     const selected=first.startsWith('Беру на себя: ')?first.slice('Беру на себя: '.length).split(', '):[];
     if(selected.length && selected.every(stage=>stages.includes(stage))){
       boxes.forEach(box=>box.checked=selected.includes(box.value));
       comment.value=rest.join('\n').trimStart();
     }
-    const sync=()=>{all.checked=boxes.every(box=>box.checked);all.indeterminate=!all.checked && boxes.some(box=>box.checked);};
-    all.onclick=()=>{const check=!boxes.every(box=>box.checked);boxes.forEach(box=>box.checked=check);sync();};
-    boxes.forEach(box=>box.onchange=sync);
-    sync();
   }
-  form.querySelectorAll('[data-phrase]').forEach(button=>button.onclick=()=>{
-    const addition=(comment.value.trim()?'\n':'')+phrases[button.dataset.phrase];
-    if(comment.value.length+addition.length<=comment.maxLength)comment.setRangeText(addition,comment.value.length,comment.value.length,'end');
-    comment.focus();
-  });
+  for(const button of form.querySelectorAll('[data-phrase]')){
+    const input=form.querySelector('#'+button.getAttribute('aria-controls'));
+    const setOpen=open=>{
+      input.disabled=!open;
+      input.parentElement.hidden=!open;
+      button.setAttribute('aria-expanded',String(open));
+    };
+    const prefix=input.dataset.topic+': ';
+    const paragraphs=comment.value.split('\n\n');
+    const index=paragraphs.findIndex(part=>part.startsWith(prefix)&&!part.includes('\n'));
+    if(editing && index>=0){
+      input.value=paragraphs.splice(index,1)[0].slice(prefix.length);
+      comment.value=paragraphs.join('\n\n');
+      setOpen(true);
+    }
+    button.onclick=()=>{
+      setOpen(input.disabled);
+      if(!input.disabled)input.focus();
+    };
+  }
   screen.querySelector('[data-open-bid]').onclick=()=>sheet.showModal();
   const grip=sheet.querySelector('[data-close-bid]');
   let startY=null, dragged=false;
@@ -963,7 +978,8 @@ document.addEventListener('submit',async event=>{
     if(ownsTender(current))throw Error('Нельзя откликнуться на собственный тендер.');
     if(currentAuth()&&current.demo)throw Error('Это тестовый тендер. Для проверки откликов выберите тестового пользователя в демоверсии.');
     const selected=data.getAll('stage');
-    const terms=[selected.length?'Беру на себя: '+selected.join(', '):'',value('terms')].filter(Boolean).join('\n\n');
+    const details=[...form.querySelectorAll('[data-topic]:enabled')].filter(input=>input.value.trim()).map(input=>input.dataset.topic+': '+input.value.trim());
+    const terms=[selected.length?'Беру на себя: '+selected.join(', '):'',value('terms'),...details].filter(Boolean).join('\n\n');
     if(terms.length>1500)throw Error('Сократите комментарий. Выбранные работы и сообщение должны поместиться в 1500 символов.');
     const bid={...p,id:currentAuth()?.user.id||p.id,price,period,terms};
     const editing=form.dataset.edit==='1';
