@@ -76,3 +76,9 @@ dialog.map-project-sheet{touch-action:none;overscroll-behavior:contain}
 .work-map .work-photo-marker{width:116px;background:transparent;border:0;padding:0}.work-map .work-map-pin{display:block;width:22px;height:22px}
 
 .map-title-actions{margin-inline-start:auto;display:flex;align-items:center;gap:6px}.map-title-actions .secondary{display:inline-flex;gap:5px;align-items:center}.map-title-actions .icon{width:16px;height:16px}
+
+.work-map .ol-zoom{top:10px;left:10px;display:grid;gap:0;padding:0;border:1px solid #cddad3;border-radius:12px;background:white;box-shadow:0 2px 8px #20392c24}
+.work-map .ol-zoom button{box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:white;color:#203d2e;font:500 23px/1 system-ui}
+.work-map .ol-zoom .ol-zoom-in{border-radius:12px 12px 0 0;border-bottom:1px solid #dde5df}
+.work-map .ol-zoom .ol-zoom-out{border-radius:0 0 12px 12px}
+.work-map .ol-zoom button:active{background:#e7f2ea}

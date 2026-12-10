@@ -1062,9 +1062,7 @@ function paintPanel() {
   const locations=state.locations || {};
   const mappedProjects=state.projects.filter(item=>!projectFilter || item.id===projectFilter);
   if(route==="work-map"){
-    const kinds=[...new Set(mappedProjects.map(item=>item.kind).filter(Boolean))].sort();
-    const tools=`<div class="map-tools"><input type="search" data-map-search aria-label="Поиск по названию или адресу" placeholder="Название или адрес"><select data-map-kind aria-label="Специальность"><option value="">Все специальности</option>${kinds.map(k=>'<option>'+esc(k)+'</option>').join('')}</select></div>`;
-    body=panelHeader("Карта объектов")+'<div class="detail-body map-canvas"><div class="work-map" aria-label="Карта объектов"></div><details class="map-directory"><summary>Поиск</summary><div class="map-directory-content">'+tools+'<p data-map-empty hidden>По вашему запросу объектов нет.</p>'+mappedProjects.map(item=>`<section class="map-project"><button class="text-button" data-project="${esc(item.id)}">${esc(item.name)}</button><small>${esc(locations[item.id]?.address || item.place)}</small><button class="secondary" data-address="${esc(item.id)}">${locations[item.id]?.point?'Изменить точку':'Указать точку'}</button></section>`).join('')+(mappedProjects.length?'':'<p>Добавьте первый объект, чтобы отметить его на карте.</p>')+'</div></details></div>';
+    body=panelHeader("Карта объектов")+'<div class="detail-body map-canvas"><div class="work-map" aria-label="Карта объектов"></div></div>';
   }
   if(route==="address" && project(id)){
     body=panelHeader("Адрес объекта")+`<div class="detail-body"><form id="address-form" data-id="${esc(id)}"><strong>${esc(project(id).name)}</strong><label>Адрес<input name="address" maxlength="240" placeholder="Город, улица, дом" value="${esc(locations[id]?.address||'')}"></label><p>Нажмите на карту в месте проведения работ.</p><div class="work-map" aria-label="Выбор точки"></div><small role="status">${locations[id]?.point?'Точка выбрана':''}</small><button class="primary">Сохранить адрес и точку</button><small>Сохраняется в этом браузере.</small></form></div>`;
@@ -1159,24 +1157,7 @@ function paintPanel() {
     if (!detail.open) detail.showModal();
     else detail.querySelector("#detail-title").focus({ preventScroll: true });
     const map=detail.querySelector('.work-map');
-    const filterMarkers=map && drawWorkMap(map,route==='address'?[project(id)]:mappedProjects,locations,route==='address'?{id,form:detail.querySelector('form')}:null,id=>openPanel('project',id),mapPreview);
-    if(route==='work-map'){
-      const search=detail.querySelector('[data-map-search]'), kind=detail.querySelector('[data-map-kind]');
-      const rows=detail.querySelectorAll('.map-project');
-      const filter=()=>{
-        const term=search.value.trim().toLocaleLowerCase('ru');
-        const ids=new Set();
-        mappedProjects.forEach((item,i)=>{
-          const matches=(!kind.value||item.kind===kind.value) && [item.name,item.place,locations[item.id]?.address].join(' ').toLocaleLowerCase('ru').includes(term);
-          rows[i].hidden=!matches;
-          if(matches)ids.add(item.id);
-        });
-        filterMarkers(ids);
-        detail.querySelector('[data-map-empty]').hidden=ids.size>0 || !mappedProjects.length;
-      };
-      search.oninput=filter;
-      kind.onchange=filter;
-    }
+    if(map)drawWorkMap(map,route==='address'?[project(id)]:mappedProjects,locations,route==='address'?{id,form:detail.querySelector('form')}:null,id=>openPanel('project',id),mapPreview);
     detail.querySelector("[data-delete-cancel]")?.focus({preventScroll:true});
   } else if (detail.open) {
     detail.close();

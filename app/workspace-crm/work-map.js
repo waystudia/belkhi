@@ -12,7 +12,12 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
   const view=new ol.View({center:ol.proj.fromLonLat([45.695,43.317]),zoom:10,maxZoom:19});
   const map=new ol.Map({target:container,view,layers:[new ol.layer.Tile({source:new ol.source.OSM({attributionsCollapsible:false})})]});
   activeMap=map;
-  const points=[], markers=new Map();
+  for(const [selector,label] of [['.ol-zoom-in','Приблизить'],['.ol-zoom-out','Отдалить']]){
+    const button=container.querySelector(selector);
+    button.setAttribute('aria-label',label);
+    button.title=label;
+  }
+  const points=[];
   let marker;
   const coordinates=point=>ol.proj.fromLonLat([point[1],point[0]]);
   function pin(point,element){
@@ -47,7 +52,6 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
     button.append(badge);
     button.setAttribute('aria-label',project.name);
     marker=pin(location.point,editing?null:button);
-    markers.set(project.id,marker);
     if (!editing) button.addEventListener('click',()=>{
       activeSheet?.remove();
       const sheet=document.createElement('dialog');
@@ -107,12 +111,4 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
     });
   }
   requestAnimationFrame(()=>{if(activeMap===map)map.updateSize();});
-  return ids=>{
-    const visible=[];
-    for(const [id,pin] of markers){
-      if(ids.has(id)){if(!pin.getMap())map.addOverlay(pin);visible.push(pin.getPosition());}
-      else if(pin.getMap())map.removeOverlay(pin);
-    }
-    fit(visible);
-  };
 }
