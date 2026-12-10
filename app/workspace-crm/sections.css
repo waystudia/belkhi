@@ -63,3 +63,12 @@ dialog.map-project-sheet[open]{position:fixed;inset:auto 0 0;margin:0 auto;width
 .map-crew>h3{font-size:14px;margin:14px 0 8px}.map-contact{display:flex;align-items:center;gap:10px}.map-initial{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#eef1ee;color:#375344;flex:none}.map-contact strong,.map-contact small{display:block}.map-contact small{font-size:12px}
 .map-project-sheet>.primary{position:sticky;bottom:0}.map-object-head>div,.map-contact>div{min-width:0;overflow-wrap:anywhere}
 @media(min-width:650px){.map-tools{grid-template-columns:minmax(220px,400px) minmax(160px,230px)}}
+#detail[data-route="work-map"][open]{display:flex;flex-direction:column;height:100dvh;max-height:100dvh;overflow:hidden}
+#detail .map-canvas{padding:0;position:relative;flex:1;min-height:0;overflow:hidden}
+#detail .map-canvas>.work-map{width:100%;height:100%;border-radius:0}
+.map-directory{position:absolute;bottom:24px;right:10px;z-index:2;border-radius:14px;background:white;box-shadow:0 2px 12px #15352833;max-height:75%;max-width:calc(100% - 20px);overflow:auto}
+.map-directory[open]{width:min(420px,calc(100% - 20px))}
+.map-directory summary{cursor:pointer;padding:10px 14px;color:#154730;font-weight:700}
+.map-directory-content{padding:0 12px 10px}.map-directory .map-tools{grid-template-columns:1fr}.map-directory .map-project button:first-child{justify-self:start}
+.leaflet-container .work-photo-marker .map-pin-content>img{width:42px!important;height:42px!important;min-width:42px;max-width:42px!important;aspect-ratio:1;border-radius:50%;object-fit:cover;box-sizing:border-box}
+dialog.map-project-sheet{touch-action:none;overscroll-behavior:contain}

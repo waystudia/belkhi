@@ -58,9 +58,37 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
       sheet.showModal();
       const grip=sheet.querySelector('.map-grip');
       grip.onclick=()=>sheet.close();
-      let startY;
-      grip.onpointerdown=e=>{startY=e.clientY;grip.setPointerCapture(e.pointerId);};
-      grip.onpointerup=e=>{if(e.clientY-startY>40)sheet.close();};
+      let drag=null, suppressClick=false;
+      sheet.onpointerdown=e=>{
+        if(!e.isPrimary || e.button!==0)return;
+        suppressClick=false;
+        drag={id:e.pointerId,y:e.clientY,x:e.clientX,scroll:sheet.scrollTop,offset:0,moved:false};
+      };
+      sheet.onpointermove=e=>{
+        if(!drag || drag.id!==e.pointerId)return;
+        const dy=e.clientY-drag.y;
+        if(!drag.moved && (Math.abs(dy)<6 || Math.abs(e.clientX-drag.x)>Math.abs(dy)))return;
+        drag.moved=true;
+        sheet.setPointerCapture(e.pointerId);
+        drag.offset=Math.max(0,dy);
+        sheet.scrollTop=drag.scroll+Math.max(0,-dy);
+        sheet.style.transform='translateY('+drag.offset+'px)';
+      };
+      const finish=(e,cancelled)=>{
+        if(!drag || e.pointerId!==drag.id)return;
+        const {offset,moved}=drag;
+        drag=null;
+        if(!moved)return;
+        suppressClick=true;
+        const height=sheet.getBoundingClientRect().height;
+        const dismiss=!cancelled && offset>height/2;
+        sheet.style.transform='';
+        const motion=sheet.animate([{transform:'translateY('+offset+'px)'},{transform:'translateY('+(dismiss?height:0)+'px)'}],{duration:160,easing:'ease-out'});
+        motion.onfinish=()=>{if(dismiss && sheet.open)sheet.close();};
+      };
+      sheet.onpointerup=e=>finish(e,false);
+      sheet.onpointercancel=e=>finish(e,true);
+      sheet.addEventListener('click',e=>{if(suppressClick){e.stopImmediatePropagation();e.preventDefault();suppressClick=false;}},true);
       sheet.onclick=e=>{if(e.target===sheet && e.clientY<sheet.getBoundingClientRect().top)sheet.close();};
       sheet.onclose=()=>sheet.remove();
       sheet.querySelector('[data-open-map-object]').onclick=()=>{sheet.close();onOpen(project.id);};
