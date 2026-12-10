@@ -82,3 +82,12 @@ dialog.map-project-sheet{touch-action:none;overscroll-behavior:contain}
 .work-map .ol-zoom .ol-zoom-in{border-radius:12px 12px 0 0;border-bottom:1px solid #dde5df}
 .work-map .ol-zoom .ol-zoom-out{border-radius:0 0 12px 12px}
 .work-map .ol-zoom button:active{background:#e7f2ea}
+
+@media(max-width:999px){
+  .objects-layout .attention-trigger{padding:12px;gap:10px;border:1px solid #e4d5b7;border-radius:13px;background:#fff9ed;color:#352d20}
+  .attention-trigger>.icon{align-self:flex-start;margin-top:3px;color:#815a17;flex:none}
+  .attention-copy small{margin:0 0 3px;color:#795617;font-weight:600}
+  .attention-copy strong{font-size:14px;line-height:1.3}
+  .attention-copy>span{display:block;margin-top:4px;font-size:12px;font-weight:400;color:#655d50;overflow-wrap:anywhere}
+  .attention-trigger>.attention-cta{padding:8px 10px;background:#fff;border:1px solid #c7b693;border-radius:8px;color:#513c16;text-decoration:none;font-size:12px;font-weight:600}
+}

@@ -373,9 +373,9 @@ function attentionTrigger() {
     documents ? (documents === 1 ? "Ожидается " : "Ожидаются ") + documents + " " + plural(documents,"документ","документа","документов") : ""
   ].filter(Boolean).join(" · ");
   const target = items.length === 1 ? 'data-' + first.kind + '="' + esc(first.id) + '"' : 'data-action="attention"';
-  const detail = items.length === 1 ? first.name + " · " + first.project : "Откройте список и выберите, что проверить.";
+  const single = items.length === 1;
   return '<button class="attention-trigger" ' + target + '>' + icon(items.length === 1 && first.kind === "document" ? "file" : "check") +
-    '<span class="attention-copy"><strong>' + esc(title) + '</strong><small>' + esc(detail) + '</small></span><span class="attention-cta">' + (items.length === 1 ? "Открыть" : "Посмотреть") + '</span></button>';
+    '<span class="attention-copy">' + (single ? '<small>' + esc(title) + '</small>' : '') + '<strong>' + esc(single ? first.name : title) + '</strong>' + (single && first.project ? '<span>' + esc(first.project) + '</span>' : '') + '</span><span class="attention-cta">' + (single ? "Открыть" : "К списку") + '</span></button>';
 }
 function nextWork(tasks) {
   return tasks.filter(task => task.status !== "done").sort((a, b) => {
