@@ -574,16 +574,18 @@ function feedPost(t,p,saved){
   const responseAction=ownsTender(t)?`<a class="btn primary" href="${esc(target)}">Смотреть отклики</a>`:own
     ? `<a class="btn primary" href="${esc(target)}">Мой отклик</a>`
     : t.winner==null?`<a class="btn primary" href="${esc(responseTarget)}">Откликнуться</a>`:'';
+  const photoBudget=files.some(file=>file.image);
+  const budget=`<strong aria-label="Бюджет заказчика ${esc(money(t.budget))}">${money(t.budget)}</strong>`;
   const bookmark=`<button class="workspace-icon bookmark" type="button" data-save-tender="${esc(t.id)}" aria-label="Сохранить тендер" aria-pressed="${saved}">${icon('bookmark')}</button>`;
   const count=bidCount(t);
   const countWord={one:'отклик',few:'отклика',many:'откликов',other:'отклика'}[bidPlural.select(count)];
   const title=(t.title||t.kind).replace(/(\d)\s+(м[²³]?)(?=\s|$|[,.])/gu,'$1\u00a0$2');
   return `<article class="feed-post">
-    <div class="post-heading"><span class="feed-subject-icon">${icon('tools')}</span><div><a href="${esc(target)}"><strong>${esc(t.kind)}</strong></a><small>${esc(t.district)}${t.demo||t.localDemo?' · Демо':''}${t.winner!=null?' · Закрыт':''}</small></div>${media?'':bookmark}</div>
-    ${media?'<div class="feed-visual"><div class="feed-cover feed-gallery" data-gallery="'+esc(t.id)+'">'+media+'</div>'+bookmark+'</div>':''}
+    <div class="post-heading"><span class="feed-subject-icon">${icon('tools')}</span><div><a href="${esc(target)}"><strong>${esc(t.kind)}</strong></a><small>${esc(t.district)}${t.demo||t.localDemo?' · Демо':''}${t.winner!=null?' · Закрыт':''}</small></div>${bookmark}</div>
+    ${media?'<div class="feed-visual"><div class="feed-cover feed-gallery" data-gallery="'+esc(t.id)+'">'+media+'</div>'+(photoBudget?'<span class="feed-photo-budget">'+budget+'</span>':'')+'</div>':''}
     <div class="feed-caption">
       <h3 class="feed-title"><a href="${esc(target)}">${esc(title)}</a></h3>
-      <div class="feed-conditions"><strong aria-label="Бюджет заказчика ${esc(money(t.budget))}">${money(t.budget)}</strong>${t.period?'<span>'+esc(t.period)+'</span>':''}<span>${count} ${countWord}</span></div>
+      <div class="feed-conditions">${photoBudget?'':budget}${t.period?'<span>'+esc(t.period)+'</span>':''}<span>${count} ${countWord}</span></div>
       ${t.description?'<p class="feed-summary-description">'+esc(t.description)+'</p>':''}
       ${responseAction?'<div class="feed-tender-actions">'+responseAction+'</div>':''}
     </div></article>`;

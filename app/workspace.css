@@ -522,7 +522,8 @@ body[data-surface="app"] main:has(.work-publications) .screen-heading {
 #add-photo .publish { justify-self: end; }
 #tender .pair, .bid-fields, .project-terms { gap: var(--control-gap); }
 .bid-fields { align-items: end; }
-#screen[data-page="apply"] .apply-cover { height: auto; aspect-ratio: 5/3; }
+#screen .apply-request .apply-cover { height:auto; aspect-ratio:auto; }
+#screen .apply-request .apply-cover img { width:100%; height:auto; object-fit:contain; }
 
 #screen:is([data-page="account"], [data-page="customer"], [data-page="activate-worker"]) .screen-heading h1,
 #screen[data-page="worker"]:has(#worker-profile) .screen-heading h1 {
