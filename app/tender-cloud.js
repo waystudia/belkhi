@@ -52,7 +52,7 @@ export async function syncTenders(records) {
       const req = store.get(row.id);
       req.onsuccess=()=>{
         const bids = offers.filter(b=>b.tender_id===row.id).map(b=>({
-          ...b.profile,id:b.performer_id,price:b.price,period:b.period,terms:b.terms,demo:false
+          ...b.profile,id:b.performer_id,price:b.price,period:b.period,terms:b.terms,editedAt:b.edited_at,demo:false
         }));
         const shared=projectById.get(row.id);
         const project=shared?{plan:shared.plan,log:shared.log,projectRevision:shared.revision}:{};

@@ -82,7 +82,7 @@ function demoSelector(){
 }
 function bids(t) {
   if(t.cloud)return t.bids||[];
-  if(t.catalogBids)return [...(t.bids||[]),...t.catalogBids.map(p=>({portfolio:[],rating:'—',projects:0,years:0,review:'Отзывов пока нет.',...people[p.id],...p,about:p.id==='0' && (!p.about || p.about==='Дома под ключ. Работаем с 2016 года.')?people[0].about:p.about||people[p.id]?.about}))];
+  if(t.catalogBids)return [...(t.bids||[]),...t.catalogBids.map(p=>({portfolio:[],rating:'—',projects:0,years:0,review:'Отзывов пока нет.',...people[p.id],...p,...t.offerEdits?.[p.id],about:p.id==='0' && (!p.about || p.about==='Дома под ключ. Работаем с 2016 года.')?people[0].about:p.about||people[p.id]?.about}))];
   const overrides=JSON.parse(accountStorage.getItem('belkhi-firms')||'{}');
   const samples = people.map((base, i) => ({
     ...base,...overrides[i], id:String(i), demo:true,
@@ -297,11 +297,19 @@ function offers(t,filter){
     ${cover}<div class="post-caption"><dl class="post-spec"><div><dt>Бюджет</dt><dd>до ${money(t.budget)}</dd></div><div><dt>Срок работ</dt><dd>${esc(t.period)}</dd></div></dl>
     ${t.description?'<p>'+esc(t.description)+'</p>':''}${tenderParameters(t,esc)}</div></article>`;
   const cards=list.map(p=>`<article class="entry offer-row">${avatar(p)}<div><strong>${esc(p.name)}</strong>
-    <small>${p.demo?'<b class="score">★ '+esc(p.rating)+'</b> · ':''}${esc(workerType(p.type))}${p.demo?' · Демо':''}</small>
+    <small>${p.editedAt?'Изменено · ':''}${p.demo?'<b class="score">★ '+esc(p.rating)+'</b> · ':''}${esc(workerType(p.type))}${p.demo?' · Демо':''}</small>
     <div class="offer-foot"><div><b>${money(p.price)}</b><small>${esc(p.period)}</small></div>
     ${link('profile/'+t.id+'/'+encodeURIComponent(p.id),'Посмотреть','btn primary')}</div></div></article>`).join('');
   show(1,'Отклики на тендер',post+tenderPhotoControls(t)+'<h3 class="responses-title">Отклики <small>'+all.length+'</small></h3><div class="offer-filters">'+filters+'</div>'+ (cards||'<p class="muted">Таких откликов пока нет.</p>'),'list');
   bindTenderPhotoControls(t);
+}
+function tenderDescription(value) {
+  const text = value || 'Описание работ не указано.';
+  if (text.length <= 160) return '<p class="apply-description">' + esc(text) + '</p>';
+  const preview = text.slice(0, 157).replace(/\s+\S*$/, '');
+  return '<div class="description-fold"><p class="apply-description">' + esc(preview) +
+    '<span data-ellipsis>…</span><span hidden data-remainder>' + esc(text.slice(preview.length)) +
+    '</span></p><button type="button" data-description-toggle aria-expanded="false">Читать полностью</button></div>';
 }
 function avatar(p){return p.demo?img(p.photo):'<span class="avatar">'+esc(p.name.trim().slice(0,1))+'</span>'}
 async function profile(t,p,tab,filter){
@@ -429,6 +437,7 @@ function bindWorkerPickers(){
   };
   const geo=document.querySelector('#worker-area-picker');
   const areas=bindTags(geo,'areas',splitPlaces,items=>items.join(', '));
+  geo.querySelector('[data-all-region]').onclick=()=>{areas.selected.splice(0,areas.selected.length,serviceRegion);areas.input.value='';areas.paint();geo.querySelector('.worker-suggestions').hidden=true;};
   bindPlacePicker(geo,{
     excluded:()=>areas.selected,
     select(place){
@@ -505,7 +514,7 @@ function editProfile(p={},joining=false){
         <label for="work-areas">Города и районы работы</label>
         <div class="worker-search">${icon('search')}<input id="work-areas" name="area_query" type="search" maxlength="100" autocomplete="off" placeholder="Найти город или район" aria-controls="worker-area-results"></div>
         <input type="hidden" name="areas" value="${esc(places)}">
-        <div id="worker-area-results" class="worker-suggestions" hidden></div>
+        <button type="button" class="btn secondary" data-all-region>По всей ЧР</button><div id="worker-area-results" class="worker-suggestions" hidden></div>
         <div class="worker-picked" role="group" aria-label="Выбранные места"></div>
         <p class="worker-picker-note" role="status"></p>
       </div>
@@ -536,7 +545,7 @@ function editProfile(p={},joining=false){
     location.replace('#works');
   };
 }
-function myBid(t,p){return [...(t.bids||[]),...(t.demo?t.catalogBids||[]:[])].find(b=>b.id===p.id)}
+function myBid(t,p){const bid=[...(t.bids||[]),...(t.demo?t.catalogBids||[]:[])].find(b=>b.id===p.id);return bid && {...bid,...t.offerEdits?.[bid.id]}}
 const marketCategories=[
   ['Фундамент','site','Фундамент'], ['Строительство дома','house','Строительство'],
   ['Кровля','roof','Кровля'], ['Отделочные работы','room','Отделка'], ['Электромонтаж',null,'Электрика']
@@ -829,14 +838,15 @@ async function workerScreen(page,id,params,seq){
   const attachments=tenderMedia(t);
   const cover=attachments.find(file=>file.image);
   const requestCard='<article class="apply-request">'+
-    (cover?'<div class="apply-cover"><img src="'+esc(cover.url)+'" alt="'+esc(cover.name)+'"></div>':'')+
+    (cover?'<button type="button" class="apply-cover" data-cover aria-label="Открыть фото объекта"><img src="'+esc(cover.url)+'" alt="'+esc(cover.name)+'"></button>':'')+
     '<div class="apply-request-body"><div class="apply-request-head"><div><h2>'+esc(t.title||t.kind)+'</h2><span>'+esc([t.kind,t.district].filter(Boolean).join(' · '))+'</span></div><span class="tag">'+(t.winner==null?'Приём откликов':'Закрыт')+'</span></div>'+
     '<dl class="apply-facts"><div><dt>Бюджет заказчика</dt><dd>'+money(t.budget)+'</dd></div><div><dt>Желаемый срок</dt><dd>'+esc(t.period)+'</dd></div><div><dt>Откликов</dt><dd>'+bidCount(t)+'</dd></div></dl>'+
-    '<p class="apply-description">'+esc(t.description||'Описание работ не указано.')+'</p>'+tenderParameters(t,esc)+'</div></article>';
+    tenderDescription(t.description)+tenderParameters(t,esc)+'</div></article>';
   const intro=requestCard;
-  if(own){
+  const editing=Boolean(own && t.winner==null && params.has('edit'));
+  if(own && !editing){
     const status=t.winner==null?'Отклик отправлен':String(t.winner)===own.id?'Заказчик выбрал вас':'Выбран другой исполнитель';
-    show(3,status,intro+'<h3>Ваше предложение</h3><b class="amount">'+money(own.price)+'</b> · '+esc(own.period)+'<p>'+esc(own.terms)+'</p>'+(String(t.winner)===p.id?link('crm/'+t.id,'Открыть объект в CRM','btn primary'):'')+projectCrew(t,p)+link('market?tab='+encodeURIComponent('Мои отклики'),'Мои отклики','btn secondary'),'market');return
+    show(3,status,intro+'<article class="entry offer-row own-offer">'+avatar({...p,...own})+'<div><strong>'+esc(own.name||p.name)+' <small>Ваш отклик'+(own.editedAt?' · Изменено':'')+'</small></strong><div><b>'+money(own.price)+'</b> · '+esc(own.period)+'</div><p>'+esc(own.terms)+'</p></div></article>'+(t.winner==null?link('sent/'+t.id+'?edit=1','Редактировать отклик','btn secondary'):'')+(String(t.winner)===p.id?link('crm/'+t.id,'Открыть объект в CRM','btn primary'):'')+projectCrew(t,p)+link('market?tab='+encodeURIComponent('Мои отклики'),'Мои отклики','btn secondary'),'market');return
   }
   if(t.winner!=null){show(2,'Тендер закрыт',intro+'<p>Заказчик уже выбрал исполнителя.</p>','market');return}
   const materials=attachments.length>1||attachments.some(file=>!file.image)
@@ -851,14 +861,21 @@ async function workerScreen(page,id,params,seq){
     return;
   }
   if(currentAuth()&&t.demo){show(2,'Тестовый тендер',requestCard+'<p class="demo-note">Предложения в этом тендере демонстрационные. Для проверки ролей откройте демоверсию без входа в аккаунт. Для настоящих откликов создайте новый тендер.</p>','market');return;}
-  const performer='<div class="bid-profile">'+avatar(p)+'<div><small>Отклик от</small><strong>'+esc(p.name)+'</strong><span>'+esc([p.type,p.city].filter(Boolean).join(' · '))+'</span></div>'+link('worker?edit=1','Изменить профиль','btn secondary')+'</div>';
+  const performer='<div class="bid-profile">'+avatar(p)+'<div><small>Отклик от</small><strong>'+esc(p.name)+'</strong><span>'+esc([p.type,p.city].filter(Boolean).join(' · '))+'</span></div>'+'</div>';
   show(2,'Отклик на заявку',requestCard+materials+
-    performer+'<section class="bid-compose"><div class="bid-compose-head"><h3>Ваше предложение</h3><span>Заказчик увидит цену, срок и комментарий</span></div>'+
+    '<button type="button" class="primary wide" data-open-bid>'+ (editing?'Редактировать отклик':'Откликнуться')+'</button><dialog class="bid-sheet" aria-label="Оформление отклика"><button type="button" data-close-bid>Закрыть</button>'+performer+'<section class="bid-compose"><div class="bid-compose-head"><h3>Ваше предложение</h3><span>Заказчик увидит цену, срок и комментарий</span></div>'+
     '<form id="bid-form"><div class="bid-fields"><label for="bid-price">Стоимость работ, ₽<input id="bid-price" name="price" type="number" inputmode="numeric" min="1" max="100000000000" required placeholder="Например, '+Math.round(Number(t.budget)*.9).toLocaleString('ru-RU')+'"></label>'+
     '<label for="bid-period">Срок выполнения<input id="bid-period" name="period" list="period-options" required maxlength="80" placeholder="Например, 3 недели"><datalist id="period-options"><option value="До 2 недель"><option value="3 недели"><option value="1 месяц"><option value="1–2 месяца"></datalist></label></div>'+
     '<label for="bid-comment">Комментарий заказчику <small>по желанию</small><textarea id="bid-comment" name="terms" maxlength="1500" placeholder="Укажите, что входит в стоимость, когда готовы начать и какую гарантию даёте"></textarea></label>'+
-    '<div class="bid-submit"><span>Контакты откроются после выбора исполнителя.</span><button class="primary" type="submit">Отправить отклик</button></div></form></section>','market');
-  if(params.has('respond')){document.querySelector('#bid-price')?.focus();document.querySelector('#bid-form')?.scrollIntoView({block:'start'});}
+    '<p data-bid-error role="alert" hidden></p><div class="bid-submit"><span>Контакты откроются после выбора исполнителя.</span><button class="primary" type="submit">'+(editing?'Сохранить изменения':'Отправить отклик')+'</button></div></form></section></dialog>','market');
+  const sheet=screen.querySelector('.bid-sheet'), form=sheet.querySelector('form');
+  if(editing){
+    form.dataset.edit='1';
+    for(const key of ['price','period','terms'])form.elements[key].value=own[key]??'';
+  }
+  screen.querySelector('[data-open-bid]').onclick=()=>sheet.showModal();
+  sheet.querySelector('[data-close-bid]').onclick=()=>sheet.close();
+  if(editing || params.has('respond'))sheet.showModal();
 }
 document.addEventListener('submit',async event=>{
   const form=event.target;
@@ -897,19 +914,29 @@ document.addEventListener('submit',async event=>{
     if(ownsTender(current))throw Error('Нельзя откликнуться на собственный тендер.');
     if(currentAuth()&&current.demo)throw Error('Это тестовый тендер. Для проверки откликов выберите тестового пользователя в демоверсии.');
     const bid={...p,id:currentAuth()?.user.id||p.id,price,period,terms:value('terms')};
-    if(current.cloud)await submitTenderBid(current,p,bid);
+    const editing=form.dataset.edit==='1';
+    if(editing){
+      if(!myBid(current,p)||current.winner!=null)throw Error('Редактирование недоступно.');
+      bid.editedAt=current.cloud?await api('/rest/v1/rpc/belkhi_edit_bid',{method:'POST',body:{p_tender:id,p_price:price,p_period:period,p_terms:bid.terms}}):new Date().toISOString();
+    }else if(current.cloud)await submitTenderBid(current,p,bid);
     let failure;
     await records('readwrite',store=>{
       const req=store.get(id);
       req.onsuccess=()=>{const tender=req.result;
         if(!tender||tender.winner!=null){failure='Приём предложений по этому тендеру завершён.';return}
+        if(editing){
+          if(!myBid(tender,p)){failure='Отклик не найден.';return;}
+          if(tender.bids?.some(b=>b.id===bid.id))store.put({...tender,bids:tender.bids.map(b=>b.id===bid.id?{...b,price,period,terms:bid.terms,editedAt:bid.editedAt}:b)});
+          else store.put({...tender,offerEdits:{...tender.offerEdits,[bid.id]:{...tender.offerEdits?.[bid.id],price,period,terms:bid.terms,editedAt:bid.editedAt}}});
+          return;
+        }
         if(myBid(tender,p))return;
         store.put({...tender,bids:[...(tender.bids||[]),bid]});
       };return req;
     });
     if(failure)throw Error(failure);
     channel.postMessage(id);location.hash='sent/'+id;
-  }catch(error){notice(error.message)}finally{submit.disabled=false}
+  }catch(error){const feedback=form.querySelector('[data-bid-error]');if(feedback){feedback.hidden=false;feedback.textContent=error.message;}else notice(error.message)}finally{submit.disabled=false}
 });
 
 const readLocal=(key,fallback)=>JSON.parse(accountStorage.getItem(key)||JSON.stringify(fallback));
@@ -1043,6 +1070,19 @@ document.addEventListener('click',async e=>{
       a.hash+='?from='+encodeURIComponent(route().params.get('tab'));
     }
     openWorkspaceLink(e,a);
+  }
+  if(a.hasAttribute('data-description-toggle')){
+    const open=a.getAttribute('aria-expanded')==='false';
+    a.parentElement.querySelector('[data-remainder]').hidden=!open;
+    a.parentElement.querySelector('[data-ellipsis]').hidden=open;
+    a.setAttribute('aria-expanded',String(open));
+    a.textContent=open?'Свернуть':'Читать полностью';
+  }
+  if(a.hasAttribute('data-cover')){
+    const image=a.querySelector('img').cloneNode();
+    image.className='cover-enlarged';
+    dialog.innerHTML='<button data-cancel aria-label="Закрыть фото">Закрыть</button>';
+    dialog.append(image);dialog.showModal();
   }
   if(a.dataset.choose!==undefined&&current&&ownsTender(current)){
     const i=a.dataset.choose,p=bidById(current,i);
