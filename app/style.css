@@ -466,5 +466,5 @@ dialog.bid-sheet{padding-top:0;overscroll-behavior:contain}
 
 .bid-sheet .bid-topic[hidden]{display:none}
 .bid-phrases button[aria-expanded=true]{background:#cde6d8}
-.feed-summary-head h3 a{color:inherit;text-decoration:none}
+.feed-title a{color:inherit;text-decoration:none}
 .feed-tender-actions>.btn:only-child{grid-column:1/-1}

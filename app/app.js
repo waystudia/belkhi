@@ -582,10 +582,10 @@ function feedPost(t,p,saved){
     <div class="post-heading"><span class="feed-subject-icon">${icon('tools')}</span><div><a href="${esc(target)}"><strong>${esc(t.kind)}</strong></a><small>${esc(t.district)}${t.demo||t.localDemo?' · Демо':''}${t.winner!=null?' · Закрыт':''}</small></div>${media?'':bookmark}</div>
     ${media?'<div class="feed-visual"><div class="feed-cover feed-gallery" data-gallery="'+esc(t.id)+'">'+media+'</div>'+bookmark+'</div>':''}
     <div class="feed-caption">
-      <h3 class="feed-title">${esc(title)}</h3>
+      <h3 class="feed-title"><a href="${esc(target)}">${esc(title)}</a></h3>
       <div class="feed-conditions"><strong aria-label="Бюджет заказчика ${esc(money(t.budget))}">${money(t.budget)}</strong>${t.period?'<span>'+esc(t.period)+'</span>':''}<span>${count} ${countWord}</span></div>
       ${t.description?'<p class="feed-summary-description">'+esc(t.description)+'</p>':''}
-      <div class="feed-tender-actions"><a class="feed-details-link" aria-label="Подробнее — Открыть тендер" href="${esc(target)}">Подробнее ${icon('arrow')}</a>${responseAction}</div>
+      ${responseAction?'<div class="feed-tender-actions">'+responseAction+'</div>':''}
     </div></article>`;
 }
 function marketTile(t,p){
