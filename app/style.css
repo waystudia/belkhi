@@ -486,3 +486,8 @@ dialog.bid-sheet{padding-top:0;overscroll-behavior:contain}
 .bid-people{display:inline-flex;align-items:center;color:var(--muted)}
 .bid-people svg{width:13px;height:16px;flex:none}
 .bid-people svg+svg{margin-left:-3px}
+
+work-plan-picker{display:block;min-width:0}
+work-plan-picker fieldset{min-width:0;border:1px solid #c8d9cf;border-radius:10px;margin:12px 0;padding:8px}
+work-plan-picker fieldset label{display:flex!important;flex-direction:row!important;align-items:baseline;gap:8px;padding:6px 0;font-weight:normal}
+work-plan-picker fieldset input[type=checkbox]{width:18px;height:18px;min-height:0;flex:none}

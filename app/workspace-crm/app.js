@@ -1,3 +1,4 @@
+import './plan-picker.js';
 import {invitationForm, bindInvitation, requestTeam} from "./team-invite.js";
 import {enhanceSelects} from "./modern-select.js?v=20261206-team-link-2";
 import { statuses, initialData } from "./data.js?v=20261206-team-link-2";
@@ -988,7 +989,7 @@ function projectPanel(item) {
     <div class="project-progress"><div><span>${tasks.length ? "Выполнено " + done + " из " + tasks.length + (tasks.length === 1 ? " задачи" : " задач") : "Задачи пока не добавлены"}</span>${tasks.length ? '<strong>' + Math.round(done / tasks.length * 100) + '%</strong>' : ""}</div>${tasks.length ? '<progress aria-label="Выполнено задач" max="' + tasks.length + '" value="' + done + '"></progress>' : ""}</div>
     <div class="project-actions">${primary("Добавить задачу","new-task")}<button class="secondary" data-edit-project="${esc(item.id)}">Изменить объект</button><button type="button" class="text-button danger-text" data-delete-project="${esc(item.id)}">Удалить объект</button></div>
     <div class="detail-tabs project-tabs" role="group" aria-label="Сведения об объекте">${tabs.map(([id,label,count]) => `<button type="button" data-project-tab-choice="${id}" data-id="${esc(item.id)}" aria-pressed="${tab === id}">${label}<span>${count}</span></button>`).join("")}</div>
-    <div class="project-tab-content">${content}</div>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
+    ${tab==='tasks'? `<details><summary>Добавить этапы и задачи из справочника</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
 }
 function documentPanel(doc) {
   const item = project(doc.project), contract = doc.kind === "Договор";
@@ -1312,6 +1313,11 @@ document.addEventListener("click", (event) => {
     location.reload();
   }
 });
+function appendPlanTasks(projectId,plan) {
+  for (const stage of plan) for (const task of stage.tasks) {
+    state.tasks.push({...task,project:projectId,stage:stage.name,status:"planned",note:"",time:""});
+  }
+}
 document.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
@@ -1391,20 +1397,24 @@ document.addEventListener("submit", async (event) => {
     commitChange("Работник добавлен.");
   }
   if (form.id === "project-form") {
+    const picker=form.querySelector("work-plan-picker");
+    const plan=picker.plan;
     state.projects.push({
+      kind:picker.querySelector("select").value,
       id,
       name,
       place: String(data.place || "").trim(),
       due: data.due,
       manager: data.manager,
       image: "site",
-      phase: "Подготовка",
+      phase: plan[0]?.name || "Подготовка",
       budget: Number(data.budget) || 0,
-      stages: String(data.stages || "Подготовка")
+      stages: plan.map(({id,name})=>({id,name})).concat(String(data.stages || (plan.length ? "" : "Подготовка"))
         .split("\n")
         .map((name) => ({ id: crypto.randomUUID(), name: name.trim() }))
-        .filter((s) => s.name),
+        .filter((s) => s.name)),
     });
+    appendPlanTasks(id,plan);
     commitChange("Объект создан.");
   }
   } catch(error){notify(error.message || "Не удалось сохранить изменения.");}
@@ -1476,7 +1486,7 @@ function applyWorkspaceInput(input) {
     if(item.teamAccess && input.authoritativeTeamProjects!==true)continue;
     if (!item.cloud && state.imported.includes(item.id)) {
       const existing = project(item.id);
-      if (existing) existing.thumbnailUrl = safeThumbnail(item.thumbnailUrl);
+      if (existing) {existing.thumbnailUrl = safeThumbnail(item.thumbnailUrl); existing.winningTerms=item.winningTerms||"";}
       continue;
     }
     if (!state.imported.includes(item.id)) state.imported.push(item.id);
@@ -1485,7 +1495,7 @@ function applyWorkspaceInput(input) {
     const next = {
       id: item.id,
       name: item.title || String(item.kind || "Объект").replace(/^Демо · /, ""),
-      kind: item.kind || "", place: item.district || "",
+      winningTerms:item.winningTerms || "", kind: item.kind || "", place: item.district || "",
       image: item.photo || (item.cloud ? "" : "site"),
       thumbnailUrl: safeThumbnail(item.thumbnailUrl), manager: "",
       due: validDue(item.due),
@@ -1745,7 +1755,7 @@ function extendPanel(route, id, body) {
       options(state.people, p.manager) +
       '</select></label><label>Бюджет, ₽<input name="budget" type="number" min="0" value="' +
       (p.budget || 0) +
-      '"></label><button class="primary">Сохранить объект</button></form></div>'
+      '"></label>'+ (p.stages||[]).map(stage=>'<label>Название этапа<input data-stage-name="'+esc(stage.id)+'" required maxlength="120" value="'+esc(stage.name)+'"></label>').join('') +'<button class="primary">Сохранить объект</button></form></div>'
     );
   }
   if (route === "menu")
@@ -1791,7 +1801,7 @@ function extendPanel(route, id, body) {
       )
       .replace(
         '<div class="form-actions">',
-        '<label>Этапы · один на строку<textarea name="stages" maxlength="1500" placeholder="Подготовка&#10;Фундамент&#10;Коробка"></textarea></label><label>Бюджет, ₽<input name="budget" type="number" min="0" value="0"></label><div class="form-actions">',
+        '<work-plan-picker></work-plan-picker><label>Свои этапы · один на строку<textarea name="stages" maxlength="1500" placeholder="Подготовка&#10;Фундамент&#10;Коробка"></textarea></label><label>Бюджет, ₽<input name="budget" type="number" min="0" value="0"></label><div class="form-actions">',
       );
   return body;
 }
@@ -2069,6 +2079,20 @@ async function extraSubmit(form, data) {
       }
       return true;
     }
+    if(form.id==="add-guide-plan"){
+      const updated=project(form.dataset.id);
+      const picker=form.querySelector("work-plan-picker");
+      if (picker) {
+        const plan=picker.plan;
+        for(const stage of plan){
+          if(!updated.stages.some(existing=>existing.name===stage.name))updated.stages.push({id:stage.id,name:stage.name});
+          stage.tasks=stage.tasks.filter(task=>!state.tasks.some(existing=>existing.project===updated.id && existing.stage===stage.name && existing.name===task.name));
+        }
+        appendPlanTasks(updated.id,plan);
+      }
+      commitChange("План объекта сохранён.");
+      return true;
+    }
     if (form.id === "edit-project-form") {
       if (
         ![{ name: serviceRegion }, ...servicePlaces].some(
@@ -2076,10 +2100,19 @@ async function extraSubmit(form, data) {
         )
       )
         throw Error("Выберите территорию из списка.");
+      const item=project(form.dataset.id);
+      const names=new Map();
+      for(const input of form.querySelectorAll('[data-stage-name]')){
+        const stage=item.stages.find(stage=>stage.id===input.dataset.stageName);
+        if(stage)names.set(stage.name,input.value.trim());
+      }
+      if([...names.values()].includes('') || new Set(names.values()).size!==names.size)throw Error('Укажите разные названия этапов.');
+      for(const task of state.tasks.filter(task=>task.project===item.id))task.stage=names.get(task.stage)||task.stage;
+      for(const stage of item.stages||[])stage.name=names.get(stage.name)||stage.name;
       Object.assign(project(form.dataset.id), {
         name: data.name.trim(),
         place: data.place,
-        phase: data.phase,
+        phase: names.get(data.phase)||data.phase,
         due: data.due,
         manager: data.manager,
         budget: Number(data.budget),

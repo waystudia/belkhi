@@ -1,3 +1,4 @@
+import './workspace-crm/plan-picker.js';
 import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-team-link-2";
 // Project data lives with the accepted order, so the customer sees the same progress.
 export function progress(plan=[]){
@@ -11,17 +12,18 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
   const field=(label,name,attrs='')=>'<label>'+label+'<input required name="'+name+'" '+attrs+'></label>';
   const section=(title,html,open=false)=>'<details class="fold" '+(open?'open':'')+'><summary>'+title+'</summary><div>'+html+'</div></details>';
   const assignees='<option value="">Я сам</option>'+members.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+' · '+esc(m.job)+'</option>').join('');
+  const rename=(kind,item)=>section('Изменить название','<form data-rename="'+kind+'" data-id="'+esc(item.id)+'">'+field('Название','name','maxlength="120" value="'+esc(item.name)+'"')+'<button class="secondary">Сохранить название</button></form>');
   function taskView(task){
     const assignee=task.assignee?(members.find(m=>m.id===task.assignee)?.name||'Сотрудник недоступен'):p.name;
     const status=task.done?'Готово':task.type==='Количество'?task.count+' / '+task.target+' '+esc(task.unit):'В работе';
     const report=task.type==='Количество'?field('Добавить за смену · '+esc(task.unit),'amount','type="number" min="1" max="'+(task.target-task.count)+'"'):task.type==='Текст'?field('Что выполнено','note','maxlength="1000"'):'';
     const meter=task.type==='Количество'?'<progress aria-label="Объём выполненных работ" max="'+task.target+'" value="'+task.count+'"></progress>':'';
-    const html=section('<span class="crm-task-title">'+esc(task.name)+'<span class="tag">'+esc(task.type)+'</span></span><small>'+esc(assignee)+(task.due?' · до '+esc(task.due):'')+' · '+status+'</small>',meter+(task.done?'<p class="crm-complete">Задача выполнена</p>':'<form data-task="'+esc(task.id)+'">'+report+'<label>Фотоотчёт '+(task.type==='Фото'?'· обязательно':'· по желанию')+'<input '+(task.type==='Фото'?'required':'')+' type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><button class="secondary">'+(task.type==='Количество'?'Записать объём':'Завершить задачу')+'</button></form>')+'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-task="'+esc(task.id)+'">Удалить задачу</button></div>');
+    const html=section('<span class="crm-task-title">'+esc(task.name)+'<span class="tag">'+esc(task.type)+'</span></span><small>'+esc(assignee)+(task.due?' · до '+esc(task.due):'')+' · '+status+'</small>',meter+(task.done?'<p class="crm-complete">Задача выполнена</p>':'<form data-task="'+esc(task.id)+'">'+report+'<label>Фотоотчёт '+(task.type==='Фото'?'· обязательно':'· по желанию')+'<input '+(task.type==='Фото'?'required':'')+' type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><button class="secondary">'+(task.type==='Количество'?'Записать объём':'Завершить задачу')+'</button></form>')+rename('task',task)+'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-task="'+esc(task.id)+'">Удалить задачу</button></div>');
     return html.replace('<details class="fold"','<details class="fold" data-crm-task="'+esc(task.id)+'"');
   }
   function stageView(s){
     const add='<form data-stage="'+s.id+'">'+field('Название задачи','name','maxlength="120"')+'<label>Ответственный<select name="assignee">'+assignees+'</select></label><label>Выполнить до<input name="due" type="date"></label><label>Форма отчёта<select name="type"><option>Галочка</option><option>Количество</option><option>Фото</option><option>Текст</option></select></label><fieldset hidden disabled>'+field('Плановый объём','target','type="number" min="1" max="1000000000"')+field('Единица измерения','unit','maxlength="24" placeholder="кирпичи, м²…"')+'</fieldset><button class="secondary">Создать задачу</button></form>';
-    return section(esc(s.name)+'<small>'+(s.due?'До '+esc(s.due)+' · ':'')+(s.tasks.length?'Готово задач: '+s.tasks.filter(x=>x.done).length+' из '+s.tasks.length:'Пока нет задач')+'</small>',s.tasks.map(taskView).join('')+section('Добавить задачу',add)+'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-stage="'+esc(s.id)+'">Удалить этап</button></div>').replace('<details class="fold"','<details class="fold" data-crm-stage="'+esc(s.id)+'"');
+    return section(esc(s.name)+'<small>'+(s.due?'До '+esc(s.due)+' · ':'')+(s.tasks.length?'Готово задач: '+s.tasks.filter(x=>x.done).length+' из '+s.tasks.length:'Пока нет задач')+'</small>',s.tasks.map(taskView).join('')+section('Добавить задачу',add)+rename('stage',s)+'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-stage="'+esc(s.id)+'">Удалить этап</button></div>').replace('<details class="fold"','<details class="fold" data-crm-stage="'+esc(s.id)+'"');
   }
   const accepted=t.bids?.find(b=>b.id===p.id);
   const budget=t.manual?t.budget:accepted?.price||t.budget;
@@ -39,7 +41,7 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
   const attachedPhoto=(t.files||[]).find(file=>file.type?.startsWith('image/'));
   const cover=t.photo?'<img class="crm-cover" src="media/'+encodeURIComponent(t.photo)+'.jpg" alt="'+esc(t.kind)+'">':attachedPhoto?'<img class="crm-cover" src="'+objectURL(attachedPhoto)+'" alt="Фото объекта">':'';
   const files=(t.files||[]).map((f,i)=>'<a class="project" data-project-file="'+i+'">'+esc(f.name||'Файл проекта')+' · Открыть</a>').join('');
-  show(null,t.title||t.kind,'<div class="crm-project-cover">'+cover+'</div>'+summary+section('Проект и документы',files||'<p class="muted">Чертежи и фотографии, приложенные к тендеру, будут доступны здесь.</p>')+'<h3>План работ <small>'+plan.length+' этапов</small></h3><div class="crm-plan">'+plan.map(stageView).join('')+'</div>'+addStage+journal+(t.manual&&!t.cloud?'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-object>Удалить объект</button></div>':'')+link('crew','Управление командой','back'),'works');
+  show(null,t.title||t.kind,'<div class="crm-project-cover">'+cover+'</div>'+summary+section('Проект и документы',files||'<p class="muted">Чертежи и фотографии, приложенные к тендеру, будут доступны здесь.</p>')+'<h3>План работ <small>'+plan.length+' этапов</small></h3><div class="crm-plan">'+plan.map(stageView).join('')+'</div>'+section('Составить план по отклику','<form data-guide><work-plan-picker data-kind="'+esc(t.kind)+'" data-terms="'+esc(t.winningTerms||'')+'"></work-plan-picker><button type="submit" class="primary">Добавить в план</button></form>')+addStage+journal+(t.manual&&!t.cloud?'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-object>Удалить объект</button></div>':'')+link('crew','Управление командой','back'),'works');
   const root=document.querySelector('main');
   enhanceSelects(root);
   cancelTaskFocus?.();cancelTaskFocus=null;
@@ -150,7 +152,21 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
       const now=await records('readonly',store=>store.get(t.id));
       if(now?.winner!==p.id)throw Error('Нет доступа к объекту.');
       now.plan??=[];now.log??=[];let text;
-      if(form.dataset.task){
+      if(form.dataset.rename){
+        const list=form.dataset.rename==='stage'?now.plan:now.plan.flatMap(stage=>stage.tasks);
+        const item=list.find(item=>item.id===form.dataset.id);
+        if(!item||!name||name.length>120)throw Error('Проверьте название и обновите объект.');
+        item.name=name;text='Изменено название · '+name;
+      }else if(form.hasAttribute('data-guide')){
+        let added=0;
+        for(const selected of form.querySelector('work-plan-picker').plan){
+          let stage=now.plan.find(item=>item.name===selected.name);
+          if(!stage){stage={...selected,tasks:[]};now.plan.push(stage);}
+          for(const task of selected.tasks)if(!stage.tasks.some(item=>item.name===task.name)){stage.tasks.push(task);added++;}
+        }
+        if(!added)throw Error('Выберите задачи, которых ещё нет в плане.');
+        text='Добавлено задач из справочника: '+added;
+      }else if(form.dataset.task){
         const task=now.plan.flatMap(s=>s.tasks).find(x=>x.id===form.dataset.task);
         if(!task||task.done)throw Error('Задача уже закрыта. Обновите объект.');
         const n=Number(data.get('amount')),note=String(data.get('note')||'').trim();
