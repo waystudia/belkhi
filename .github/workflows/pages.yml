@@ -27,6 +27,9 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
+      - name: Stamp application cache with release
+        run: sed -i "s/belkhi-shell-release/belkhi-shell-${GITHUB_SHA}/" app/sw.js
+
       - name: Upload application
         uses: actions/upload-pages-artifact@v3
         with:

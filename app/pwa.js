@@ -21,4 +21,21 @@ button.addEventListener('click', async () => {
 });
 help.querySelector('button').addEventListener('click', () => { help.hidden = true; button.setAttribute('aria-expanded', 'false'); button.focus(); });
 update();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', {scope:'./'}).catch(() => {});
+if ('serviceWorker' in navigator) {
+  const worker=navigator.serviceWorker;
+  let previous=worker.controller;
+  worker.addEventListener('controllerchange',()=>{
+    const updating=Boolean(previous);
+    previous=worker.controller;
+    const frame=document.querySelector('#crm-workspace');
+    if(updating && frame?.contentWindow?.location.hash==='#work-map'){
+      frame.contentWindow.location.reload();
+    }
+  });
+  worker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(registration=>{
+    const check=()=>{if(!document.hidden)registration.update().catch(()=>{});};
+    document.addEventListener('visibilitychange',check);
+    window.addEventListener('hashchange',()=>{if(location.hash==='#works')check();});
+    setInterval(check,120000);
+  }).catch(()=>{});
+}
