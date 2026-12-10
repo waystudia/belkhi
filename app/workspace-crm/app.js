@@ -610,7 +610,7 @@ function render() {
     esc(query) +
     '"></label></div><div id="work-content">' +
     currentContent() +
-    '</div><details class="crm-storage-note"><summary>Хранение данных</summary><p>' + storageNote + '</p></details></main></div>';
+    '</div>' + (view === 'projects' ? '<p><a href="work-guide.html">Справочник этапов и задач</a></p>' : '') + '<details class="crm-storage-note"><summary>Хранение данных</summary><p>' + storageNote + '</p></details></main></div>';
   enhanceSelects(root);
   document.querySelector("#workspace-search").oninput = (e) => {
     query = e.target.value;
