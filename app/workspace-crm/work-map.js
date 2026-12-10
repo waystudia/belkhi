@@ -18,6 +18,7 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
   }).addTo(map);
   const dot = L.divIcon({className:'work-map-pin',iconSize:[22,22],iconAnchor:[11,11]});
   const points = [];
+  const markers=new Map();
   let marker;
   function pin(point) {
     return L.marker(point,{icon:dot}).addTo(map);
@@ -43,6 +44,7 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
     })}).addTo(map);
     const name = document.createElement('span');
     name.textContent = project.name;
+    markers.set(project.id,marker);
     marker.bindTooltip(name);
     marker.getElement().setAttribute('aria-label',project.name);
     if (!editing) marker.on('click',()=>{
@@ -75,4 +77,12 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
     });
   }
   requestAnimationFrame(()=>{if(activeMap===map)map.invalidateSize();});
+  return ids=>{
+    const visible=[];
+    for(const [id,pin] of markers){
+      if(ids.has(id)){pin.addTo(map);visible.push(pin.getLatLng());}
+      else pin.remove();
+    }
+    if(visible.length)map.fitBounds(visible,{paddingTopLeft:[60,88],paddingBottomRight:[60,18],maxZoom:16});
+  };
 }
