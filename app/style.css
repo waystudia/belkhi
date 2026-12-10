@@ -473,3 +473,8 @@ dialog.bid-sheet{padding-top:0;overscroll-behavior:contain}
 .extra-work-row{display:flex;align-items:center;gap:8px;margin-top:8px}
 .extra-work-row input{min-width:0;flex:1}
 .extra-work-row button{flex:none}
+
+.bid-sheet .bid-phrases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.bid-sheet .bid-phrases button{min-width:0;min-height:40px;padding:4px 2px;white-space:nowrap;font-size:13px}
+.bid-sheet .bid-custom-period[hidden]{display:none}
+.bid-sheet #bid-duration{width:100%;min-width:0}

@@ -875,7 +875,8 @@ async function workerScreen(page,id,params,seq){
     'Строительство дома':['Закупка материалов','Фундамент','Возведение стен','Перекрытия','Кровля']
   })[t.kind] || [];
   const scope=stages.length?'<fieldset class="bid-scope"><legend>Какие работы возьмёте?</legend><div>'+stages.map(stage=>'<label><input type="checkbox" name="stage" value="'+esc(stage)+'">'+esc(stage)+'</label>').join('')+'</div><section data-extra-work></section><button type="button" data-add-work>＋ Добавить ещё</button></fieldset>':'';
-  const topics=['Об опыте','О сроках','Задать вопрос'];
+  const topics=['Об опыте','О сроках','Вопрос'];
+  const durations=['1 день','2–3 дня','1 неделя','До 2 недель','3 недели','1 месяц','1–2 месяца','3–6 месяцев'];
   show(2,'Отклик на заявку',requestCard+materials+
     '<button type="button" class="primary wide" data-open-bid>'+ (editing?'Редактировать отклик':'Откликнуться')+'</button><dialog class="bid-sheet" aria-label="Оформление отклика"><button type="button" class="bid-grip" data-close-bid aria-label="Закрыть панель"><span></span></button><section class="bid-compose"><div class="bid-compose-head"><h3>Ваш отклик</h3><span>'+esc(t.subtype||t.kind)+'</span></div>'+
     '<form id="bid-form">' +
@@ -883,13 +884,26 @@ async function workerScreen(page,id,params,seq){
     topics.map((label,i)=>'<label hidden class="bid-topic">'+(i===2?'Вопрос заказчику':label)+'<input id="bid-topic-'+i+'" data-topic="'+(i===2?'Вопрос заказчику':label)+'" maxlength="1500" disabled></label>').join('')+
     '<textarea id="bid-comment" name="terms" maxlength="1500" placeholder="Укажите, что входит в стоимость, когда готовы начать и какую гарантию даёте"></textarea>'+
     '<div class="bid-fields"><div><label for="bid-price">Стоимость работ, ₽<input id="bid-price" name="price" type="number" inputmode="numeric" min="1" max="100000000000" required aria-describedby="price-example"></label><small id="price-example">Например, '+Math.round(Number(t.budget)*.9).toLocaleString('ru-RU')+' ₽</small></div>'+
-    '<div><label for="bid-period">Срок выполнения<input id="bid-period" name="period" list="period-options" required maxlength="80" aria-describedby="period-example"><datalist id="period-options"><option value="До 2 недель"><option value="3 недели"><option value="1 месяц"><option value="1–2 месяца"></datalist></label><small id="period-example">Например, 3 недели</small></div></div>'+
+    '<div><label for="bid-duration">Срок выполнения<select id="bid-duration" required><option value="">Выберите</option>'+durations.map(duration=>'<option>'+duration+'</option>').join('')+'<option value="custom">Свой срок</option></select></label></div></div>'+
+    '<label class="bid-custom-period" hidden>Свой срок<input id="bid-period" name="period" maxlength="80" placeholder="Например, 10 дней"></label>'+
     '<p data-bid-error role="alert" hidden></p><div class="bid-submit"><button class="primary" type="submit">'+(editing?'Сохранить изменения':'Отправить отклик')+'</button></div></form></section></dialog>','market');
   const sheet=screen.querySelector('.bid-sheet'), form=sheet.querySelector('form');
   if(editing){
     form.dataset.edit='1';
     for(const key of ['price','period','terms'])form.elements[key].value=own[key]??'';
   }
+  const duration=form.querySelector('#bid-duration'), periodInput=form.elements.period;
+  let customPeriod=durations.includes(periodInput.value)?'':periodInput.value;
+  duration.value=customPeriod?'custom':periodInput.value;
+  const updateDuration=()=>{
+    const custom=duration.value==='custom';
+    periodInput.parentElement.hidden=!custom;
+    periodInput.required=custom;
+    periodInput.value=custom?customPeriod:duration.value;
+  };
+  periodInput.oninput=()=>{customPeriod=periodInput.value;};
+  duration.onchange=updateDuration;
+  updateDuration();
   const comment=form.elements.terms;
   const boxes=[...form.querySelectorAll('[name=stage]')];
   if(boxes.length){
