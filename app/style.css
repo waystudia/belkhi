@@ -468,3 +468,8 @@ dialog.bid-sheet{padding-top:0;overscroll-behavior:contain}
 .bid-phrases button[aria-expanded=true]{background:#cde6d8}
 .feed-title a{color:inherit;text-decoration:none}
 .feed-tender-actions>.btn:only-child{grid-column:1/-1}
+
+.bid-sheet .bid-phrases button[aria-expanded=true]{background:#00653b;color:#fff;font-weight:700}
+.extra-work-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.extra-work-row input{min-width:0;flex:1}
+.extra-work-row button{flex:none}

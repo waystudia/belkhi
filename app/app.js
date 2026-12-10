@@ -874,7 +874,7 @@ async function workerScreen(page,id,params,seq){
     'Отделочные работы':['Закупка материалов','Демонтаж','Подготовка поверхностей','Чистовая отделка'],
     'Строительство дома':['Закупка материалов','Фундамент','Возведение стен','Перекрытия','Кровля']
   })[t.kind] || [];
-  const scope=stages.length?'<fieldset class="bid-scope"><legend>Какие работы возьмёте?</legend><div>'+stages.map(stage=>'<label><input type="checkbox" name="stage" value="'+esc(stage)+'">'+esc(stage)+'</label>').join('')+'</div></fieldset>':'';
+  const scope=stages.length?'<fieldset class="bid-scope"><legend>Какие работы возьмёте?</legend><div>'+stages.map(stage=>'<label><input type="checkbox" name="stage" value="'+esc(stage)+'">'+esc(stage)+'</label>').join('')+'</div><section data-extra-work></section><button type="button" data-add-work>＋ Добавить ещё</button></fieldset>':'';
   const topics=['Об опыте','О сроках','Задать вопрос'];
   show(2,'Отклик на заявку',requestCard+materials+
     '<button type="button" class="primary wide" data-open-bid>'+ (editing?'Редактировать отклик':'Откликнуться')+'</button><dialog class="bid-sheet" aria-label="Оформление отклика"><button type="button" class="bid-grip" data-close-bid aria-label="Закрыть панель"><span></span></button><section class="bid-compose"><div class="bid-compose-head"><h3>Ваш отклик</h3><span>'+esc(t.subtype||t.kind)+'</span></div>'+
@@ -900,12 +900,34 @@ async function workerScreen(page,id,params,seq){
       comment.value=rest.join('\n').trimStart();
     }
   }
+  const extraWork=form.querySelector('[data-extra-work]');
+  if(extraWork){
+    function addWork(value=''){
+      const row=document.createElement('div');
+      row.className='extra-work-row';
+      row.innerHTML='<input name="extraWork" maxlength="120" aria-label="Название дополнительной работы" placeholder="Название работы"><button type="button" aria-label="Убрать работу">×</button>';
+      extraWork.append(row);
+      const input=row.querySelector('input');
+      input.value=value;
+      row.querySelector('button').onclick=()=>{row.remove();form.querySelector('[data-add-work]').focus();};
+      return input;
+    }
+    form.querySelector('[data-add-work]').onclick=()=>addWork().focus();
+    if(editing){
+      const parts=comment.value.split('\n\n');
+      while(parts[0]?.startsWith('Доп. работа: ') && !parts[0].includes('\n')){
+        addWork(parts.shift().slice('Доп. работа: '.length));
+      }
+      comment.value=parts.join('\n\n');
+    }
+  }
   for(const button of form.querySelectorAll('[data-phrase]')){
     const input=form.querySelector('#'+button.getAttribute('aria-controls'));
     const setOpen=open=>{
       input.disabled=!open;
       input.parentElement.hidden=!open;
       button.setAttribute('aria-expanded',String(open));
+      button.textContent=(open?'✓ ':'＋ ')+topics[Number(button.dataset.phrase)];
     };
     const prefix=input.dataset.topic+': ';
     const paragraphs=comment.value.split('\n\n');
@@ -981,7 +1003,7 @@ document.addEventListener('submit',async event=>{
     if(currentAuth()&&current.demo)throw Error('Это тестовый тендер. Для проверки откликов выберите тестового пользователя в демоверсии.');
     const selected=data.getAll('stage');
     const details=[...form.querySelectorAll('[data-topic]:enabled')].filter(input=>input.value.trim()).map(input=>input.dataset.topic+': '+input.value.trim());
-    const terms=[selected.length?'Беру на себя: '+selected.join(', '):'',value('terms'),...details].filter(Boolean).join('\n\n');
+    const terms=[selected.length?'Беру на себя: '+selected.join(', '):'',...data.getAll('extraWork').map(item=>item.trim()).filter(Boolean).map(item=>'Доп. работа: '+item),value('terms'),...details].filter(Boolean).join('\n\n');
     if(terms.length>1500)throw Error('Сократите комментарий. Выбранные работы и сообщение должны поместиться в 1500 символов.');
     const bid={...p,id:currentAuth()?.user.id||p.id,price,period,terms};
     const editing=form.dataset.edit==='1';
