@@ -205,3 +205,10 @@ body[data-surface="app"] #tender-wizard-form .worker-suggestions button {
 .tender-parameters summary { cursor: pointer; color: #006a3a; font-weight: 600; padding: 12px 0; }
 .tender-parameters details:not([open]) summary span:last-child,
 .tender-parameters details[open] summary span:first-child { display: none; }
+
+.tw-ideas { display:flex; flex-wrap:wrap; gap:6px; }
+.tw-ideas button { color:#006a3a; background:#edf6ef; border:1px solid #c8dece; border-radius:14px; padding:7px 10px; text-align:left; font-size:13px; }
+.tw-site { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:6px; border:0; margin:0; padding:0; }
+.tw-site legend { font-weight:600; padding:0 0 6px; }
+.tw-site label { display:inline-flex; align-items:center; gap:6px; padding:7px; }
+.tw-site input[type=checkbox] { width:18px; height:18px; margin:0; accent-color:#007e47; }

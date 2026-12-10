@@ -61,6 +61,14 @@ const previewFields = new Map([
   ['Укладка плитки', ['surfaceArea','surface','wallBase']],
   ['Напольное покрытие', ['surfaceArea','finishMaterial','condition']]
 ]);
+const descriptionIdeas = {
+  'Фундамент': 'Нужен фундамент под дом.',
+  'Кровля': 'Нужно выполнить кровельные работы.',
+  'Строительство дома': 'Нужна бригада для строительства дома.',
+  'Электромонтаж': 'Нужен электрик для работ по проекту.',
+  'Отделочные работы': 'Нужна отделка помещения.'
+};
+const siteOptions = ['Есть вода', 'Есть электричество', 'Есть подъезд для техники', 'Есть место для материалов'];
 const memories = new Map();
 const defaultEscape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 export function tenderParameters(t, escape = defaultEscape) {
@@ -111,6 +119,13 @@ export function mountTenderWizard({show, esc = defaultEscape, icon, placeField, 
   }
   function parameter(field) {
     const value = params()[field.key] ?? '';
+    if (field.key === 'access') {
+      const selected = String(value).split('; ').filter(Boolean);
+      return '<fieldset class="tw-site"><legend>Условия на объекте</legend>' +
+        [...new Set([...siteOptions, ...selected])].map(option =>
+          '<label><input type="checkbox" data-site-option value="' + esc(option) + '" ' +
+          (selected.includes(option) ? 'checked' : '') + '> ' + esc(option) + '</label>').join('') + '</fieldset>';
+    }
     if (field.options) return choiceField('param:' + field.key, field.label, field.options, value);
     return input('param:' + field.key, field.label, {value, unit: field.unit, type: field.type || 'text', placeholder: field.key === 'concrete' ? 'М300' : field.key === 'access' ? 'Вода, электричество, подъезд' : field.type === 'number' ? examples[field.key] || '10' : 'Не указано'});
   }
@@ -125,7 +140,7 @@ export function mountTenderWizard({show, esc = defaultEscape, icon, placeField, 
     return `<section class="tw-review-section"><div class="tw-section-head"><h3>${title}</h3><button type="button" class="tw-text-button" data-tw-step="${step}">${icon('edit')} Изменить</button></div>${body}</section>`;
   }
   function content() {
-    if (state.step === 0) return `<h2 id="tw-step-title">Какая работа нужна?</h2><p class="tw-help">Выберите специальность — покажем подходящие вопросы.</p>${input('title', 'Название тендера', {value: data.title, required: true, maxLength: 100, placeholder: 'Например, залить фундамент дома'})}${choiceField('kind', 'Специальность', kinds, data.kind, true)}${data.kind ? choiceField('subtype', 'Вид работ', subtypes[data.kind], data.subtype, true) : ''}<label class="tw-field" for="tw-description"><span>Что нужно сделать <span class="tw-required">*</span></span><textarea id="tw-description" name="description" maxlength="3000" required placeholder="Опишите задачу, пожелания и что уже готово">${esc(data.description || '')}</textarea></label>`;
+    if (state.step === 0) return `<h2 id="tw-step-title">Какая работа нужна?</h2><p class="tw-help">Выберите специальность — покажем подходящие вопросы.</p>${input('title', 'Название тендера', {value: data.title, required: true, maxLength: 100, placeholder: 'Например, залить фундамент дома'})}${choiceField('kind', 'Специальность', kinds, data.kind, true)}${data.kind ? choiceField('subtype', 'Вид работ', subtypes[data.kind], data.subtype, true) : ''}<label class="tw-field" for="tw-description"><span>Что нужно сделать <span class="tw-required">*</span></span><textarea id="tw-description" name="description" maxlength="3000" required placeholder="Опишите задачу, пожелания и что уже готово">${esc(data.description || '')}</textarea></label><div class="tw-ideas" aria-label="Примеры описания">${[descriptionIdeas[data.kind] || 'Нужен мастер для работ на объекте.', 'Нужен выезд и замер.', 'Прошу рассчитать стоимость работ.'].map(idea => '<button type="button" data-description-idea>' + esc(idea) + '</button>').join('')}</div>`;
     if (state.step === 1) {
       const available = currentFields();
       const keys = previewFields.get(data.subtype);
@@ -141,6 +156,7 @@ export function mountTenderWizard({show, esc = defaultEscape, icon, placeField, 
   }
   function collect(form) {
     if (!form) return;
+    if (form.querySelector('.tw-site')) params().access = [...form.querySelectorAll('[data-site-option]:checked')].map(input => input.value).join('; ');
     const next = new FormData(form);
     for (const [key, value] of next.entries()) {
       if (key.startsWith('param:')) params()[key.slice(6)] = String(value).trim();
@@ -263,6 +279,19 @@ export function mountTenderWizard({show, esc = defaultEscape, icon, placeField, 
         const menu = event.target.closest('details');
         menu.open = false;
         menu.querySelector('summary').focus();
+      }
+      const idea = event.target.closest('[data-description-idea]');
+      if (idea) {
+        const input = form.elements.description;
+        const phrase = idea.textContent;
+        const text = input.value.trimEnd();
+        if (!text.endsWith(phrase)) {
+          const updated = text ? text + ' ' + phrase : phrase;
+          if (updated.length > input.maxLength) { notice('Описание может содержать до 3000 символов.'); return; }
+          input.value = updated;
+          collect(form);
+        }
+        return;
       }
       const summary = event.target.closest('.tw-choice > summary');
       if (summary) {
