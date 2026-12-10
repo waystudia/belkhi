@@ -478,3 +478,6 @@ dialog.bid-sheet{padding-top:0;overscroll-behavior:contain}
 .bid-sheet .bid-phrases button{min-width:0;min-height:40px;padding:4px 2px;white-space:nowrap;font-size:13px}
 .bid-sheet .bid-custom-period[hidden]{display:none}
 .bid-sheet #bid-duration{width:100%;min-width:0}
+.bid-sheet .bid-fields{align-items:start}
+.bid-sheet .bid-fields>div>label{display:flex;flex-direction:column;gap:6px;margin:0}
+.bid-sheet .bid-fields input,.bid-sheet .bid-fields select{height:42px;margin:0;box-sizing:border-box}
