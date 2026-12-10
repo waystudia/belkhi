@@ -458,3 +458,8 @@ dialog.bid-sheet{padding-top:0;overscroll-behavior:contain}
 .bid-fields>div{min-width:0}
 .bid-fields>div>small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
 .bid-sheet .bid-scope label{display:flex;flex-direction:row;align-items:center}
+
+.bid-sheet .bid-compose-head{display:block;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.bid-sheet .bid-compose-head span{display:block;text-align:left}
+.bid-sheet .bid-phrases button{background:#edf5ef;border:0;border-radius:8px;color:#164b34}
+.bid-sheet .bid-fields{margin-top:12px}
