@@ -103,6 +103,7 @@ const fullDate = (value) => validDue(value)
   ? new Intl.DateTimeFormat("ru-RU", {day: "numeric", month: "long", timeZone: "UTC"}).format(new Date(value + "T12:00:00Z"))
   : "Не указан";
 const paths = {
+  map: "M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15",
   home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
   calendar: "M5 5h14v16H5zM8 2v6m8-6v6M5 10h14",
   board: "M3 4h18v16H3zM9 4v16m6-16v16",
@@ -611,7 +612,7 @@ function render() {
       documents: "Документы и оплаты",
     }[view] +
     "</h2>" +
-    (view==="projects"?'<button class="secondary" data-action="work-map">Карта</button>':'') + primary(...action) +
+    (view==="projects"?'<div class="map-title-actions"><button class="secondary" data-action="work-map">'+icon("map")+'Карта</button>'+primary(...action)+'</div>':primary(...action)) +
     '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p><div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
@@ -1063,7 +1064,7 @@ function paintPanel() {
   if(route==="work-map"){
     const kinds=[...new Set(mappedProjects.map(item=>item.kind).filter(Boolean))].sort();
     const tools=`<div class="map-tools"><input type="search" data-map-search aria-label="Поиск по названию или адресу" placeholder="Название или адрес"><select data-map-kind aria-label="Специальность"><option value="">Все специальности</option>${kinds.map(k=>'<option>'+esc(k)+'</option>').join('')}</select></div>`;
-    body=panelHeader("Карта объектов")+'<div class="detail-body map-canvas"><div class="work-map" aria-label="Карта объектов"></div><details class="map-directory"><summary>Объекты и поиск</summary><div class="map-directory-content">'+tools+'<p data-map-empty hidden>По вашему запросу объектов нет.</p>'+mappedProjects.map(item=>`<section class="map-project"><button class="text-button" data-project="${esc(item.id)}">${esc(item.name)}</button><small>${esc(locations[item.id]?.address || item.place)}</small><button class="secondary" data-address="${esc(item.id)}">${locations[item.id]?.point?'Изменить точку':'Указать точку'}</button></section>`).join('')+(mappedProjects.length?'':'<p>Добавьте первый объект, чтобы отметить его на карте.</p>')+'</div></details></div>';
+    body=panelHeader("Карта объектов")+'<div class="detail-body map-canvas"><div class="work-map" aria-label="Карта объектов"></div><details class="map-directory"><summary>Поиск</summary><div class="map-directory-content">'+tools+'<p data-map-empty hidden>По вашему запросу объектов нет.</p>'+mappedProjects.map(item=>`<section class="map-project"><button class="text-button" data-project="${esc(item.id)}">${esc(item.name)}</button><small>${esc(locations[item.id]?.address || item.place)}</small><button class="secondary" data-address="${esc(item.id)}">${locations[item.id]?.point?'Изменить точку':'Указать точку'}</button></section>`).join('')+(mappedProjects.length?'':'<p>Добавьте первый объект, чтобы отметить его на карте.</p>')+'</div></details></div>';
   }
   if(route==="address" && project(id)){
     body=panelHeader("Адрес объекта")+`<div class="detail-body"><form id="address-form" data-id="${esc(id)}"><strong>${esc(project(id).name)}</strong><label>Адрес<input name="address" maxlength="240" placeholder="Город, улица, дом" value="${esc(locations[id]?.address||'')}"></label><p>Нажмите на карту в месте проведения работ.</p><div class="work-map" aria-label="Выбор точки"></div><small role="status">${locations[id]?.point?'Точка выбрана':''}</small><button class="primary">Сохранить адрес и точку</button><small>Сохраняется в этом браузере.</small></form></div>`;
