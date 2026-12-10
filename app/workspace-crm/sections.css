@@ -41,3 +41,7 @@ work-plan-picker{display:block;min-width:0}
 work-plan-picker fieldset{min-width:0;border:1px solid #c8d9cf;border-radius:10px;margin:12px 0;padding:8px}
 work-plan-picker fieldset label{display:flex!important;flex-direction:row!important;align-items:baseline;gap:8px;padding:6px 0;font-weight:normal}
 work-plan-picker fieldset input[type=checkbox]{width:18px;height:18px;min-height:0;flex:none}
+.work-map{height:clamp(220px,43dvh,420px);width:100%;border-radius:12px;isolation:isolate;background:#e8eee9}
+.work-map-pin{border-radius:50%;background:#007843;border:3px solid white;box-shadow:0 1px 5px #263c31}
+.map-project{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;padding:12px 0;border-bottom:1px solid #dce6df}
+.map-project button:first-child{text-align:left}.map-project small{grid-column:1;overflow-wrap:anywhere}.map-project .secondary{grid-column:2;grid-row:1/3}

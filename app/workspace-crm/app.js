@@ -1,3 +1,4 @@
+import {drawWorkMap,releaseMap} from './work-map.js';
 import './plan-picker.js';
 import {invitationForm, bindInvitation, requestTeam} from "./team-invite.js";
 import {enhanceSelects} from "./modern-select.js?v=20261206-team-link-2";
@@ -596,7 +597,7 @@ function render() {
       documents: "Документы и оплаты",
     }[view] +
     "</h2>" +
-    primary(...action) +
+    (view==="projects"?'<button class="secondary" data-action="work-map">Карта</button>':'') + primary(...action) +
     '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p><div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
@@ -986,10 +987,11 @@ function projectPanel(item) {
   if (tab === "photos") content = '<div class="project-gallery">' + (photos.map(task => `<button data-task="${esc(task.id)}">${taskPhoto(task)}<span>${esc(task.name)}</span></button>`).join("") || empty("Фотографии появятся здесь после добавления фотоотчётов к задачам.")) + '</div>';
   if (tab === "documents") content = documents.map(doc => `<button class="attention-row project-document-row" data-document="${esc(doc.id)}">${icon("file")}<span><strong>${esc(doc.name)}</strong><small>${esc(doc.kind)} · ${doc.status === "waiting" ? "Ожидается получение" : "Получен"}</small></span><span>Открыть</span></button>`).join("") + '<button type="button" class="secondary project-add-document" data-action="new-document">Добавить документ</button>' + '<p class="form-note">Документы и оплаты этого объекта хранятся в этом браузере.</p>';
   return panelHeader(item.name) + `<div class="detail-body project-workspace"><div class="project-detail-intro">${projectImage(item)}<div><small>${esc(item.place)}</small><strong>${esc(item.phase || "План работ")}</strong><span>${item.due ? "Завершить до " + fullDate(item.due) : "Срок завершения не задан"}</span></div></div>
+    <button class="text-button" data-address="${esc(item.id)}">${esc(state.locations?.[item.id]?.address || "Указать адрес на карте")}</button>
     <div class="project-progress"><div><span>${tasks.length ? "Выполнено " + done + " из " + tasks.length + (tasks.length === 1 ? " задачи" : " задач") : "Задачи пока не добавлены"}</span>${tasks.length ? '<strong>' + Math.round(done / tasks.length * 100) + '%</strong>' : ""}</div>${tasks.length ? '<progress aria-label="Выполнено задач" max="' + tasks.length + '" value="' + done + '"></progress>' : ""}</div>
-    <div class="project-actions">${primary("Добавить задачу","new-task")}<button class="secondary" data-edit-project="${esc(item.id)}">Изменить объект</button><button type="button" class="text-button danger-text" data-delete-project="${esc(item.id)}">Удалить объект</button></div>
+    <div class="project-actions">${primary("Добавить задачу","new-task")}<button type="button" class="text-button danger-text" data-delete-project="${esc(item.id)}">Удалить объект</button></div>
     <div class="detail-tabs project-tabs" role="group" aria-label="Сведения об объекте">${tabs.map(([id,label,count]) => `<button type="button" data-project-tab-choice="${id}" data-id="${esc(item.id)}" aria-pressed="${tab === id}">${label}<span>${count}</span></button>`).join("")}</div>
-    ${tab==='tasks'? `<details><summary>Добавить этапы и задачи из справочника</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
+    ${tab==='tasks'? `<details><summary>Добавить этапы и задачи из справочника</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div><details><summary>Настройки объекта</summary><button class="text-button" data-edit-project="${esc(item.id)}">Название, сроки и этапы</button></details>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
 }
 function documentPanel(doc) {
   const item = project(doc.project), contract = doc.kind === "Договор";
@@ -1020,11 +1022,20 @@ function newDocumentForm() {
   return panelHeader("Добавить документ") + `<div class="detail-body document-compose"><form id="document-form"><p class="form-note">Выберите объект и сохраните документ. Файл можно приложить по желанию.</p><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа"><option>Договор</option><option>Акт</option><option>Смета</option></select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Можно оставить 0, если сумма ещё не согласована.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">Карточка и файл останутся в этом браузере. Это не отправка заказчику и не подписание документа.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
 }
 function paintPanel() {
+  releaseMap();
   revokeAttachmentURLs();
   const [route, param = ""] = location.hash.slice(1).split("=");
   let id;try{id=decodeURIComponent(param.split("?")[0]);}catch{notify("Ссылка на запись повреждена. Вернитесь к списку.");if(detail.open)detail.close();return;}
   if (openSharedProject(sharedRouteProject(route, id))) { if (detail.open) detail.close(); return; }
   let body = "";
+  const locations=state.locations || {};
+  const mappedProjects=state.projects.filter(item=>!projectFilter || item.id===projectFilter);
+  if(route==="work-map"){
+    body=panelHeader("Карта объектов")+'<div class="detail-body"><div class="work-map" aria-label="Карта объектов"></div>'+mappedProjects.map(item=>`<section class="map-project"><button class="text-button" data-project="${esc(item.id)}">${esc(item.name)}</button><small>${esc(locations[item.id]?.address || item.place)}</small><button class="secondary" data-address="${esc(item.id)}">${locations[item.id]?.point?'Изменить точку':'Указать точку'}</button></section>`).join('')+(mappedProjects.length?'':'<p>Добавьте первый объект, чтобы отметить его на карте.</p>')+'</div>';
+  }
+  if(route==="address" && project(id)){
+    body=panelHeader("Адрес объекта")+`<div class="detail-body"><form id="address-form" data-id="${esc(id)}"><strong>${esc(project(id).name)}</strong><label>Адрес<input name="address" maxlength="240" placeholder="Город, улица, дом" value="${esc(locations[id]?.address||'')}"></label><p>Нажмите на карту в месте проведения работ.</p><div class="work-map" aria-label="Выбор точки"></div><small role="status">${locations[id]?.point?'Точка выбрана':''}</small><button class="primary">Сохранить адрес и точку</button><small>Сохраняется в этом браузере.</small></form></div>`;
+  }
   if (route === "edit-task") {
     const task = state.tasks.find((item) => item.id === id);
     if (task)
@@ -1114,6 +1125,8 @@ function paintPanel() {
     if (inviteForm) bindInvitation(inviteForm);
     if (!detail.open) detail.showModal();
     else detail.querySelector("#detail-title").focus({ preventScroll: true });
+    const map=detail.querySelector('.work-map');
+    if(map)drawWorkMap(map,route==='address'?[project(id)]:mappedProjects,locations,route==='address'?{id,form:detail.querySelector('form')}:null,id=>openPanel('project',id));
     detail.querySelector("[data-delete-cancel]")?.focus({preventScroll:true});
   } else if (detail.open) {
     detail.close();
@@ -1217,6 +1230,7 @@ document.addEventListener("click", (event) => {
     renderContent();
     return;
   }
+  if(button.dataset.address){openPanel('address',button.dataset.address,button);return;}
   if (button.dataset.projectTabChoice) {
     history.replaceState(
       history.state,
@@ -1335,6 +1349,16 @@ document.addEventListener("submit", async (event) => {
   if(["task-form","document-form","journal-form"].includes(form.id) && !project(data.project)){notify("Сначала выберите существующий объект.");return;}
   for(const key of ["due","date"]){if(data[key] && !validDue(data[key])){notify("Укажите существующую дату.");return;}}
   if(["document-form","project-form","edit-project-form"].includes(form.id) && (!Number.isFinite(Number(data.amount??data.budget??0)) || Number(data.amount??data.budget??0)<0)){notify("Укажите корректную сумму.");return;}
+  if(form.id==='address-form'){
+    const item=project(form.dataset.id);
+    if(!item)return;
+    const point=form.dataset.point?JSON.parse(form.dataset.point):state.locations?.[item.id]?.point;
+    if(!point){notify('Укажите точку на карте.');return;}
+    state.locations ||= {};
+    state.locations[item.id]={address:data.address.trim(),point};
+    commitChange("Адрес объекта сохранён.");
+    return;
+  }
   if (await extraSubmit(form, data)) return;
   if (!name) {
     notify("Введите название.");
