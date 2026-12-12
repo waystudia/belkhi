@@ -583,12 +583,10 @@ function render() {
         : view === "documents"
           ? ["Документ", "new-document"]
           : ["Задача", "new-task"];
+  if (view === "projects") projectFilter = "";
   root.innerHTML =
     '<div class="crm-shell"><header class="crm-heading"><h1>Работы</h1>' +
-    projectSelect() +
-    '<button class="icon-button" data-menu aria-label="Все разделы CRM">' +
-    icon("more") +
-    '</button></header><p class="workspace-purpose">' + (state.projects.length && state.projects.every(p => p.demo) ? 'Учебный пример CRM. Попробуйте задачи и отчёты или добавьте свой объект.' : 'Ведите объекты: планируйте задачи и фиксируйте результат.') + '</p><nav class="crm-nav" aria-label="Разделы CRM">' +
+    '</header><nav class="crm-nav" aria-label="Разделы CRM">' +
     nav
       .map(
         ([id, label, symbol]) =>
@@ -625,7 +623,10 @@ function render() {
     }[view] +
     '" value="' +
     esc(query) +
-    '"></label></div><div id="work-content">' +
+    '"></label></div>' +
+    (view !== "projects" ? '<details class="scope-options"><summary>Фильтр по объекту' +
+      (projectFilter ? ' · ' + esc(project(projectFilter)?.name) : '') + '</summary>' + projectSelect() + '</details>' : '') +
+    '<div id="work-content">' +
     currentContent() +
     '</div>' + (view === 'projects' ? '<p><a href="work-guide.html">Справочник этапов и задач</a></p>' : '') + '<details class="crm-storage-note"><summary>Хранение данных</summary><p>' + storageNote + '</p></details></main></div>';
   enhanceSelects(root);
@@ -1144,7 +1145,7 @@ function paintPanel() {
       '<div class="detail-body"><p>Сначала создайте объект, чтобы связать с ним задачи, документы и отчёты.</p><button type="button" class="primary" data-action="new-project">Создать объект</button></div>';
   }
   if (!body && route && !["reset"].includes(route)) body=panelHeader("Запись не найдена")+'<div class="detail-body"><p>Эта запись больше недоступна. Вернитесь к списку и выберите другую.</p><button type="button" class="secondary" data-close-panel>К списку</button></div>';
-  detail.dataset.presentation = ["menu", "status", "payment"].includes(route)
+  detail.dataset.presentation = ["status", "payment"].includes(route)
     ? "sheet"
     : "page";
   detail.dataset.route = route;
@@ -1210,6 +1211,8 @@ document.addEventListener("change", (event) => {
   }
   if (event.target.id === "project-filter") {
     projectFilter = event.target.value;
+    event.target.closest("details").querySelector("summary").textContent =
+      "Фильтр по объекту" + (projectFilter ? " · " + project(projectFilter).name : "");
     renderContent();
     remember();
   }
@@ -1814,24 +1817,6 @@ function extendPanel(route, id, body) {
       '"></label>'+ (p.stages||[]).map(stage=>'<label>Название этапа<input data-stage-name="'+esc(stage.id)+'" required maxlength="120" value="'+esc(stage.name)+'"></label>').join('') +'<button class="primary">Сохранить объект</button></form></div>'
     );
   }
-  if (route === "menu")
-    return (
-      panelHeader("Разделы CRM") +
-      '<div class="detail-body section-menu">' +
-      nav
-        .map(
-          ([v, n, i]) =>
-            '<button data-navigate="' +
-            v +
-            '">' +
-            icon(i) +
-            n +
-            icon("arrow") +
-            "</button>",
-        )
-        .join("") +
-      "</div>"
-    );
   if (route === "new-journal") {
     const localProjects = state.projects.filter(item => !item.cloud);
     if (!localProjects.length && state.projects.length) return panelHeader("Отчёт по общему объекту") + '<div class="detail-body shared-task-choices"><p class="form-note">Отчёт по общему объекту добавляется в его задаче. Выберите объект и откройте нужную задачу.</p>' + state.projects.map(item => '<button type="button" class="secondary shared-task-choice" data-project="' + esc(item.id) + '"><strong>' + esc(item.name) + '</strong><small>Открыть задачи объекта</small></button>').join("") + '</div>';
@@ -1908,21 +1893,6 @@ function extraClick(b) {
     location.hash.startsWith("#project=")
   ) {
     // The object context is captured by openPanel without changing the list filter.
-  }
-  if (b.hasAttribute("data-menu")) {
-    openPanel("menu", "", b);
-    return true;
-  }
-  if (b.dataset.navigate) {
-    view = b.dataset.navigate;
-    query = "";
-    const u = new URL(location.href);
-    u.hash = "";
-    history.replaceState({ crm: snapshot() }, "", u);
-    detail.close();
-    render();
-    remember();
-    return true;
   }
   if (b.dataset.dayTab) {
     dayTab = b.dataset.dayTab;

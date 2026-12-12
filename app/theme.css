@@ -1,0 +1,171 @@
+#theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+}
+#theme-toggle:hover { background: var(--mint); }
+body[data-surface="app"] #theme-toggle + #workspace-saved { margin-left: 0; }
+:root:not([data-theme="dark"]) .sun, [data-theme="dark"] .moon { display: none; }
+@media (max-width: 360px) {
+  body header .head, body[data-surface="app"] header .head { gap: 3px; padding-inline: 8px; }
+}
+.scope-options { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.scope-options summary { cursor: pointer; padding-block: 5px; }
+@media (min-width: 1000px) {
+  .crm-shell .crm-nav { height: calc(100dvh - 58px); }
+}
+
+/* Shared palette for the site and the embedded workspace. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #121617;
+  --panel: #222929;
+  --ink: #f5faf8;
+  --muted: #bccac5;
+  --green: #60eba5;
+  --brand-green: var(--green);
+  --button: #007440;
+  --card: #004332;
+  --task: #7affe0;
+  --bar: #47f498;
+  --line: #394140;
+  --mint: #1c362c;
+  --field: var(--panel);
+  --frame: var(--page);
+  --amber: #ffbc83;
+  --amber-light: #432f18;
+  --crm-primary: var(--green);
+  --crm-muted: var(--muted);
+  --crm-line: var(--line);
+  --crm-planned: var(--muted);
+  --crm-planned-bg: var(--panel);
+  --crm-doing: #9edaff;
+  --crm-doing-bg: #193849;
+  --crm-review: var(--amber);
+  --crm-review-bg: var(--amber-light);
+  --crm-done: var(--green);
+  --crm-done-bg: var(--mint);
+  --crm-overdue: #ffa99e;
+  background: var(--page);
+  color: var(--ink);
+}
+[data-theme="dark"] body {
+  --workspace-rule: var(--line);
+  --workspace-field: var(--panel);
+  background: var(--page);
+  color: var(--ink);
+}
+[data-theme="dark"] :is(header,main,aside,dialog,#bottom-nav,.crm-shell,.crm-nav,.crm-heading,.detail-heading,
+  .detail-body,.detail-actions,.form-actions,.bid-submit,.bid-sheet,.bid-grip,.feed-post,.apply-request,
+  .workspace-tabs,.feed-tabs,.project-tabs,.modern-select-list,.modern-select-trigger,.map-project-sheet,
+  .map-grip,.task-actions,.task-form-submit,.tw-actions,.tw-footer,.profile-tabs,.section-menu) {
+  background-color: var(--page) !important;
+  color: var(--ink);
+  border-color: var(--line);
+}
+[data-theme="dark"] .brand svg path { fill: var(--green); }
+[data-theme="dark"] :is(input,select,textarea,button,.btn,.search,.tag,.avatar,.stats div,.summary,.tabs,.segmented,
+  .document-summary,.document-record,.team-card,.work-task,.apply-facts,.document-facts,.task-key-facts,
+  .attention-trigger,.task-proof-fields,.admin-record,.demo-note,.empty,.form-note,.bid-phrases button) {
+  background-color: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+}
+[data-theme="dark"] :is(.crm-nav button,.icon-button,.workspace-icon,.object-heading,.detail-back,.text-button,
+  .task-project-link,.detail-link,.document-open,.object-manager,.board-tabs button,.segmented button) {
+  background: transparent;
+  color: var(--ink);
+}
+[data-theme="dark"] :is(#install-app,.secondary,.btn.secondary,.attention-trigger .attention-cta,.tag,
+  .segmented [aria-pressed=true],.chips label:has(:checked),.modern-select-option[aria-selected=true]) {
+  background: var(--mint);
+  color: var(--green);
+  border-color: var(--line);
+}
+[data-theme="dark"] :is(.crm-nav button[aria-current=page],#bottom-nav a[aria-current],.text-button,.back,.document-open) {
+  color: var(--green);
+}
+[data-theme="dark"] :is(.primary,.btn.primary,.bid-phrases button[aria-expanded=true],.board-tabs button[aria-pressed=true]) {
+  background: var(--button) !important;
+  border-color: var(--button) !important;
+  color: white !important;
+}
+[data-theme="dark"] :is(.view-description,.muted,.meta,.caption,.note,.form-note,small,.attention-trigger small,
+  .document-name small,.work-task-person,.work-task-object,.work-task-due,.modern-select-placeholder) { color: var(--muted); }
+[data-theme="dark"] :is(.attention-trigger strong,.attention-trigger,.page-title,.detail-heading h2,.crm-heading h1) { color: var(--ink); }
+[data-theme="dark"] .crm-nav button + button::before { background: var(--line); }
+[data-theme="dark"] .object-card {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line);
+}
+[data-theme="dark"] .object-card:is(:hover,:focus-within) { border-color: var(--green); }
+[data-theme="dark"] .object-card :is(button,span,strong,b,.mobile-phase) { color: var(--ink); }
+[data-theme="dark"] .object-card small { color: #d0e4df; }
+[data-theme="dark"] .object-card :is(.object-due,.object-progress,.object-next,.avatar) {
+  background: #ffffff18;
+  border-color: #ffffff18;
+}
+[data-theme="dark"] .object-card .object-next:hover { background: #ffffff28; }
+[data-theme="dark"] .object-card .object-next span { color: var(--task); }
+[data-theme="dark"] .object-card .progress-copy, [data-theme="dark"] .object-card .progress-copy * { color: var(--bar); }
+[data-theme="dark"] progress { accent-color: var(--bar); background: #ffffff20; }
+[data-theme="dark"] progress::-webkit-progress-bar { background: #ffffff20; }
+[data-theme="dark"] progress::-webkit-progress-value { background: var(--bar); }
+[data-theme="dark"] progress::-moz-progress-bar { background: var(--bar); }
+
+/* Controls with their own light surfaces in the forms and project panels. */
+[data-theme="dark"] body :is(.document-finances,.plan-date-control,.team-roster .person-row,
+  .task-report-panel,.modern-select-list,.modern-select-option,.tw-options,.tw-mobile-track > span,
+  .tw-ideas button,.tender-wizard .tw-field input:not([type=radio]),.task-report-panel input,
+  .task-compose input,.task-compose textarea,.modern-select-trigger,.project-tabs button,
+  .modern-select-menu,.project-tabs button span,.work-task-row,.task-photo-fold,.map-project-sheet) {
+  background-color: var(--panel) !important;
+  border-color: var(--line);
+  color: var(--ink);
+}
+[data-theme="dark"] body :is(.attention-copy > span,.team-scope-note,.task-form-intro,.task-type-help,
+  .project-detail-intro span,.project-workspace header p,.task-key-facts dt,.task-stage-line,
+  .task-stage-line strong,.board-tabs button:not([aria-pressed=true]) span,.plan-date-display,
+  .plan-date-control .icon,.task-report-hint,.task-report-hint strong,.task-photo-fold summary) {
+  color: var(--muted) !important;
+}
+[data-theme="dark"] body :is(.attention-trigger > .icon,.work-task-volume,.work-task-footer > span,
+  .task-advanced summary,.stage-add summary,.tender-parameters summary,.tw-ideas button,
+  .market-modes [aria-pressed=true],.project-tabs [aria-selected=true],.project-tabs [aria-pressed=true],
+  .modern-select-option[aria-selected=true],.progress-copy b) { color: var(--green) !important; }
+[data-theme="dark"] body :is(.portrait > span,.tw-steps button[aria-current] span) {
+  background: var(--button) !important;
+  color: white;
+}
+[data-theme="dark"] body :is(.market-modes button,.round-shortcuts button,.search input,.work-map .ol-zoom button) {
+  background: transparent;
+}
+[data-theme="dark"] body .market-modes [aria-pressed=true] { border-bottom-color: var(--green); }
+[data-theme="dark"] body .danger-text { color: #ffa99e; }
+[data-theme="dark"] body :is(.team-task-count,.team-task-count strong,.document-finances strong,
+  .document-finances p,.document-finances span,.finance-expand) { color: var(--muted) !important; }
+[data-theme="dark"] body .tw-mobile-track > span:is(.current,.done) { background: var(--button) !important; }
+[data-theme="dark"] body :is(input,textarea)::placeholder { color: var(--muted) !important; }
+[data-theme="dark"] body .work-photo-marker { background: transparent; }
+[data-theme="dark"] body .map-pin-content b small { color: #495f52; }
+[data-theme="dark"] body .work-map .ol-zoom button { color: #163d2b; }
+[data-theme="dark"] body .map-work-status { background: var(--mint); }
+[data-theme="dark"] .map-project-sheet :is(small,.map-object-head p) { color: var(--muted); }
+[data-theme="dark"] .map-contact-actions a { color: var(--green); }
+
+[data-theme="light"] .objects-layout .attention-trigger {
+  background: #f1f4f5;
+  border-color: var(--line);
+  color: var(--ink);
+}
+[data-theme="light"] .attention-trigger :is(.icon,.attention-copy small,.attention-copy > span) { color: var(--muted); }
+[data-theme="light"] .attention-trigger .attention-cta { color: #007542; border-color: var(--line); }

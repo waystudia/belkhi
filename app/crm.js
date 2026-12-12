@@ -52,7 +52,7 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
         if(!target.isConnected)return;
         for(let fold=target;fold;fold=fold.parentElement?.closest('details'))fold.open=true;
         target.scrollIntoView({block:'center'});
-        (target.querySelector('input:not([type=file]),textarea,select')||target.querySelector('summary'))?.focus({preventScroll:true});
+        (target.querySelector('form[data-task] :is(input:not([type=file]),textarea,select)')||target.querySelector('summary'))?.focus({preventScroll:true});
       };
       // The router finishes its own focus reset after async child-project loading.
       // Run once now and once after that reset, without focusing a detached old task.
