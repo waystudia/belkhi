@@ -149,7 +149,6 @@ dialog:has(.work-post){padding:0;max-height:84dvh;overflow:auto}
 .feed-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px}
 .offer-row{position:relative}
 .offer-row a::after{content:'';position:absolute;inset:0}
-.offer-row:hover,.offer-row:focus-within{background:#f4f9f5}
 .post-spec{display:flex;gap:18px;margin:8px 0}
 .post-spec dt{font-size:12px;color:var(--muted)}
 .post-spec dd{margin:0;font-size:14px;font-weight:650}

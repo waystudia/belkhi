@@ -169,3 +169,17 @@ body[data-surface="app"] #theme-toggle + #workspace-saved { margin-left: 0; }
 }
 [data-theme="light"] .attention-trigger :is(.icon,.attention-copy small,.attention-copy > span) { color: var(--muted); }
 [data-theme="light"] .attention-trigger .attention-cta { color: #007542; border-color: var(--line); }
+
+/* Keep the whole response legible when its stretched link is focused. */
+.offer-row:is(:hover, :focus-within, :active) {
+  background: var(--offer-highlight, #edf6f1);
+  box-shadow: inset 3px 0 var(--green);
+}
+.offer-row .score { color: #905300; }
+[data-theme="dark"] .offer-row { --offer-highlight: var(--mint); }
+[data-theme="dark"] .offer-row .score { color: var(--amber); }
+[data-theme="dark"] .offer-filters button[aria-pressed="true"] {
+  background: var(--button);
+  border-color: var(--green);
+  color: white;
+}
