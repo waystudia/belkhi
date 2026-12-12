@@ -104,10 +104,26 @@ dialog.map-project-sheet{touch-action:none;overscroll-behavior:contain}
   }
   .object-card > .object-progress,
   .object-card > .object-due {
-    background: #fff;
-    border: 1px solid #d7e6dc;
+    background: #f5f7fa;
+    border: 1px solid #e4e9ef;
     border-radius: 8px;
     padding: 6px 8px;
     min-width: 0;
+  }
+}
+
+@media (max-width: 799px) {
+  .object-progress .progress-copy {
+    justify-content: center;
+    text-align: center;
+  }
+  .object-card > .object-due,
+  .object-card > .object-next {
+    align-self: stretch;
+    margin: 0;
+    width: 100%;
+    min-height: 46px;
+    padding: 6px 8px;
+    overflow-wrap: anywhere;
   }
 }
