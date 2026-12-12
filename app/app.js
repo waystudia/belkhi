@@ -618,9 +618,12 @@ function market(tenders,p,params){
   const areaNames=new Set(servicePlaces);
   const geoOptions=[{name:region,type:'region',district:''},...serviceAreas,
     ...choices('district').filter(name=>!areaNames.has(name)).map(name=>({name,type:'city',district:''}))];
-  const filters=`<form id="feed-filter">
+  const showSearch=grid || filter===savedTab;
+  const filters=`<form id="feed-filter" ${showSearch?'':'hidden'}>
+    ${showSearch?`
     <div class="market-search-field">${icon('search')}<input type="search" name="query" id="tender-search" aria-label="Поиск объектов" placeholder="Город, вид работ или объект"></div>
     <button type="button" class="workspace-icon" id="filter-open" aria-haspopup="dialog" aria-label="Фильтры">${icon('filter')}<small hidden></small></button>
+    ` : ''}
     <dialog id="market-panel" aria-labelledby="filter-title">
       <div class="market-panel-head"><h3 id="filter-title">Фильтры</h3><button type="button" class="workspace-icon" id="filter-close" aria-label="Закрыть фильтры">×</button></div>
       <div class="market-panel-content">
@@ -656,12 +659,14 @@ function market(tenders,p,params){
   const resultsNode=screen.querySelector('#results');
   const chips=[...screen.querySelectorAll('[data-kind]')];
   const restored=new FormData();
-  for(const [key,value] of workspaceState()?.filters||[])restored.append(key,value);
+  for(const [key,value] of workspaceState()?.filters||[]) {
+    if(showSearch || key==='kind')restored.append(key,value);
+  }
   for(const control of form.querySelectorAll('[name]')){
     if(['checkbox','radio'].includes(control.type)){if(restored.has(control.name))control.checked=restored.getAll(control.name).includes(control.value);}
     else if(restored.has(control.name))control.value=restored.get(control.name);
   }
-  opener.onclick=()=>panel.showModal();
+  if(opener)opener.onclick=()=>panel.showModal();
   form.querySelector('#filter-done').onclick=form.querySelector('#filter-close').onclick=()=>panel.close();
   const geography=[...panel.querySelectorAll('[data-geo-type]')];
   const selected=panel.querySelector('#filter-selected');
@@ -679,7 +684,7 @@ function market(tenders,p,params){
       if(checked.some(parent=>parent!==input&&territoryIncludes(parent.value,input.value)))input.checked=false;
     }
     const values=new FormData(form);
-    const query=String(values.get('query')).trim().toLocaleLowerCase('ru');
+    const query=String(values.get('query')||'').trim().toLocaleLowerCase('ru');
     const cities=values.getAll('city');
     const kind=values.get('kind');
     const geoQuery=searchKey(String(values.get('geo_query')||'')).replace(/[\s‐‑–—-]+/g,' ');
@@ -698,10 +703,12 @@ function market(tenders,p,params){
     }
     panel.querySelector('#filter-geo-empty').hidden=geoCount>0;
     selected.innerHTML=cities.map(city=>'<button type="button" data-remove-place="'+esc(city)+'" aria-label="Убрать '+esc(city)+'">'+esc(city)+' <span aria-hidden="true">×</span></button>').join('');
-    const count=cities.length+['kind','min','max'].filter(key=>values.get(key)).length;
-    opener.setAttribute('aria-label',count?'Фильтры, выбрано '+count:'Фильтры');
-    opener.querySelector('small').hidden=!count;
-    opener.querySelector('small').textContent=count;
+    if(opener){
+      const count=cities.length+['kind','min','max'].filter(key=>values.get(key)).length;
+      opener.setAttribute('aria-label',count?'Фильтры, выбрано '+count:'Фильтры');
+      opener.querySelector('small').hidden=!count;
+      opener.querySelector('small').textContent=count;
+    }
     for(const chip of chips)chip.setAttribute('aria-pressed',String(chip.dataset.kind===kind));
     const visible=relevant.filter(t=>(filter!==savedTab||saved.has(t.id))&&
       (!cities.length||cities.some(city=>territoryIncludes(city,t.district)))&&(!kind||t.kind===kind)&&
