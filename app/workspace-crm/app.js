@@ -120,6 +120,7 @@ const paths = {
   close: "m6 6 12 12M6 18 18 6",
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v5l3 2",
   photo: "M3 7h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+  book: "M2 4q5-2 10 1 5-3 10-1v16q-5-2-10 0-5-2-10 0zM12 5v15",
   more: "M5 12h.01M12 12h.01M19 12h.01",
 };
 const icon = (name) =>
@@ -809,8 +810,8 @@ function closePanel() {
     paintPanel();
   }
 }
-function panelHeader(title) {
-  return `<div class="detail-heading"><button type="button" class="icon-button" data-close-panel aria-label="Назад">${icon("back")}</button><h2 id="detail-title" tabindex="-1">${esc(title)}</h2></div>`;
+function panelHeader(title, actions = "") {
+  return `<div class="detail-heading"><button type="button" class="icon-button" data-close-panel aria-label="Назад">${icon("back")}</button><h2 id="detail-title" tabindex="-1">${esc(title)}</h2>${actions}</div>`;
 }
 function options(items, value) {
   return items
@@ -984,7 +985,7 @@ function taskForm(task = {}, assigned = "") {
 }
 function projectTaskRow(task) {
   const volume = task.type === "Количество" ? `${esc(task.amount || 0)} / ${esc(task.target || 0)} ${esc(task.unit)}` : esc(task.type || "Галочка");
-  return `<button type="button" class="task-row project-task-row" data-task="${esc(task.id)}"><span class="task-state ${esc(task.status)}">${task.status === "done" ? icon("check") : ""}</span><span class="task-copy"><strong>${esc(task.name)}</strong><small>${esc(taskAssignee(task))}</small><small>${task.due ? "Завершить до " + date(task.due) : "Срок не задан"} · ${volume}</small></span><span class="task-tail">${status(task)}<small>Открыть задачу</small></span></button>`;
+  return `<button type="button" class="task-row project-task-row" data-task="${esc(task.id)}"><span class="task-state ${esc(task.status)}">${task.status === "done" ? icon("check") : ""}</span><span class="task-copy"><strong>${esc(task.name)}</strong><small>${esc(taskAssignee(task))}</small><small>${task.due ? "Завершить до " + date(task.due) : "Срок не задан"} · ${volume}</small></span><span class="task-tail">${status(task)}</span></button>`;
 }
 function projectStages(item, tasks) {
   const names = [...new Set([...(item.stages || []).map(stage => stage.name), ...tasks.map(task => task.stage)].filter(Boolean))];
@@ -993,7 +994,7 @@ function projectStages(item, tasks) {
   if (unassigned.length) groups.push({name:"",tasks:unassigned});
   return '<div class="project-stages">' + (groups.map(group => {
     const done = group.tasks.filter(task => task.status === "done").length;
-    return `<section class="project-stage"><header><div><h3>${esc(group.name || "Без этапа")}</h3><p>${group.tasks.length ? "Выполнено " + done + " из " + group.tasks.length : "Пока нет задач"}</p></div><button type="button" class="text-button" data-action="new-task" data-task-stage="${esc(group.name)}">${icon("plus")} Задача</button>${group.name ? `<button type="button" class="text-button danger-text" data-delete-stage="${esc(group.name)}" data-delete-project-id="${esc(item.id)}" aria-label="Удалить этап ${esc(group.name)}">Удалить этап</button>` : ""}</header>${group.tasks.map(projectTaskRow).join("") || '<p class="project-stage-empty">Добавьте задачу, чтобы начать этот этап.</p>'}</section>`;
+    return `<section class="project-stage"><header><div><h3>${esc(group.name || "Без этапа")}</h3><p>${group.tasks.length ? "Выполнено " + done + " из " + group.tasks.length : "Пока нет задач"}</p></div><button type="button" class="text-button" data-action="new-task" data-task-stage="${esc(group.name)}">${icon("plus")} Задача</button>${group.name ? `<button type="button" class="text-button danger-text" data-delete-stage="${esc(group.name)}" data-delete-project-id="${esc(item.id)}" aria-label="Удалить этап ${esc(group.name)}">${icon("close")}</button>` : ""}</header>${group.tasks.map(projectTaskRow).join("") || '<p class="project-stage-empty">Добавьте задачу, чтобы начать этот этап.</p>'}</section>`;
   }).join("") || '<div class="project-plan-empty"><h3>Составьте план работ</h3><p>Добавьте первую задачу. Если работ много, объедините их в этапы.</p></div>') +
     `<details class="stage-add"><summary>Добавить этап работ</summary><form id="stage-form" data-id="${esc(item.id)}"><label>Название этапа<input name="name" required maxlength="100" placeholder="Например, подготовка стен"></label><button type="submit" class="secondary">Добавить этап</button></form></details></div>`;
 }
@@ -1026,12 +1027,24 @@ function projectPanel(item) {
   if (tab === "people") content = workers.map(id => `<button class="person-detail-row" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(person(id)?.name || "Работник")}</strong><small>${esc(person(id)?.role || "")} · ${taskCount(tasks.filter(task => task.assignee === id && task.status !== "done").length)} в работе</small></span></button>`).join("") || '<div class="project-plan-empty"><h3>Исполнители пока не назначены</h3><p>Откройте задачу и выберите, кто её выполняет.</p></div>';
   if (tab === "photos") content = '<div class="project-gallery">' + (photos.map(task => `<button data-task="${esc(task.id)}">${taskPhoto(task)}<span>${esc(task.name)}</span></button>`).join("") || empty("Фотографии появятся здесь после добавления фотоотчётов к задачам.")) + '</div>';
   if (tab === "documents") content = documents.map(doc => `<button class="attention-row project-document-row" data-document="${esc(doc.id)}">${icon("file")}<span><strong>${esc(doc.name)}</strong><small>${esc(doc.kind)} · ${doc.status === "waiting" ? "Ожидается получение" : "Получен"}</small></span><span>Открыть</span></button>`).join("") + '<button type="button" class="secondary project-add-document" data-action="new-document">Добавить документ</button>' + '<p class="form-note">Документы и оплаты этого объекта хранятся в этом браузере.</p>';
-  return panelHeader(item.name) + `<div class="detail-body project-workspace"><div class="project-detail-intro">${projectImage(item)}<div><small>${esc(item.place)}</small><strong>${esc(item.phase || "План работ")}</strong><span>${item.due ? "Завершить до " + fullDate(item.due) : "Срок завершения не задан"}</span></div></div>
-    <button class="text-button" data-address="${esc(item.id)}">${esc(state.locations?.[item.id]?.address || "Указать адрес на карте")}</button>
-    <div class="project-progress"><div><span>${tasks.length ? "Выполнено " + done + " из " + tasks.length + (tasks.length === 1 ? " задачи" : " задач") : "Задачи пока не добавлены"}</span>${tasks.length ? '<strong>' + Math.round(done / tasks.length * 100) + '%</strong>' : ""}</div>${tasks.length ? '<progress aria-label="Выполнено задач" max="' + tasks.length + '" value="' + done + '"></progress>' : ""}</div>
-    <div class="project-actions">${primary("Добавить задачу","new-task")}<button type="button" class="text-button danger-text" data-delete-project="${esc(item.id)}">Удалить объект</button></div>
+  const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+  const settings = `<button class="icon-button" aria-label="Настройки объекта" popovertarget="project-options">${icon("more")}</button>
+    <div id="project-options" popover>
+      <button class="text-button" data-edit-project="${esc(item.id)}">Название, сроки и этапы</button>
+      <button class="text-button danger-text" data-delete-project="${esc(item.id)}">Удалить объект</button>
+    </div>`;
+  return panelHeader(item.name,settings) + `<div class="detail-body project-workspace">
+    <section class="project-detail-intro">
+      ${projectImage(item)}
+      <button class="text-button" data-address="${esc(item.id)}">${icon("map")}${esc(state.locations?.[item.id]?.address || item.place || "Указать адрес на карте")}</button>
+      <strong>${esc(item.phase || "План работ")}</strong>
+      <div class="project-metrics">
+        <span>${icon("calendar")}${item.due ? fullDate(item.due) : "Срок не задан"}</span>
+        <div class="project-progress"><b style="--done:${percent}%">${percent}%</b>${tasks.length ? "Выполнено " + done + " из " + tasks.length + (tasks.length === 1 ? " задачи" : " задач") : "Нет задач"}</div>
+      </div>
+    </section>
     <div class="detail-tabs project-tabs" role="group" aria-label="Сведения об объекте">${tabs.map(([id,label,count]) => `<button type="button" data-project-tab-choice="${id}" data-id="${esc(item.id)}" aria-pressed="${tab === id}">${label}<span>${count}</span></button>`).join("")}</div>
-    ${tab==='tasks'? `<details><summary>Добавить этапы и задачи из справочника</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div><details><summary>Настройки объекта</summary><button class="text-button" data-edit-project="${esc(item.id)}">Название, сроки и этапы</button></details>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
+    <section class="project-panel">${tab==='tasks'? `<details class="project-guide"><summary>${icon("book")} Справочник</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div><div class="project-actions">${primary("Добавить задачу","new-task")}</div></section>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
 }
 function documentPanel(doc) {
   const item = project(doc.project), contract = doc.kind === "Договор";
