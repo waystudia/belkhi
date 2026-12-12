@@ -60,7 +60,7 @@ const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
       const task = (await read()).tasks.find(t => t.type === type);
       await p.locator('[data-task="' + task.id + '"]').first().click();
       await p.locator('[data-task-check]').first().check();
-      await p.locator('#comment-form [name=comment]').fill('Результат проверен');
+      await p.locator('.task-discussion summary').click();await p.locator('#comment-form [name=comment]').fill('Результат проверен');
       await p.locator('#comment-form button').click();
       await p.locator('[data-status-task]').last().click();
       await p.locator('[name=status][value=done]').check();

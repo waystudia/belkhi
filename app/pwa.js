@@ -33,6 +33,7 @@ if ('serviceWorker' in navigator) {
     }
   });
   worker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(registration=>{
+    if (!registration) return;
     const check=()=>{if(!document.hidden)registration.update().catch(()=>{});};
     document.addEventListener('visibilitychange',check);
     window.addEventListener('hashchange',()=>{if(location.hash==='#works')check();});

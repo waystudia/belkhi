@@ -103,6 +103,8 @@ const fullDate = (value) => validDue(value)
   ? new Intl.DateTimeFormat("ru-RU", {day: "numeric", month: "long", timeZone: "UTC"}).format(new Date(value + "T12:00:00Z"))
   : "Не указан";
 const paths = {
+  pencil: "M4 16 16 4l4 4L8 20H4zM13 7l4 4",
+  layers: "m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
   map: "M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15",
   home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
   calendar: "M5 5h14v16H5zM8 2v6m8-6v6M5 10h14",
@@ -839,8 +841,6 @@ function syncTaskFields(form) {
   const quantity = form.elements.type?.value === "Количество";
   const help = form.querySelector("[data-task-type-help]");
   if (help) help.textContent = {"Галочка":"Исполнитель отметит задачу выполненной.","Количество":"Укажите общий объём. Выполненное можно добавлять по частям.","Фото":"Для завершения понадобится фотография результата.","Текст":"Для завершения понадобится короткий письменный отчёт."}[form.elements.type.value] || "";
-  const uploadLabel = form.querySelector("[data-task-upload]");
-  if (uploadLabel) uploadLabel.hidden = !["Фото"].includes(form.elements.type.value) && !location.hash.startsWith("#edit-task=");
   for (const label of form.querySelectorAll("[data-task-amount], [data-task-quantity]")) {
     label.hidden = !quantity;
     for (const input of label.querySelectorAll("input")) input.disabled = !quantity;
@@ -950,29 +950,37 @@ function taskForm(task = {}, assigned = "") {
   const editing = Boolean(task.id), projectId = task.project || (project(localTaskProject())?.cloud ? "" : localTaskProject()) || editableProjects[0]?.id;
   const selectedType = task.type || "Галочка";
   return `<form id="task-form" class="task-compose">
-    <p class="task-form-intro">${editing ? "Измените задание или уточните условия работы." : "Что нужно сделать, кто отвечает и как подтвердить результат."}</p>
-    <label>Что нужно сделать<input name="name" required maxlength="120" value="${esc(task.name)}" placeholder="Например, уложить пол в гостиной"></label>
-    ${editing ? `<input type="hidden" name="project" value="${esc(projectId)}">` : `<div class="form-pair task-context-fields"><label>Объект<select name="project" aria-label="Объект" required>${options(editableProjects,projectId)}</select></label><label>Этап работ<select name="stage" aria-label="Этап работ">${taskStageOptions(projectId,task.stage || history.state?.localTaskStage || "")}</select></label></div>`}
-    ${!editing && state.projects.some(item => item.cloud) ? '<p class="form-note">Задачи общих объектов добавляются через их карточки в разделе «Работы».</p>' : ""}
-    ${editing ? `<div class="form-pair"><label>Этап работ<select name="stage" aria-label="Этап работ">${taskStageOptions(projectId,task.stage || "")}</select></label>` : ""}<label>Кто выполняет<select name="assignee" aria-label="Ответственный"><option value="">Пока не назначен</option>${options(state.people,task.assignee || assigned)}</select></label>${editing ? "</div>" : ""}
-    <div class="form-pair"><label>Завершить до<input name="due" type="date" value="${esc(task.due || "")}"><small class="task-field-hint">Можно без срока</small></label><label>Время выполнения<input type="time" name="time" value="${esc(task.time || "")}"><small class="task-field-hint">Необязательно</small></label></div>
-    <section class="task-proof-fields"><label>Как подтвердить выполнение<select name="type" aria-label="Как подтвердить выполнение">${["Галочка","Количество","Фото","Текст"].map(type=>'<option '+(selectedType===type?'selected':'')+'>'+type+'</option>').join("")}</select></label>
-    <p class="task-type-help" data-task-type-help></p>
-    <div class="form-pair"><label data-task-quantity>Плановый объём<input type="number" name="target" min="1" step="any" max="1000000000" value="${task.target || 1}"></label><label data-task-quantity>Единица<input name="unit" maxlength="12" value="${esc(task.unit || "м²")}" placeholder="м², шт., м"></label></div>
-    <label data-task-amount>Уже выполнено<input name="amount" type="number" min="0" step="any" max="${task.target || 1}" value="${task.amount || 0}" required></label>
-    <label data-task-text-report>Результат работы<textarea name="textReport" maxlength="1000" rows="3" placeholder="Заполните при сдаче задачи">${esc(task.textReport || "")}</textarea></label>
-    <label data-task-upload>Фото результата<input type="file" name="upload" accept="image/jpeg,image/png,image/webp"></label>
-    <div class="task-photo-preview" data-task-photo-preview>${taskPhotoPreview(task)}</div>${editing ? removePhotoButton("task",task.id) : ""}<p class="task-photo-error" data-task-photo-error role="alert" hidden></p>
+    <div class="form-pair task-context-fields">
+      ${editing ? `<input type="hidden" name="project" value="${esc(projectId)}"><div class="fixed-project"><small>Объект</small><strong>${esc(project(projectId)?.name)}</strong></div>` : `<label>Объект<select name="project" aria-label="Объект" required>${options(editableProjects,projectId)}</select></label>`}
+      <label>Статус<select name="status" aria-label="Статус">${Object.entries(statuses).map(([id,value])=>'<option value="'+id+'" '+((task.status || 'planned')===id?'selected':'')+'>'+value.label+'</option>').join("")}</select></label>
+    </div>
+    ${!editing && state.projects.some(item => item.cloud) ? '<p class="form-note">Задачи общих объектов добавляются через их карточки.</p>' : ""}
+    <label>Название<input name="name" required maxlength="120" value="${esc(task.name)}" placeholder="Например, уложить пол"></label>
+    <div class="form-pair">
+      <label>Этап<select name="stage" aria-label="Этап работ">${taskStageOptions(projectId,task.stage || (!editing && history.state?.localTaskStage) || "")}</select></label>
+      <label>Исполнитель<select name="assignee" aria-label="Ответственный"><option value="">Не назначен</option>${options(state.people,task.assignee || assigned)}</select></label>
+    </div>
+    <div class="form-pair"><label>Срок<input name="due" type="date" value="${esc(task.due || "")}"></label><label>Время<input type="time" name="time" value="${esc(task.time || "")}"></label></div>
+    <section class="task-proof-fields">
+      <label>Подтверждение<select name="type" aria-label="Как подтвердить выполнение" aria-describedby="proof-help">${["Галочка","Количество","Фото","Текст"].map(type=>'<option '+(selectedType===type?'selected':'')+'>'+type+'</option>').join("")}</select></label>
+      <p class="sr-only" id="proof-help" data-task-type-help></p>
+      <div class="form-pair task-volumes">
+        <label data-task-quantity>План<input type="number" name="target" min="1" step="any" max="1000000000" value="${task.target || 1}" required></label>
+        <label data-task-quantity>Ед. изм.<input name="unit" maxlength="12" value="${esc(task.unit || "м²")}" placeholder="м², шт., м"></label>
+        ${editing ? `<label data-task-amount>Выполнено<input name="amount" type="number" min="0" step="any" max="${task.target || 1}" value="${task.amount || 0}" required></label>` : ""}
+      </div>
+      <label data-task-text-report>Результат работы<textarea name="textReport" maxlength="1000" rows="3" placeholder="Заполните при сдаче задачи">${esc(task.textReport || "")}</textarea></label>
+      <label data-task-upload>${icon("photo")} Фото <span>${task.upload || task.photo ? "Заменить" : "+ Фото"}</span><input type="file" name="upload" accept="image/jpeg,image/png,image/webp"></label>
+      <div class="task-photo-preview" data-task-photo-preview>${taskPhotoPreview(task)}</div>${editing ? removePhotoButton("task",task.id) : ""}<p class="task-photo-error" data-task-photo-error role="alert" hidden></p>
     </section>
-    <details class="task-advanced" ${editing ? "open" : ""}><summary>Дополнительно · статус, инструкции, чек-лист</summary><div class="task-advanced-content">
-    <label>Статус<select name="status" aria-label="Статус">${Object.entries(statuses).map(([id,value])=>'<option value="'+id+'" '+((task.status || 'planned')===id?'selected':'')+'>'+value.label+'</option>').join("")}</select></label>
+    <details class="task-advanced" ${task.note || task.checklist?.length ? "open" : ""}><summary>Дополнительно</summary><div class="task-advanced-content">
     <fieldset class="priority-field"><legend>Приоритет</legend><div class="priority-choices">${["Низкий","Обычный","Высокий"].map(v=>'<label><input type="radio" name="priority" value="'+v+'" '+((task.priority || "Обычный")===v?'checked':'')+'>'+v+'</label>').join("")}</div></fieldset>
     <label>Инструкции исполнителю<textarea name="note" rows="2" maxlength="1000" placeholder="Требования к работе, материалы и важные детали">${esc(task.note)}</textarea></label>
     <div class="checklist-items">${(task.checklist || []).map(c=>'<label><input type="checkbox" name="completedItem" value="'+esc(c.text)+'" '+(c.done?'checked':'')+'>'+esc(c.text)+'</label>').join("")}</div>
     <label>Чек-лист · один пункт на строку<textarea name="checklist" maxlength="1500" rows="2">${esc((task.checklist || []).map(c=>c.text).join("\n"))}</textarea></label>
     <label>Комментарий к изменению<textarea name="comment" maxlength="1000" rows="2"></textarea></label>
     </div></details>
-    <div class="form-actions task-form-submit"><button class="primary" type="submit">${editing ? "Сохранить изменения" : "Создать задачу"}</button></div>${editing ? `<button type="button" class="text-button danger-text" data-delete-task="${esc(task.id)}">Удалить задачу</button>` : ""}</form>`;
+    <div class="form-actions task-form-submit"><button class="primary" type="submit">${editing ? "Сохранить" : "Создать"}</button></div>${editing ? `<button type="button" class="text-button danger-text" data-delete-task="${esc(task.id)}">Удалить задачу</button>` : ""}</form>`;
 }
 function projectTaskRow(task) {
   const volume = task.type === "Количество" ? `${esc(task.amount || 0)} / ${esc(task.target || 0)} ${esc(task.unit)}` : esc(task.type || "Галочка");
@@ -1072,12 +1080,8 @@ function paintPanel() {
     const task = state.tasks.find((item) => item.id === id);
     if (task)
       body =
-        panelHeader("Задача") +
-        '<div class="detail-body"><p class="detail-context">' +
-        esc(project(task.project)?.name) +
-        " · " +
-        status(task) +
-        "</p>" +
+        panelHeader("Изменить задачу") +
+        '<div class="detail-body">' +
         taskForm(task) +
         "</div>";
   }
@@ -1688,6 +1692,13 @@ function attachment(file) {
   return url ? '<div class="form-actions"><a class="secondary file-link" href="'+esc(url)+'" target="_blank" rel="noopener">Открыть · '+esc(file.name)+
     '</a><a class="secondary file-link" href="'+esc(url)+'" download="'+esc(file.name)+'">Скачать файл</a></div>' : "";
 }
+detail.addEventListener("toggle", event => {
+  const panel = event.target;
+  if (panel.open && panel.matches(".task-report-panel,.task-discussion,.task-photo-fold,.task-advanced") &&
+      panel.querySelector("summary")?.matches(":focus")) {
+    panel.scrollIntoView({block:"nearest"});
+  }
+}, true);
 function taskReportForm(t) {
   if (t.status === "done") return '<section class="task-completed" role="status">' + icon("check") + '<span><strong>Задача выполнена</strong>' + (t.textReport ? '<p>' + esc(t.textReport) + '</p>' : '') + '</span></section>';
   const quantity = t.type === "Количество";
@@ -1697,23 +1708,36 @@ function taskReportForm(t) {
     t.type === "Текст" ? '<label>Что выполнено<textarea name="reportText" rows="3" required maxlength="1000" placeholder="Кратко опишите результат">' + esc(t.textReport || '') + '</textarea></label>' :
     t.type === "Фото" ? '<label>Фото выполненной работы<input name="reportPhoto" type="file" accept="image/jpeg,image/png,image/webp" ' + (!t.upload && !t.photo ? "required" : "") + '></label>' : '<p class="task-report-hint">Подтвердите, что работа выполнена.</p>';
   const button = quantity && remaining === 0 ? "Завершить задачу" : quantity ? "Записать объём" : t.type === "Фото" ? "Сохранить фото и завершить" : t.type === "Текст" ? "Сохранить отчёт и завершить" : "Отметить выполненной";
-  return '<section class="task-report-panel"><h3>' + title + '</h3>' + (quantity ? '<p class="task-report-hint">Осталось выполнить: <b>' + remaining + ' ' + esc(t.unit) + '</b></p>' : '') +
-    '<form id="task-report-form" class="' + (quantity ? 'task-report-quantity' : '') + '" data-id="' + esc(t.id) + '">' + input + '<button type="submit" class="primary">' + button + '</button></form></section>';
+  const direct = t.type === "Галочка" || (quantity && !remaining);
+  const start = direct ? '<section class="task-report-panel">' :
+    '<details class="task-report-panel"><summary>Добавить отчёт</summary><h3>' + title + '</h3>';
+  return start + (quantity ? '<p class="task-report-hint">Осталось выполнить: <b>' + remaining + ' ' + esc(t.unit) + '</b></p>' : '') +
+    '<form id="task-report-form" class="' + (quantity ? 'task-report-quantity' : '') + '" data-id="' + esc(t.id) + '">' + input + '<button type="submit" class="primary">' + button + '</button></form>' + (direct ? '</section>' : '</details>');
 }
 function taskDetail(t) {
+  const quantity = t.type === "Количество";
+  const fact = (symbol,label,value) => `<div>${icon(symbol)}<dt>${label}</dt><dd>${esc(value)}</dd></div>`;
   return panelHeader("Задача") +
-    `<div class="detail-body task-detail task-focus"><h3 class="task-title">${esc(t.name)}</h3>
-    <button class="detail-link task-project-link" data-project="${esc(t.project)}">${icon("home")}<span><small>Объект</small><strong>${esc(project(t.project)?.name)}</strong></span></button>
-    <div class="task-state-line">${status(t)}<button class="text-button" data-status-task="${esc(t.id)}">Изменить статус</button></div>
-    <dl class="detail-facts task-key-facts"><div><dt>Кто выполняет</dt><dd>${esc(taskAssignee(t))}</dd></div><div><dt>Выполнить до</dt><dd>${t.due ? fullDate(t.due) : "Срок не задан"}</dd></div></dl>
-    ${t.stage ? `<p class="task-stage-line">Этап: <strong>${esc(t.stage)}</strong></p>` : ""}
-    ${t.type === "Количество" ? `<div class="quantity-detail"><span>Выполнено <b>${t.amount || 0} из ${t.target} ${esc(t.unit)}</b></span><progress aria-label="Выполненный объём" value="${t.amount || 0}" max="${t.target}"></progress></div>` : ""}
-    ${taskReportForm(t)}
+    `<div class="detail-body task-detail task-focus">
+    <div class="task-headline"><h3 class="task-title">${esc(t.name)}</h3>
+      <button class="icon-button" aria-label="Изменить задачу" data-edit-task="${esc(t.id)}">${icon("pencil")}</button>
+      <button class="task-change" aria-label="Изменить статус" data-status-task="${esc(t.id)}">${status(t)}</button>
+    </div>
+    <dl class="task-grid">
+      <div>${icon("home")}<dt>Объект</dt><dd><button class="task-project-link" data-project="${esc(t.project)}">${esc(project(t.project)?.name)}</button></dd></div>
+      ${fact("layers","Этап",t.stage || "Без этапа")}
+      ${fact("people","Исполнитель",taskAssignee(t))}
+      ${fact("calendar","Срок",[t.due ? fullDate(t.due) : "",t.time].filter(Boolean).join(" · ") || "Не задан")}
+      ${fact("check","Подтверждение",t.type)}
+      ${quantity ? fact("board","План",t.target+" "+t.unit) : fact("board","Приоритет",t.priority || "Обычный")}
+    </dl>
+    ${quantity ? `<div class="quantity-detail"><strong>Прогресс</strong><span><b>${t.amount || 0} из ${t.target} ${esc(t.unit)}</b><b>${Math.round(100*(t.amount || 0)/t.target)}%</b></span><progress aria-label="Выполненный объём" value="${t.amount || 0}" max="${t.target}"></progress></div>` : ""}
     ${t.note ? `<section class="task-instructions"><h3>Что нужно сделать</h3><p class="task-note">${esc(t.note)}</p></section>` : ""}
     ${(t.checklist || []).length ? `<section class="detail-section"><h3>Проверить перед завершением · ${t.checklist.filter(c => c.done).length} из ${t.checklist.length}</h3><div class="checklist-items">${t.checklist.map((c, i) => `<label><input type="checkbox" data-task-check="${esc(t.id)}" data-index="${i}" ${c.done ? "checked" : ""}>${esc(c.text)}</label>`).join("")}</div></section>` : ""}
-    <details class="task-photo-fold" ${t.upload || t.photo ? "open" : ""}><summary>Фото результата${t.upload || t.photo ? " · 1" : " · нет фото"}</summary><div class="task-gallery">${removePhotoButton("task",t.id)}${taskPhoto(t) || '<p class="muted">Фотография необязательна для этой задачи.</p>'}<button class="secondary" data-edit-task="${esc(t.id)}">Добавить фото</button></div></details>
-    <section class="detail-section task-discussion"><h3>Комментарии${t.comments?.length ? " · " + t.comments.length : ""}</h3><div class="task-comments">${(t.comments || []).map(c => `<p>${esc(c.text)}<small>${esc(c.at)}</small></p>`).join("")}</div><form id="comment-form" data-id="${esc(t.id)}" class="comment-entry"><label><span class="sr-only">Комментарий</span><input name="comment" required maxlength="1000" placeholder="Написать комментарий"></label><button class="icon-button" aria-label="Отправить комментарий">${icon("arrow")}</button></form></section>
-    <div class="detail-actions task-secondary-actions"><button class="secondary" data-edit-task="${esc(t.id)}">Изменить задачу</button><button class="secondary" data-status-task="${esc(t.id)}">Выбрать статус</button><button type="button" class="text-button danger-text" data-delete-task="${esc(t.id)}">Удалить задачу</button></div></div>`;
+    <details class="task-photo-fold" ${t.upload || t.photo ? "open" : ""}><summary>Фотоотчёт${t.upload || t.photo ? " · 1" : " · нет фото"}</summary><div class="task-gallery">${removePhotoButton("task",t.id)}${taskPhoto(t) || '<p class="muted">Фотография необязательна для этой задачи.</p>'}<button class="secondary" data-task-photo="${esc(t.id)}">${t.upload || t.photo ? "Заменить фото" : "Добавить фото"}</button></div></details>
+    <details class="detail-section task-discussion"><summary>Комментарии${t.comments?.length ? " · " + t.comments.length : ""}</summary><div class="task-comments">${(t.comments || []).map(c => `<p>${esc(c.text)}<small>${esc(c.at)}</small></p>`).join("")}</div><form id="comment-form" data-id="${esc(t.id)}" class="comment-entry"><label><span class="sr-only">Комментарий</span><input name="comment" required maxlength="1000" placeholder="Написать комментарий"></label><button class="icon-button" aria-label="Отправить комментарий">${icon("arrow")}</button></form></details>
+    ${taskReportForm(t)}
+    <div class="task-secondary-actions"><button class="text-button" data-status-task="${esc(t.id)}">Изменить статус</button><button type="button" class="text-button danger-text" data-delete-task="${esc(t.id)}">Удалить задачу</button></div></div>`;
 }
 function workerForm(member = {}) {
   const editing = Boolean(member.id);
@@ -1860,6 +1884,11 @@ function extraClick(b) {
     day = b.dataset.date;
     renderContent();
     remember();
+    return true;
+  }
+  if (b.dataset.taskPhoto) {
+    openPanel("edit-task", b.dataset.taskPhoto, b);
+    detail.querySelector('[name="upload"]')?.focus();
     return true;
   }
   if (b.dataset.editTask) {
@@ -2036,11 +2065,15 @@ async function extraSubmit(form, data) {
       if (upload) state.journal[0].photo = upload;
       if (!saveState()) {state = readState();return true;}
       const commentDraft = detail.querySelector('#comment-form [name="comment"]')?.value || "";
+      const discussionOpen = detail.querySelector('.task-discussion')?.open;
       const photoWasOpen = detail.querySelector('.task-photo-fold')?.open;
       const panelScroll = detail.scrollTop;
       renderContent();paintPanel();
       const comment = detail.querySelector('#comment-form [name="comment"]');
-      if (comment) comment.value = commentDraft;
+      if (comment) {
+        comment.value = commentDraft;
+        comment.closest('details').open = discussionOpen;
+      }
       const photos = detail.querySelector('.task-photo-fold');
       if (photos && !upload && photoWasOpen !== undefined) photos.open = photoWasOpen;
       detail.scrollTop = panelScroll;
@@ -2081,8 +2114,12 @@ async function extraSubmit(form, data) {
         text: data.comment.trim(),
         at: new Date().toLocaleString("ru-RU"), atMs: Date.now(),
       });
-      if (!saveState()) state = readState();
-      paintPanel();
+      if (!saveState()) { state = readState(); return true; }
+      const thread = form.previousElementSibling;
+      thread.insertAdjacentHTML("beforeend", `<p>${esc(data.comment.trim())}<small>${esc(t.comments.at(-1).at)}</small></p>`);
+      form.closest("details").querySelector("summary").textContent = "Комментарии · " + t.comments.length;
+      form.reset();
+      remember();
       return true;
     }
     if (form.id === "assign-form" || form.id === "assign-inline-form") {
