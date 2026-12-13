@@ -216,3 +216,38 @@ body[data-section=day] .scope-options summary i {position:absolute;right:5px;top
   background:#007841!important;border-color:#007841!important;color:white!important;
 }
 #work-content .day-calendar .week-strip [aria-pressed=true] :is(span,small) {color:white!important}
+
+.day-calendar .week-strip [aria-current=date] {outline:1px solid var(--green);outline-offset:-1px}
+.day-empty {display:grid;justify-items:center;gap:8px;padding:12px 0 16px;font-size:13px}
+.day-empty .icon {width:30px;height:30px;color:var(--muted)}
+.other-tasks {margin-top:12px}
+.other-tasks>summary {cursor:pointer;font-size:13px;color:var(--muted);padding:8px 0}
+.other-tasks .day-backlog {margin-top:4px}
+.day-backlog h3,.backlog-volume,.backlog-meta summary,.backlog-meta,.quick-date {
+  display:flex;align-items:center;gap:7px;
+}
+.day-backlog h3 {font-size:14px;margin:0 0 8px}
+.day-backlog h3 span {margin-left:auto;font-size:12px}
+.day-backlog.late h3,.late .backlog-meta small {color:#b12d2d}
+[data-theme=dark] .day-backlog.late h3,[data-theme=dark] .late .backlog-meta small {color:#ffa5a5}
+.backlog-project+.backlog-project {margin-top:12px}
+.backlog-entry {border-top:1px solid var(--line);padding-top:4px}
+.backlog-entry .backlog-open {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  text-align:left;gap:6px;width:100%;padding:5px 0;min-height:36px;
+  background:transparent;border:0;color:inherit;font-size:13px;overflow-wrap:anywhere;
+}
+.backlog-open .status {font-size:10px;padding:4px 6px}
+.backlog-volume {grid-column:1/-1;font-size:12px;font-weight:400}
+.backlog-volume progress {height:6px;min-width:0;flex:1}
+.backlog-meta {justify-content:space-between;flex-wrap:wrap}
+.backlog-meta small {margin:0;overflow-wrap:anywhere}
+.backlog-meta details {margin-left:auto}
+.backlog-meta summary {list-style:none;color:var(--green);font-size:12px;font-weight:600;cursor:pointer;min-height:36px;justify-content:flex-end}
+.backlog-meta summary::-webkit-details-marker {display:none}
+.backlog-meta .icon {width:15px;height:15px}
+.backlog-meta details[open] {width:100%}
+.backlog-meta .quick-date {padding:0 0 8px;display:flex}
+.quick-date input {min-width:0;flex:1;width:0;font-size:14px;height:40px}
+.quick-date button.primary {padding:6px 10px;font-size:12px;min-height:40px}
+.quick-date input[type=date] {border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:4px 8px}

@@ -434,7 +434,7 @@ function weekStrip() {
       const d = new Date(monday);
       d.setUTCDate(d.getUTCDate() + i);
       const value = d.toISOString().slice(0, 10);
-      return `<button data-date="${value}" aria-pressed="${value === day}"><span>${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i]}</span><small>${d.getUTCDate()}</small></button>`;
+      return `<button data-date="${value}" ${value === crmToday() ? 'aria-current="date"' : ""} aria-pressed="${value === day}"><span>${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i]}</span><small>${d.getUTCDate()}</small></button>`;
     },
   ).join(
     "",
@@ -451,7 +451,36 @@ function workspaceTaskCard(task, cardClass = "task-row work-task-row") {
   const amount = task.type === "Количество" ? `<span class="work-task-volume">Выполнено ${esc(task.amount || 0)} из ${esc(task.target || 0)} ${esc(task.unit)}</span>` : "";
   return `<button type="button" class="${cardClass}" data-task="${esc(task.id)}"><span class="work-task-heading"><strong>${esc(task.name)}</strong>${status(task)}</span><small class="work-task-object">Объект: ${esc(project(task.project)?.name || "Не указан")}</small><small class="work-task-person">Исполнитель: ${esc(taskAssignee(task))}</small>${amount}<span class="work-task-footer"><small class="${overdue ? "work-task-overdue" : ""}">${overdue ? "Срок прошёл · " + date(task.due) : task.due ? "Завершить до " + date(task.due) : "Срок не задан"}${task.time ? " · " + esc(task.time) : ""}</small><span>Открыть задачу</span></span></button>`;
 }
-function dayProjectCards(tasks) {
+function backlogTask(task) {
+  const dated = validDue(task.due);
+  const action = dated ? "Перенести" : "Назначить дату";
+  const amount = Number(task.amount) || 0;
+  const volume = task.type === "Количество" && task.target > 0
+    ? `<span class="backlog-volume">${amount} из ${esc(task.target)} ${esc(task.unit)}
+        <progress aria-label="Объём работ" max="${esc(task.target)}" value="${amount}"></progress></span>` : "";
+  return `<div class="backlog-entry">
+    <button class="backlog-open" data-task="${esc(task.id)}">
+      <strong>${esc(task.name)}</strong>${status(task)}
+      ${volume}
+    </button>
+    <div class="backlog-meta"><small>${dated ? date(task.due) : esc(taskAssignee(task))}</small>
+      ${project(task.project)?.cloud ? "" : `<details>
+        <summary>${icon("calendar")}${action}</summary>
+        <form class="quick-date" data-id="${esc(task.id)}">
+          <input type="date" name="due" required aria-label="Срок задачи ${esc(task.name)}" value="${day}">
+          <button type="submit" class="primary">Сохранить</button>
+        </form></details>`}
+    </div>
+  </div>`;
+}
+function backlogGroup(rows, late) {
+  if (!rows.length) return "";
+  return `<section class="day-backlog day-card ${late ? "late" : ""}">
+    <h3>${icon(late ? "clock" : "calendar")}${late ? "Просрочено" : "Без срока"}<span>${rows.length}</span></h3>
+    ${dayProjectCards(rows, true)}
+  </section>`;
+}
+function dayProjectCards(tasks, backlog = false) {
   const groups = new Map();
   for (const task of tasks) {
     if (!groups.has(task.project)) groups.set(task.project, []);
@@ -463,6 +492,7 @@ function dayProjectCards(tasks) {
       ${projectImage(item)}<span><strong>${esc(item.name)}</strong>
       ${item.place ? `<small>${icon("map")}${esc(item.place)}</small>` : ""}</span>${icon("arrow")}
     </button>` : "<h3>Без объекта</h3>";
+    if (backlog) return `<section class="backlog-project">${heading}${rows.map(backlogTask).join("")}</section>`;
     return `<section class="day-card">${heading}${rows.map(task => `
       <button class="schedule-row" data-task="${esc(task.id)}">
         <span class="task-state ${esc(task.status)}">${task.status === "done" ? icon("check") : ""}</span>
@@ -480,17 +510,20 @@ function dayView() {
   const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
   const pending = nextWork(filtered);
   const overdue = pending.filter(t => validDue(t.due) && t.due < today && t.due !== day);
+  const create = `<button type="button" class="primary day-inline-create" data-action="new-task">${icon("plus")} Добавить задачу</button>`;
   const undated = pending.filter(t => !validDue(t.due));
   return `<div class="day-layout"><section class="day-plan">
     <section class="day-card day-calendar">
       <div class="date-line"><label class="plan-date-control">${icon("calendar")}<span class="plan-date-display" aria-hidden="true">${fullDate(day)} ${day.slice(0,4)}</span><input id="plan-date" type="date" value="${day}" aria-label="Дата плана"></label>${day !== today ? `<button class="text-button" data-date="${today}">Сегодня</button>` : ""}</div>
       ${weekStrip()}
-      <div class="day-total" role="status">${tasks.length ? `<b style="--done:${percent}%">${percent}%</b>Выполнено ${done} из ${tasks.length}` : query || projectFilter ? "По фильтру на этот день задач нет" : "На этот день задач нет"}</div>
+      ${tasks.length ? `<div class="day-total" role="status"><b style="--done:${percent}%">${percent}%</b>Выполнено ${done} из ${tasks.length}</div>` :
+        `<div class="day-empty" role="status">${icon("calendar")}${query || projectFilter ? "По фильтру на этот день задач нет" : "На " + fullDate(day) + " задач нет"}</div>${create}`}
     </section>
     ${dayProjectCards(tasks)}
-    <button type="button" class="primary day-inline-create" data-action="new-task">${icon("plus")} Добавить задачу</button>
-    ${overdue.length ? `<section class="day-backlog"><div class="day-group-heading"><h3>Просроченные задачи</h3><span>${overdue.length}</span></div><p class="section-help">Не завершены к сегодняшнему дню. Запишите результат или измените срок в задаче.</p>${overdue.map(task => workspaceTaskCard(task,"small-task work-task-row")).join("")}</section>` : ""}
-    ${undated.length ? `<section class="day-backlog"><div class="day-group-heading"><h3>Без срока</h3><span>${undated.length}</span></div><p class="section-help">Эти задачи ещё не привязаны к дате. Срок можно указать в карточке задачи.</p>${undated.map(task => workspaceTaskCard(task,"small-task work-task-row")).join("")}</section>` : ""}
+    ${tasks.length ? create : ""}
+    ${overdue.length || undated.length ? `<details class="other-tasks" open><summary>Другие задачи</summary>
+      ${backlogGroup(overdue,true)}${backlogGroup(undated,false)}
+    </details>` : ""}
     </section><aside class="day-aside">${journalView(3)}<button class="secondary" data-day-tab="journal">Открыть журнал работ</button></aside></div>`;
 }
 function boardView() {
@@ -1141,7 +1174,7 @@ function paintPanel() {
     body =
       panelHeader("Новая задача") +
       '<div class="detail-body">' +
-      taskForm({}, id) +
+      taskForm(view === "day" && dayTab === "plan" && !id ? {due:day} : {}, id) +
       "</div>";
   if (route === "project") {
     const item = project(id);
@@ -1425,6 +1458,22 @@ document.addEventListener("submit", async (event) => {
   const form = event.target;
   if(form.dataset.saving === "1" || !form.reportValidity())return;
   const data = Object.fromEntries(new FormData(form));
+  if (form.matches(".quick-date")) {
+    const task = state.tasks.find(t => t.id === form.dataset.id);
+    if (!task || task.status === "done" || openSharedProject(task.project)) return;
+    if (!validDue(data.due)) return notify("Проверьте дату.");
+    task.due = data.due;
+    addLog("Срок задачи · " + task.name + " · " + date(task.due), task.project);
+    if (!saveState()) { state = readState(); return; }
+    day = task.due;
+    renderContent();
+    remember();
+    const row = document.querySelector('.schedule-row[data-task="' + CSS.escape(task.id) + '"]');
+    row?.focus({preventScroll:true});
+    row?.scrollIntoView({block:"center"});
+    notify("Срок сохранён · " + fullDate(day));
+    return;
+  }
   if (openSharedProject(sharedFormProject(form, data))) return;
   form.dataset.saving="1";form.dataset.submitRoute=location.hash;
   const submit=event.submitter || form.querySelector('button[type="submit"],button.primary');
