@@ -231,7 +231,14 @@ body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-opti
 .day-backlog.late h3,.late .backlog-meta small {color:#b12d2d}
 [data-theme=dark] .day-backlog.late h3,[data-theme=dark] .late .backlog-meta small {color:#ffa5a5}
 .backlog-project+.backlog-project {margin-top:12px}
-.backlog-entry {border-top:1px solid var(--line);padding:0 0 6px}
+.backlog-entry {
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:color-mix(in srgb,currentColor 3%,transparent);
+  padding:0 8px 4px;
+}
+.backlog-entry + .backlog-entry {margin-top:8px}
+.backlog-entry .backlog-meta {border-bottom:1px solid var(--line)}
 .backlog-open small {grid-column:1/-1;margin:0}
 .backlog-entry .backlog-open {
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
