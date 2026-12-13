@@ -1,7 +1,7 @@
 import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-2';
 import {saveProjectProgress} from './project-cloud.js';
 import {searchTeamCandidates,createTeamInviteLink,inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-link-2';
-import {renderTeamTasks} from './team-tasks.js?v=20261213-atlas';
+import {renderTeamTasks} from './team-tasks.js?v=20261206-team-link-2';
 import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261206-team-link-2';
 import {renderTeamJoin} from './team-join.js';
 import {afterTeamAuth,forgetTeamJoin} from './team-join-intent.js';
@@ -9,11 +9,11 @@ import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profil
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261213-nav';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261206-team-link-2';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-team-link-2';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-2';
-import {crm,progress} from './crm.js?v=20261213-atlas';
+import {crm,progress} from './crm.js?v=20261206-team-link-2';
 import {catalog} from './catalog.js';
 import {seed} from './demo.js';
 import {api, accountDestination, currentAuth, currentIdentity, isOwner, registrationStep, restoreAuth, watchSession} from './auth.js';
@@ -99,7 +99,6 @@ channel.onmessage=({data})=>{
 const img = (key,alt='') => '<img src="media/'+encodeURIComponent(key)+'.jpg" alt="'+esc(alt)+'">';
 const link=(hash,text,cls='btn')=>'<a class="'+cls+'" href="#'+esc(hash)+'">'+esc(text)+'</a>';
 const tabs=(values,current)=>'<div class="tabs">'+values.map(v=>'<button data-tab="'+esc(v)+'" aria-pressed="'+(v===current)+'">'+esc(v)+'</button>').join('')+'</div>';
-let openWorksOverview=false;
 let current, generation=0, urls=[], fileUrls=new WeakMap();
 let profileReturn='';
 function notice(msg){document.querySelector('#message').textContent=msg}
@@ -821,12 +820,11 @@ async function workerScreen(page,id,params,seq){
       if (currentAuth()?.user?.id !== accountId) throw Error('Аккаунт изменился. Откройте «Работы» снова.');
       return result;
     };
-    mountUnifiedCRM(screen,{openOverview:openWorksOverview,teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
+    mountUnifiedCRM(screen,{teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
       onSearchTeam:({projectId,query})=>managerAction(projectId,()=>searchTeamCandidates({tenderId:projectId,query})),
       onCreateTeamLink:({projectId})=>managerAction(projectId,()=>createTeamInviteLink(projectId)),
       onInviteTeam:({projectId,handle})=>managerAction(projectId,()=>inviteTeamMember({tenderId:projectId,handle})),
       deletedProjectIds:JSON.parse(accountStorage.getItem('belkhi-deleted-manual-projects')||'[]'),jobs:jobs.map(job=>{const thumbnail=tenderMedia(job).find(file=>file.image)?.url;const contractor=job.winner===p.id?p:job.bids?.find(b=>b.id===job.winner);return {...job,mapContractor:contractor?{id:contractor.id,name:contractor.name,phone:contractor.phone||''}:null,winningTerms:job.winner===p.id?bidById(job,job.winner)?.terms||'':'',thumbnailUrl:thumbnail?new URL(thumbnail,location.href).href:''}}),people:teamMembers(p),onPeopleChange:members=>{try{accountStorage.setItem('belkhi-team-'+p.id,JSON.stringify(members))}catch{notice('Не удалось обновить список команды. Освободите место в хранилище браузера.')}},offers:offers.map(t=>({id:t.id,name:t.kind,status:t.winner==null?'На рассмотрении':'Тендер закрыт'}))});
-    openWorksOverview=false;
     return;
   }
   if(page==='market'){const all=await records('readonly',s=>s.getAll());if(seq===generation)market(all,p,params);return}
@@ -1184,7 +1182,6 @@ document.addEventListener('click',async e=>{
     if(a.hash?.startsWith('#profile/')&&route().params.get('tab')&&!a.hash.includes('?')){
       a.hash+='?from='+encodeURIComponent(route().params.get('tab'));
     }
-    if(a.matches('#bottom-nav a[href="#works"]') && location.hash!=="#works" && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) openWorksOverview=true;
     openWorkspaceLink(e,a);
   }
   if(a.hasAttribute('data-description-toggle')){

@@ -303,13 +303,6 @@ class PlanPicker extends HTMLElement {
         else extra.push(task);
       }
       if(extra.length)stages.push({name:'Дополнительные работы из отклика',tasks:extra});
-      const compact = !!this.closest("#project-form,#add-guide-plan");
-      if(compact && stages.length){
-        const note=document.createElement("p");
-        note.className="object-tip";
-        note.textContent="Отметьте этап целиком или отдельные задачи.";
-        list.append(note);
-      }
       for (const stage of stages) {
         const group = document.createElement('fieldset');
         group.innerHTML = '<legend><label><input type="checkbox"><span></span></label></legend>';
@@ -331,43 +324,11 @@ class PlanPicker extends HTMLElement {
           toggle.indeterminate = !toggle.checked && boxes.some(box=>box.checked);
         };
         toggle.onchange = () => boxes.forEach(box=>box.checked=toggle.checked);
-        if(compact){
-          const button=document.createElement("button");
-          button.type="button";
-          button.setAttribute("aria-label","Задачи этапа "+stage.name);
-          const expand=open=>{
-            group.classList.toggle("collapsed",!open);
-            button.setAttribute("aria-expanded",String(open));
-            button.textContent=open?"−":"+";
-          };
-          group.querySelector("legend").append(button);
-          expand(stage===stages[0] || boxes.some(box=>box.checked));
-          button.onclick=()=>expand(group.classList.contains("collapsed"));
-        }
         boxes.forEach(box=>box.onchange=sync);
         sync();
         list.append(group);
       }
     };
-    const form=this.closest("#project-form,#add-guide-plan");
-    if(form){
-      const updateCount=()=>{
-        const count=this.querySelectorAll("fieldset > label input:checked").length;
-        const submit=form.querySelector("button.primary");
-        if(!submit)return;
-        const number=new Intl.PluralRules("ru").select(count);
-        if(form.id==="project-form"){
-          const noun=number==="one"?"задачей":"задачами";
-          submit.textContent=count?"Создать объект с "+count+" "+noun:"Создать объект";
-        }else{
-          const noun=number==="one"?"задачу":number==="few"?"задачи":"задач";
-          submit.textContent=count?"Добавить "+count+" "+noun+" в план":"Добавить в план";
-          submit.disabled=!count;
-        }
-      };
-      this.addEventListener("change",updateCount);
-      queueMicrotask(updateCount);
-    }
     select.onchange = render;
     render();
   }

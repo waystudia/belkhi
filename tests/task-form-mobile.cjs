@@ -16,7 +16,7 @@ const base=process.argv[2]||'http://127.0.0.1:4182/';
   await open();const form=page.locator('#task-form');assert.equal(await form.locator('select[name=project]').count(),0);assert.equal(await form.locator('[name=project]').inputValue(),'p');
   for(const pair of [['target','unit'],['stage','assignee'],['due','time']]){
    const first=await form.locator('[name='+pair[0]+']').locator('..').boundingBox();const second=await form.locator('[name='+pair[1]+']').locator('..').boundingBox();
-   assert.ok(second.y>=first.y+first.height && Math.abs(first.x-second.x)<2 && Math.abs(first.width-second.width)<2 && first.width>width*0.8,'aligned full-width fields '+pair+' at '+width);
+   assert.ok(Math.abs(first.y-second.y)<2 && second.x>first.x+first.width,'side by side '+pair+' at '+width);
   }
   await page.screenshot({path:output+'/fields-'+width+'.png'});
   const upload=form.locator('[name=upload]');await upload.setInputFiles(path.join(__dirname,'../app/media/room.jpg'));
@@ -29,9 +29,8 @@ const base=process.argv[2]||'http://127.0.0.1:4182/';
   let saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).tasks[0],key);assert.equal(saved.project,'p');assert.equal(saved.target,80);assert.equal(saved.amount,30);assert.equal(saved.upload.name,'room.jpg');
   await page.locator('[data-close-panel]').tap();await page.locator('dialog').waitFor({state:'hidden'});await page.reload();await open();assert.equal(await form.locator('[name=target]').inputValue(),'80');await form.locator('img[alt="Сохранённый фотоотчёт"]').waitFor();
   await upload.setInputFiles(path.join(__dirname,'../app/media/house.jpg'));await form.locator('[data-clear-task-photo]').waitFor();await form.locator('[data-clear-task-photo]').tap();assert.ok((await form.locator('[data-task-photo-preview] img').getAttribute('src')).startsWith('data:image/'));assert.equal(await form.locator('[data-task-photo-preview] figcaption').textContent(),'Сохранённое фото');
-  if(await form.locator('.task-advanced:not([open])').count()) await form.locator('.task-advanced summary').tap();
   await form.locator('[name=note]').fill('Черновик перед возвратом');await page.locator('[data-close-panel]').tap();await form.waitFor({state:'hidden'});await page.goForward();await form.waitFor();assert.equal(await form.locator('[name=note]').inputValue(),'Черновик перед возвратом');assert.equal(await form.locator('select[name=project]').count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal clipping at '+width);await context.close();
- }assert.deepEqual(errors,[]);console.log('PASS touch319/344/390: fixed object on edit, aligned full-width fields, decoded photo preview, cancel/reselect/invalid files, save/reload and Back/Forward draft; screenshots '+output);
+ }assert.deepEqual(errors,[]);console.log('PASS touch319/344/390: fixed object on edit, paired fields, decoded photo preview, cancel/reselect/invalid files, save/reload and Back/Forward draft; screenshots '+output);
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exit(1)});
