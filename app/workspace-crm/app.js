@@ -1,7 +1,7 @@
-import {drawWorkMap,releaseMap} from './work-map.js';
-import './plan-picker.js';
-import {invitationForm, bindInvitation, requestTeam} from "./team-invite.js";
-import {enhanceSelects} from "./modern-select.js?v=20261206-team-link-2";
+import {drawWorkMap,releaseMap} from './work-map.js?v=atlas1';
+import './plan-picker.js?v=atlas1';
+import {invitationForm, bindInvitation, requestTeam} from "./team-invite.js?v=atlas1";
+import {enhanceSelects} from "./modern-select.js?v=atlas1";
 import { statuses, initialData } from "./data.js?v=20261206-team-link-2";
 import {
   serviceAreas as servicePlaces,
@@ -104,6 +104,7 @@ const fullDate = (value) => validDue(value)
   ? new Intl.DateTimeFormat("ru-RU", {day: "numeric", month: "long", timeZone: "UTC"}).format(new Date(value + "T12:00:00Z"))
   : "Не указан";
 const paths = {
+  trash:"M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7",
   pencil: "M4 16 16 4l4 4L8 20H4zM13 7l4 4",
   layers: "m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
   map: "M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15",
@@ -236,11 +237,11 @@ function progressBar(id) {
   const value = progress(id);
   if (!value.total) return '<span class="muted">Добавьте задачи в план</span>';
   return (
-    '<div class="progress-copy"><span>' +
+    '<div class="progress-copy"><span>Выполнено ' +
     value.done +
     " из " +
     value.total +
-    " задач</span><b>" +
+    " " + plural(value.total, "задачи", "задач", "задач") + "</span><b>" +
     value.percent +
     '%</b></div><progress aria-label="Готовность объекта" max="100" value="' +
     value.percent +
@@ -291,6 +292,7 @@ function sectionTitle(title, action = "", content = "") {
 }
 function scopeSummary() {
   const name = projectFilter && project(projectFilter)?.name;
+  if (view === "team") return '<span>Объект</span><strong>' + esc(name || "Все объекты") + '</strong>';
   const label = "Фильтр по объекту" + (name ? " · " + esc(name) : "");
   return ["day","tasks","team"].includes(view)
     ? icon("filter") + '<span class="sr-only">' + label + '</span>' + (name ? '<i aria-hidden="true"></i>' : "")
@@ -406,35 +408,73 @@ function nextWork(tasks) {
     return priority(a) - priority(b) || (validDue(a.due) || "9999").localeCompare(validDue(b.due) || "9999");
   });
 }
+function projectSummary(item) {
+  return `${projectImage(item)}<span><strong>${esc(item.name)}</strong><small>${[item.place,item.phase].filter(Boolean).map(esc).join(" · ")}</small></span>`;
+}
 function objectTaskAction(item) {
   const task = nextWork(projectTasks(item.id))[0];
-  return task ? '<button class="object-next" data-task="' + esc(task.id) + '" aria-label="Открыть задачу: ' + esc(task.name) + '"><small>Следующая задача</small><span>' + esc(task.name) + '</span></button>' :
-    '<button class="object-next" data-project="' + esc(item.id) + '"><small>' + (projectTasks(item.id).length ? "План выполнен" : "План ещё не создан") + '</small><span>' + (projectTasks(item.id).length ? "Открыть объект" : "Добавить задачи") + '</span></button>';
+  const count = projectTasks(item.id).length;
+  return task ? `<button class="object-next" data-task="${esc(task.id)}" aria-label="Открыть задачу: ${esc(task.name)}"><small class="sr-only">Следующая задача</small><span>${esc(task.name)}</span><div>${esc(projectTaskNote(task))}</div></button>` :
+    `<button class="object-next" data-project="${esc(item.id)}"><small>${count ? "План выполнен" : "План ещё не создан"}</small><span>${count ? "Открыть объект" : "Добавить задачи"}</span></button>`;
+}
+function matchingObjects() {
+  return state.projects.filter(item => (!projectFilter || item.id === projectFilter) &&
+    (item.name + " " + item.place).toLocaleLowerCase("ru").includes(query.trim().toLocaleLowerCase("ru")));
 }
 function projectsView() {
-  const items = state.projects.filter(
-    (p) =>
-      (!projectFilter || p.id === projectFilter) &&
-      (p.name + " " + p.place)
-        .toLocaleLowerCase("ru")
-        .includes(query.toLocaleLowerCase("ru")),
-  );
-  return `<div class="objects-layout"><section class="object-list" aria-label="Объекты">
-    <div class="object-table-head"><span>Объект</span><span>Этап</span><span>Ответственный</span><span>Прогресс</span><span>Срок</span></div>
-    ${
-      items
-        .map(
-          (p) => `<article class="object-card">
-      <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(p.phase)}</span>${p.demo ? "" : `<small>${p.cloud ? "Общий с заказчиком" : "Личный объект"}</small>`}</span></button>
-      <span class="object-phase">${esc(p.phase)}</span>
-      <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(person(p.manager)?.name || (p.cloud ? "Вы — исполнитель" : "Выбрать ответственного"))}</span></button>
-      <div class="object-progress">${progressBar(p.id)}</div>
-      <span class="object-due">${icon("calendar")}<span><small>${p.due ? "Завершить до" : "Срок завершения"}</small>${p.due ? `<time datetime="${esc(p.due)}">${date(p.due)}</time>` : "Не указан"}</span></span>
-      ${objectTaskAction(p)}
-    </article>`,
-        )
-        .join("") || (state.projects.length ? empty("Объектов по этому запросу нет. Измените поиск или выберите «Все объекты».") : empty('Добавьте объект — затем создайте этапы и задачи. <button class="text-button" data-action="new-project">Создать первый объект</button>'))
-    }</section>${attention()}${attentionTrigger()}</div>`;
+  const items = matchingObjects();
+  const total = items.length;
+  const count = total + " " + plural(total,"объект","объекта","объектов");
+  const cards = items.map(p => `<article class="object-card">
+    <button class="object-heading" data-project="${esc(p.id)}">${projectSummary(p)}</button>
+    <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people" aria-label="Команда объекта ${esc(p.name)}">${icon("people")}</button>
+    <div class="object-progress">${progressBar(p.id)}</div>
+    ${p.due ? `<span class="object-due">${icon("calendar")} Завершить до ${date(p.due)}</span>` : ""}
+    ${objectTaskAction(p)}
+  </article>`).join("");
+  const map = '<button class="object-link" data-action="work-map">Показать на карте'+icon("arrow")+'</button>';
+  const clear = '<button class="object-link" data-clear-objects>Очистить поиск'+icon("close")+'</button>';
+  return `<div class="object-overview">
+    ${query ? `<p role="status">${total ? count+" из "+state.projects.length : "Нет совпадений"}</p>${total ? clear : ""}` : map}
+    ${!query ? attentionTrigger() : ""}
+    <div class="objects-layout"><section class="object-list" aria-label="Объекты">
+      ${cards || (state.projects.length ? '<div class="object-tip"><b>Такого объекта нет</b>Попробуйте часть названия или укажите город.</div><button class="object-link" data-action="new-project">Создать новый объект</button>' : '<div class="object-tip">Создайте объект, чтобы добавить этапы и задачи.</div>')}
+    </section></div>
+    ${query ? (total ? map : "") : `<div class="object-box">
+      <a href="work-guide.html" class="object-link"><span>Справочник работ<small>Готовые этапы и задачи</small></span>${icon("arrow")}</a>
+      <button class="object-link" data-action="storage">Где хранятся данные${icon("arrow")}</button>
+    </div>`}
+    ${query && !total ? '<button class="primary" data-clear-objects>Показать все объекты</button>' : query && total===1 ? `<button class="primary" data-project="${esc(items[0].id)}">Открыть объект</button>` : `<button class="primary" data-action="new-project">${state.projects.length?"Добавить объект":"Создать первый объект"}</button>`}
+  </div>`;
+}
+function layoutTaskScreen(main) {
+  if (!["day","tasks"].includes(view)) return;
+  let header = main.querySelector(".work-intro");
+  if (!header) {
+    header = document.createElement("div");
+    header.className = "work-intro";
+    main.prepend(header);
+  }
+  const all = activeTasks(), done = all.filter(t=>t.status==="done").length;
+  const journal = view==="day" && dayTab==="journal";
+  const today = day===crmToday();
+  const dateLabel = new Date(day+"T12:00:00").toLocaleDateString("ru",{weekday:"long",day:"numeric",month:"long"});
+  const title = view==="tasks" ? project(projectFilter)?.name || "Задачи" : journal ? "Журнал работ" : today ? "Сегодня" : "План дня";
+  const note = view==="tasks" ? taskMode==="list" ? "По объектам" : (all.length-done)+" в работе и в плане · "+done+" готовы" : journal ? "Отчёты и изменения по объектам" : dateLabel;
+  header.innerHTML = '<h2 class="atlas-title">'+esc(title)+'</h2><p>'+esc(note)+'</p>'+(projectFilter ? '<button class="text-button" data-reset-project>Сбросить фильтр объекта</button>' : '');
+  if (view==="day") {
+    main.querySelector(".day-search").before(main.querySelector(".day-switch"));
+    if (!journal) {
+      const dateLine = main.querySelector(".date-line");
+      dateLine.querySelector(".plan-date-display").textContent = dateLabel;
+      header.querySelector("p").replaceWith(dateLine);
+    }
+    if (journal) {
+      const action = main.querySelector(".page-title");
+      action.querySelector("button").textContent="Добавить запись";
+      main.querySelector("#work-content").after(action);
+    }
+  }
 }
 function weekStrip(tasks) {
   const counts = new Map();
@@ -468,7 +508,7 @@ function taskVolume(task) {
   if (task.type !== "Количество" || !(task.target > 0)) return "";
   const amount = Number(task.amount) || 0;
   const percent = Math.min(100, Math.round(amount / task.target * 100));
-  return `<span class="task-meter">Выполнено ${amount} из ${esc(task.target)} ${esc(task.unit)}<b>${percent}%</b>
+  return `<span class="task-meter"><strong>Готово ${amount} из ${esc(task.target)} ${esc(task.unit)}</strong><b>${percent}%</b><small>Осталось ${Number((task.target-amount).toFixed(6))} ${esc(task.unit)}</small>
     <progress aria-label="Объём работ" max="${esc(task.target)}" value="${amount}"></progress></span>`;
 }
 function backlogTask(task) {
@@ -482,10 +522,8 @@ function backlogTask(task) {
     <div class="backlog-meta"><small>${dated ? date(task.due) : "Без срока"}</small>
       ${project(task.project)?.cloud ? "" : `<details>
         <summary>${icon("calendar")}${action}</summary>
-        <form class="quick-date" data-id="${esc(task.id)}">
-          <input type="date" name="due" required aria-label="Срок задачи ${esc(task.name)}" value="${day}">
-          <button type="submit" class="primary">Сохранить</button>
-        </form></details>`}
+        ${quickDateForm(task)}
+      </details>`}
     </div>
     <button class="backlog-open" data-task="${esc(task.id)}">
       <strong>${esc(task.name)}</strong>${status(task)}
@@ -493,6 +531,16 @@ function backlogTask(task) {
       ${volume}
     </button>
   </div>`;
+}
+function quickDateForm(task) {
+  const dated=validDue(task.due);
+  return `<form class="quick-date" data-id="${esc(task.id)}">
+          <strong>${esc(task.name)}</strong>
+          ${taskVolume(task)}
+          <div class="segmented"><button type="button" data-quick-day="0">Сегодня</button><button type="button" data-quick-day="1">Завтра</button><button type="button" data-quick-day="pick">Выбрать</button></div>
+          <input type="date" name="due" required aria-label="Срок задачи ${esc(task.name)}" value="${day}">
+          <button type="submit" class="primary">${dated ? "Перенести задачу" : "Сохранить дату"}</button>
+        </form>`;
 }
 function backlogGroup(rows, late) {
   if (!rows.length) return "";
@@ -516,12 +564,10 @@ function projectTaskGroups(tasks, mode) {
     if (mode === "backlog") return `<section class="backlog-project">${heading}${rows.map(backlogTask).join("")}</section>`;
     return `<section class="day-card">${heading}${rows.map(task => `
       <button class="schedule-row" data-task="${esc(task.id)}">
-        <span class="task-state ${esc(task.status)}">${task.status === "done" ? icon("check") : ""}</span>
-        ${mode === "day" && task.time ? `<time>${esc(task.time)}</time>` : ""}
-        <span class="day-task-info"><strong>${esc(task.name)}</strong><small>${icon("people")}${esc(taskAssignee(task))}</small></span>
-        ${status(task)}
-        ${mode === "list" && task.type === "Количество" ? `<small class="list-volume">${esc(task.amount || 0)} из ${esc(task.target)} ${esc(task.unit)}</small>` : ""}
-      </button>`).join("")}</section>`;
+        <span class="day-task-info"><strong>${esc(task.name)}</strong><small>${esc(taskAssignee(task))}${task.due ? " · до " + fullDate(task.due) : ""}${task.time ? " · " + esc(task.time) : ""}</small></span>
+        ${status(task)}${icon("arrow")}
+        ${mode==="day" ? taskVolume(task) : ""}
+      </button>${mode==="day" && task.status!=="done" && task.due<crmToday() && !item?.cloud ? `<details class="late-selected"><summary>Срок прошёл · Перенести задачу</summary>${quickDateForm(task)}</details>` : ""}${mode==="day" && task.status!=="done" && task.type==="Количество" ? `<button class="work-quick-report" data-open-report="${esc(task.id)}">Записать объём ${icon("arrow")}</button>` : ""}`).join("")}</section>`;
   }).join("");
 }
 function dayView() {
@@ -529,28 +575,30 @@ function dayView() {
   const filtered = activeTasks();
   const tasks = filtered.filter(t => t.due === day).sort((a,b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
   const done = tasks.filter(t => t.status === "done").length;
-  const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+
   const pending = nextWork(filtered);
   const overdue = pending.filter(t => validDue(t.due) && t.due < today && t.due !== day);
-  const create = `<button type="button" class="primary day-inline-create" data-action="new-task">${icon("plus")} Добавить задачу</button>`;
+  const create = `<button type="button" class="primary day-inline-create" data-action="new-task">${day===today?"Добавить задачу":"Добавить на "+fullDate(day)}</button>`;
   const undated = pending.filter(t => !validDue(t.due));
   return `<div class="day-layout"><section class="day-plan">
     <section class="day-card day-calendar">
       <div class="date-line"><label class="plan-date-control">${icon("calendar")}<span class="plan-date-display" aria-hidden="true">${fullDate(day)} ${day.slice(0,4)}</span><input id="plan-date" type="date" value="${day}" aria-label="Дата плана"></label>${day !== today ? `<button class="text-button" data-date="${today}">Сегодня</button>` : ""}</div>
       ${weekStrip(filtered)}
-      ${tasks.length ? `<div class="day-total" role="status"><b style="--done:${percent}%">${percent}%</b>Выполнено ${done} из ${tasks.length}</div>` :
-        `<div class="day-empty" role="status">${icon("calendar")}${query || projectFilter ? "По фильтру на этот день задач нет" : "На " + fullDate(day) + " задач нет"}</div>${create}`}
+      ${tasks.length ? `<h3 class="day-total" role="status">План на день · ${tasks.length}${done ? " · готово "+done : ""}</h3>` :
+        `<div class="day-empty" role="status">${icon("calendar")}${query || projectFilter ? "По фильтру на этот день задач нет" : "На " + fullDate(day) + " дел нет"}</div>`}
     </section>
     ${projectTaskGroups(tasks, "day")}
-    ${tasks.length ? create : ""}
-    ${overdue.length || undated.length ? `<details class="other-tasks" open><summary>Другие задачи</summary>
+
+    ${overdue.length || undated.length ? `<details class="other-tasks" ${overdue.length ? "open" : ""}><summary>Другие задачи · ${overdue.length + undated.length}<small>${overdue.length ? "Просрочено · "+overdue.length+" / " : ""}Без срока · ${undated.length}</small></summary>
       ${backlogGroup(overdue,true)}${backlogGroup(undated,false)}
     </details>` : ""}
+    ${create}
     </section><aside class="day-aside">${journalView(3)}<button class="secondary" data-day-tab="journal">Открыть журнал работ</button></aside></div>`;
 }
 function boardView() {
   const tasks = activeTasks();
   const today = crmToday();
+  if (!tasks.length) return '<div class="day-empty">Ничего не нашли. Попробуйте название объекта, работы или имя мастера.</div>' + (query ? '<button class="secondary" data-clear-task-search>Очистить поиск</button>' : '');
   return Object.entries(statuses).map(([id,value]) => {
     const rows = tasks.filter(task => task.status === id);
     const open = expandedStatuses.has(id);
@@ -562,7 +610,7 @@ function boardView() {
         <button class="kanban-task" data-task="${esc(task.id)}">
           <strong>${esc(task.name)}</strong>
           <small class="${id !== "done" && validDue(task.due) && task.due < today ? "late-date" : ""}">${icon("calendar")}${validDue(task.due) ? date(task.due) : "Без срока"}${task.time ? " · " + esc(task.time) : ""}</small>
-          <small>${esc(project(task.project)?.name || "Без объекта")}</small>
+          <small>${esc(project(task.project)?.name || "Без объекта")} · ${esc(taskAssignee(task))}</small>
           ${taskVolume(task)}
         </button>`).join("") || '<p class="form-note">В этой группе нет задач</p>'}</div>
     </section>`;
@@ -575,9 +623,9 @@ function teamInvitationSection() {
 }
 function invitePersonPanel() {
   const projects=state.projects.filter(item=>item.cloud && item.canInviteTeam);
-  if (!canInviteTeam || !projects.length) return panelHeader("Пригласить сотрудника") +
-    '<div class="detail-body"><p>Приглашать сотрудников могут заказчик и выбранный исполнитель общего объекта. Когда у вас появится такой объект, здесь можно будет найти сотрудника или создать ссылку.</p></div>';
-  return panelHeader("Пригласить сотрудника") + '<div class="detail-body">' + invitationForm(options(projects, projectFilter)) + '</div>';
+  if (!canInviteTeam || !projects.length) return panelHeader("Как добавить мастера") +
+    '<div class="detail-body"><p>Приглашать сотрудников могут заказчик и выбранный исполнитель общего объекта.</p><div class="people-note"><strong>Можно сохранить контакт</strong><p>Вы сможете назначать локальные задачи. Доступа к объекту у мастера не будет.</p></div><button class="primary" data-action="new-person">Добавить в справочник</button></div>';
+  return panelHeader("Пригласить мастера") + '<div class="detail-body"><p>Выберите объект и способ приглашения</p>' + invitationForm(options(projects, projectFilter)) + '</div>';
 }
 function contactNumber(member) {
   const number = String(member.phone || "").replace(/[^+0-9]/g, "");
@@ -593,17 +641,16 @@ function teamAssign(member) {
 }
 function employeeCard({member, projects, count}) {
   const phone = contactNumber(member);
-  return `<article class="person-row${member.demoPortrait ? " demo-worker" : ""}">
+  const extra = personFilter === "free" || Boolean(phone);
+  return `<article class="person-row">
     ${teamIdentity(member)}
+    <div class="person-load"><button class="team-task-count${count ? "" : " idle"}" data-assign="${esc(member.id)}" aria-label="Назначить задачу сотруднику ${esc(member.name)}">${count ? taskCount(count) : "Без задач"}</button></div>
+    ${extra && projects.length ? `<div class="person-tasks">${projects.map(item => `<button data-project="${esc(item.id)}">${icon("home")}${esc(item.name)}</button>`).join("")}</div>` : ""}
     ${phone ? `<div class="crew-links">
       <a href="tel:${phone}" aria-label="Позвонить: ${esc(member.name)}">${icon("phone")}</a>
       <a href="sms:${phone}" aria-label="Написать SMS: ${esc(member.name)}">${icon("message")}</a>
-    </div>` : member.demoPortrait ? `<div class="crew-links">
-      <button disabled aria-disabled="true" aria-label="Звонок недоступен в демо">${icon("phone")}</button>
-      <button disabled aria-disabled="true" aria-label="SMS недоступно в демо">${icon("message")}</button>
     </div>` : ""}
-    <div class="person-tasks">${projects.map(item => `<button data-project="${esc(item.id)}">${icon("home")}${esc(item.name)}</button>`).join("")}</div>
-    <div class="person-load"><span class="team-task-count${count ? "" : " idle"}">${count ? taskCount(count) : "Без задач"}</span>${teamAssign(member)}</div>
+    ${personFilter === "free" ? `<button class="text-button" data-action="new-task" data-assignee="${esc(member.id)}">Создать новую задачу</button>` : ""}
   </article>`;
 }
 function crewProjects(rows) {
@@ -624,10 +671,10 @@ function crewProjects(rows) {
 }
 function crewLoad(rows) {
   const max = rows.reduce((n,row) => Math.max(n,row.count),1);
-  return [true,false].map(busy => {
+  return [false,true].map(busy => {
     const group = rows.filter(row => Boolean(row.count) === busy).sort((a,b) => b.count-a.count);
     if (!group.length) return "";
-    return `<details class="day-card crew-load" open><summary>${busy ? "Есть задачи" : "Без задач"} · ${group.length}</summary>
+    return `<details class="day-card crew-load" open><summary>${busy ? "Есть задачи" : "Свободны"} · ${group.length}</summary>
       ${group.map(({member,count}) => `<div class="crew-line">${teamIdentity(member)}
         ${busy ? `<span>${taskCount(count)}</span><progress aria-label="Задачи: ${esc(member.name)}" max="${max}" value="${count}"></progress>` : teamAssign(member)}
       </div>`).join("")}</details>`;
@@ -651,64 +698,190 @@ function teamView() {
     const projects = state.projects.filter(item => ids.has(item.id) && (!projectFilter || projectFilter === item.id));
     return {member,projects,counts,count};
   });
-  const scoped = teamMode === "projects" && projectFilter ? members.filter(row => row.projects.length) : members;
+  const onSite = projectFilter ? members.filter(row => row.projects.length) : members;
+  // Keep the directory accessible when a new project has no assignees yet.
+  const directory = projectFilter && !onSite.length && teamMode === "people";
+  const scoped = directory ? members.map(row => ({
+    ...row, count: state.tasks.filter(task => task.assignee === row.member.id && task.status !== "done").length
+  })) : onSite;
   const rows = scoped.filter(row => personFilter === "all" || (personFilter === "free" ? !row.count : row.count));
   const busy = scoped.filter(row => row.count).length;
-  const modes = [["people","Сотрудники"],["projects","Объекты"],["load","Загрузка"]];
-  const filters = [["all","Все"],["busy","Есть задачи"],["free","Без задач"]];
+  const otherMembers = teamMode === "people" && projectFilter && !directory && personFilter === "all"
+    ? members.filter(row => !row.projects.length).map(row => ({
+        ...row, count: state.tasks.filter(task => task.assignee === row.member.id && task.status !== "done").length
+      })) : [];
+  const modes = [["people","Люди"],["projects","Объекты"],["load","Загрузка"]];
+  const filters = [["all","Все"],["busy","С задачами"],["free","Свободны"]];
+  const free = scoped.length - busy;
+  const heading = teamMode === "projects" ? "Команда на объектах" : teamMode === "load" ? "Загрузка" :
+    personFilter === "free" ? "Свободные мастера" : personFilter === "busy" ? "Кто занят" : "Команда";
+  const hint = directory ? "На этом объекте пока нет исполнителей. Ниже весь справочник." :
+    teamMode === "projects" ? "Указаны задачи на каждом объекте" : teamMode === "load" ? "Считаем незавершённые задачи" :
+    personFilter === "busy" ? taskCount(rows.reduce((sum,row) => sum + row.count,0)) + " в работе" :
+    personFilter === "free" ? "У этих сотрудников нет открытых задач" :
+    scoped.length + " " + plural(scoped.length,"сотрудник","сотрудника","сотрудников") + " · " + free + " " + plural(free,"свободен","свободны","свободны");
   const content = teamMode === "projects" ? crewProjects(rows) : teamMode === "load" ? crewLoad(rows) : rows.map(employeeCard).join("");
-  return `<div class="crew-switch segmented" role="group" aria-label="Вид команды">
+  return `<div class="crew-heading"><h2>${heading}</h2><p>${hint}</p><div class="crew-switch segmented" role="group" aria-label="Вид команды">
     ${modes.map(([id,label]) => `<button data-team-mode="${id}" aria-pressed="${teamMode === id}">${label}</button>`).join("")}</div>
-    ${teamMode === "people" ? `<h2 class="crew-title">Сотрудники <span>${rows.length}</span></h2>` : ""}
+    </div>
     ${teamMode === "load" ? `<div class="crew-stats day-card"><span><b>${scoped.length}</b>В команде</span><span><b>${busy}</b>Заняты</span><span><b>${scoped.length-busy}</b>${plural(scoped.length-busy,"Свободен","Свободны","Свободны")}</span></div>` : ""}
-    <div class="segmented team-task-filter" role="group" aria-label="Назначенные задачи">
+    <div class="segmented team-task-filter" ${teamMode==="load" ? "hidden" : ""} role="group" aria-label="Назначенные задачи">
     ${filters.map(([id,label]) => `<button data-people="${id}" aria-pressed="${personFilter === id}">${label}</button>`).join("")}</div>
     ${teamInvitationSection()}
     <div class="team-layout"><section class="team-roster">
     ${content || (state.people.length ? '<div class="team-empty"><h3>Работники не найдены</h3><button class="secondary" data-team-reset>Сбросить поиск и фильтр</button></div>' : '<div class="team-empty"><h3>Добавьте первого работника</h3><button class="primary" data-action="new-person">Добавить работника</button></div>')}
-    ${state.people.length ? '<button type="button" class="text-button" data-action="new-person">Добавить запись в справочник</button>' : ""}
+    ${otherMembers.length ? `<details class="crew-elsewhere"><summary>Вне объекта · ${otherMembers.length}</summary><p>Количество задач на остальных объектах</p>${otherMembers.map(employeeCard).join("")}</details>` : ""}
+    ${teamMode==="load" ? '<div class="people-note"><strong>Проверьте сроки</strong><p>Одна большая задача может занять весь день.</p></div>' : ""}
+    ${state.people.length && teamMode==="people" ? '<button type="button" class="text-button crew-directory" data-action="new-person"><span>Добавить в справочник<small>Без доступа к объекту</small></span>'+icon("arrow")+'</button>' : ""}
     </section><aside class="team-side panel">${sectionTitle("Назначить существующую задачу")}${assignmentForm("",true)}</aside></div>`;
 }
 
+// Keep the limit visible in the language of the workspace, including in foreign-language browsers.
+detail.addEventListener("invalid", event => {
+  const amount = event.target;
+  if (!amount.matches('#payment-form [name="amount"]') || !amount.validity.rangeOverflow) return;
+  event.preventDefault();
+  amount.focus();
+}, true);
+
+function financeOverview(amount, paid) {
+  const portion = Math.min(100,Math.round(100*paid/amount));
+  return `<div class="money-overview">
+    <span>Осталось получить</span><strong>${money(Math.max(0,amount-paid))}</strong>
+    <div>Получено ${money(paid)} из ${money(amount)} <b>${portion}%</b></div>
+    <progress aria-label="Доля полученных оплат" max="100" value="${portion}"></progress></div>`;
+}
 function documentsView() {
   const matched = state.documents.filter(documentMatches);
   const rows = matched.filter(doc => documentKind === "all" || doc.kind === documentKind);
   const contracts = rows.filter(doc => doc.kind === "Договор");
   const sum = contracts.reduce((total,doc)=>total + Number(doc.amount || 0),0);
   const paid = contracts.reduce((total,doc)=>total + Number(doc.paid || 0),0);
-  const title = documentKind === "all" ? "Все документы" : {"Договор":"Договоры","Акт":"Акты","Смета":"Сметы"}[documentKind];
-  const finance = sum > 0 ? `<details class="document-finances" aria-label="Ручной учёт оплат" ${innerWidth >= 1000 ? "open" : ""}><summary><span><strong>Учёт оплат по договорам</strong><small>Ручные записи · ${contracts.length} ${plural(contracts.length,"договор","договора","договоров")}</small></span><span class="finance-expand">Показать</span><span class="finance-collapse">Скрыть</span></summary><div class="finance-strip"><div><span>Сумма договоров</span><strong>${money(sum)}</strong></div><div><span>Записано оплат</span><strong>${money(paid)}</strong></div><div><span>Осталось получить</span><strong>${money(Math.max(0,sum-paid))}</strong></div></div><p>Ручной учёт по показанным договорам. Переводы здесь не выполняются.</p></details>` : "";
-  return `<div class="segmented document-types" role="group" aria-label="Тип документа">${[["all","Все"],["Договор","Договоры"],["Акт","Акты"],["Смета","Сметы"]].map(([value,label])=>`<button type="button" data-document-kind="${value}" aria-pressed="${documentKind === value}">${label}<span>${value === "all" ? matched.length : matched.filter(doc=>doc.kind===value).length}</span></button>`).join("")}</div>${finance}
-    <section class="document-ledger documents-collection" aria-label="Документы">${sectionTitle(title,'<span class="muted">'+rows.length+' '+plural(rows.length,"документ","документа","документов")+'</span>')}
-    ${rows.map(doc=>`<button type="button" class="document-row document-record" data-document="${esc(doc.id)}"><span class="document-name">${icon("file")}<span><small>${esc(doc.kind)}</small><strong>${esc(doc.name)}</strong><small>${esc(project(doc.project)?.name || "Объект не выбран")}</small><small>Дата документа: ${date(doc.date)}</small></span></span><span class="document-summary"><span class="status ${doc.status === "waiting" ? "review" : "done"}">${doc.status === "waiting" ? "Получение не подтверждено" : "Получен"}</span><small>${documentFileLabel(doc)}</small>${doc.kind === "Договор" ? '<strong>'+ (Number(doc.amount)>0 ? money(doc.amount) : 'Сумма не указана')+'</strong><small>'+ (Number(doc.amount)>0 ? 'Записано оплат: '+money(doc.paid || 0) : 'Оплаты пока не учитываются')+'</small>' : ""}<span class="document-open">Открыть документ</span></span></button>`).join("") || `<div class="document-empty"><h3>${query || projectFilter ? "Документы не найдены" : "Добавьте первый документ"}</h3><p>${query || projectFilter ? "Измените поиск или выберите другой объект." : "Сохраните договор, акт или смету вместе с файлом. У договора можно записывать полученные оплаты."}</p><button type="button" class="secondary" data-action="new-document">Добавить документ</button></div>`}</section>`;
+  const title = {"all":"Документы","Договор":"Договоры","Акт":"Акты","Смета":"Сметы"}[documentKind];
+  const finance = sum > 0 ? `<details class="document-finances" aria-label="Ручной учёт оплат">
+    <summary>${financeOverview(sum,paid)}</summary>
+    <p>Ручной учёт по показанным договорам. Переводы здесь не выполняются.</p>
+    <div class="finance-strip">${contracts.map(doc => `<p><strong>${esc(doc.name)}</strong><br>${money(doc.paid || 0)} из ${money(doc.amount || 0)}</p>`).join("")}</div></details>` : "";
+  const group = (title,docs) => !docs.length ? "" : `<h3>${title}</h3><div class="document-group">${docs.map(doc => {
+    const waiting = doc.status === "waiting";
+    return `<button type="button" class="document-record" data-document="${esc(doc.id)}">
+      <span><strong>${esc(doc.name)}</strong><small>${esc(project(doc.project)?.name || "Объект не выбран")} · ${date(doc.date)}</small></span>
+      <em>${waiting ? "Ожидаем" : doc.kind === "Договор" && Number(doc.amount) > 0 ? money(doc.amount) : "Получен"}</em>${icon("arrow")}</button>`;
+  }).join("")}</div>`;
+  return `<div class="document-title"><h2>${title}</h2><p>${rows.length} ${plural(rows.length,"документ","документа","документов")}${projectFilter ? " · " + esc(project(projectFilter)?.name) : ""}</p></div>
+    <div class="segmented document-types" role="group" aria-label="Тип документа">${[["all","Все"],["Договор","Договоры"],["Акт","Акты"],["Смета","Сметы"]].map(([value,label])=>`<button type="button" data-document-kind="${value}" aria-pressed="${documentKind === value}">${label}</button>`).join("")}</div>${finance}
+    <section class="document-ledger documents-collection" aria-label="Документы">
+    ${group("Нужно проверить",rows.filter(doc=>doc.status==="waiting"))}
+    ${["Договор","Акт","Смета"].map(kind=>group({"Договор":"Договоры","Акт":"Акты","Смета":"Сметы"}[kind],rows.filter(doc=>doc.status!=="waiting" && doc.kind===kind))).join("")}
+    ${rows.length ? "" : `<div class="document-empty"><h3>${query || projectFilter ? "Документы не найдены" : "Здесь будут ваши документы"}</h3><p>${query || projectFilter ? "Измените поиск или выберите другой объект." : "Выберите объект и приложите файл, если он уже готов."}</p><button type="button" class="secondary" data-action="new-document">Добавить документ</button></div>`}</section>`;
 }
 
 function journalView(limit = 8) {
   const entries = state.journal.filter(entry => (!projectFilter || entry.project === projectFilter) && (!query || [entry.text,project(entry.project)?.name].join(" ").toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru")))).slice().sort((a,b) => (b.atMs || 0) - (a.atMs || 0)).slice(0,limit);
-  return '<section class="journal panel"><div class="section-title">' + (limit === 1000 ? '' : '<h2>Журнал работ</h2>') + '<span class="muted">'+entries.length+' '+plural(entries.length,"запись","записи","записей")+'</span></div><p class="section-help">История отчётов и изменений по объектам. Новые записи — сверху.</p>' + (entries.map(entry => `<article class="journal-entry"><time>${esc(entry.at || "Дата не указана")}</time><p>${esc(entry.text)}</p><small>Объект: ${esc(project(entry.project)?.name || "Не указан")}</small>${entry.photo?.url ? `<button type="button" class="journal-photo-button" data-log-photo="${esc(entry.id)}"><img class="journal-photo" src="${esc(entry.photo.url)}" alt="Фото записи"><span>Открыть фото и запись</span></button>` : ""}</article>`).join("") || empty("Записей пока нет. Отчёты из задач появятся здесь автоматически; отдельную заметку можно добавить кнопкой вверху.")) + '</section>';
+  const rows = entries.map(entry=>{
+    const job = project(entry.project);
+    return `<article class="journal-entry"><time>${esc(entry.at || "Дата не указана")}</time>
+      ${job ? atlasRow('data-project="'+esc(job.id)+'"',job.name,job.place,"",projectImage(job)) : ""}
+      ${entry.photo?.url ? `<button type="button" class="journal-photo-button" data-log-photo="${esc(entry.id)}"><img class="journal-photo" src="${esc(entry.photo.url)}" alt="Фото записи"><span>Открыть фото и запись</span></button>` : ""}
+      <p>${esc(entry.text)}</p></article>`;
+  });
+  return '<section class="journal panel atlas-start">'+(rows.join("") || empty("Записей пока нет. Добавьте первую запись или сдайте отчёт по задаче."))+'</section>';
 }
 function journalEntryPanel(entry) {
   const mime = /^data:(image\/(?:jpeg|png|webp));base64,/.exec(entry.photo?.url || "")?.[1];
   const photo = mime ? {...entry.photo,type:mime,name:entry.photo.name || "Фото отчёта." + (mime === "image/jpeg" ? "jpg" : mime.split("/")[1])} : null;
-  return panelHeader("Запись о работе") + `<div class="detail-body journal-detail"><time>${esc(entry.at || "Дата не указана")}</time><p>${esc(entry.text)}</p><small>Объект: ${esc(project(entry.project)?.name || "Не указан")}</small>${photo ? `<img class="report-image" src="${esc(photo.url)}" alt="Фото отчёта">${attachment(photo)}${removePhotoButton("journal",entry.id)}` : ""}</div>`;
+  return panelHeader("Запись о работе") + `<div class="detail-body journal-detail"><time>${esc(entry.at || "Дата не указана")} · ${esc(project(entry.project)?.name || "Без объекта")}</time>${photo ? `<img class="report-image" src="${esc(photo.url)}" alt="Фото отчёта">` : ""}<h3>Что сделали</h3><p>${esc(entry.text)}</p>${photo ? attachment(photo)+removePhotoButton("journal",entry.id) : ""}<button class="primary" data-return-journal>Вернуться в журнал</button></div>`;
 }
 function tasksView() {
   const all = activeTasks();
   const tasks = all.filter(task => taskListFilter === "all" || (taskListFilter === "done" ? task.status === "done" : task.status !== "done"));
   tasks.sort((a,b) => Number(a.status === "done") - Number(b.status === "done") || (validDue(a.due) || "9999").localeCompare(validDue(b.due) || "9999"));
-  const filters = [["all","Все",all.length],["active","Не завершены",all.filter(task => task.status !== "done").length],["done","Выполнены",all.filter(task => task.status === "done").length]];
+  const filters = [["all","Все",all.length],["active","Активные",all.filter(task => task.status !== "done").length],["done","Готовые",all.filter(task => task.status === "done").length]];
   const done = filters[2][2];
   const percent = all.length ? Math.round(done / all.length * 100) : 0;
-  return `<details class="list-summary" ${taskListFilter !== "all" ? "open" : ""}>
-    <summary class="day-total"><b style="--done:${percent}%">${percent}%</b>
-      <span>Выполнено<strong>${done} из ${all.length}</strong></span>${icon("filter")}
-    </summary>
+  return `<div class="list-summary">
+    <details><summary class="day-total atlas-volume"><b>Выполнено ${done} из ${taskCount(all.length)}</b><em>${percent}%</em>
+      <small>Осталось · ${all.length-done}</small><progress max="100" value="${percent}" aria-label="Готовность задач"></progress>
+    </summary><p>Готовность учитывает все задачи по выбранным условиям поиска.</p></details>
     <div class="task-list-filters segmented" role="group" aria-label="Выполнение задач">
       ${filters.map(([id,label,count]) => `<button data-task-filter="${id}" aria-pressed="${taskListFilter === id}">${label}<span>${count}</span></button>`).join("")}
     </div>
-  </details><section class="tasks-list">${projectTaskGroups(tasks,"list") || empty("Нет задач по выбранным условиям.")}</section>`;
+  </div><section class="tasks-list">${projectTaskGroups(tasks,"list") || empty("Нет задач по выбранным условиям.")}</section>`;
 }
+// The shift view is a presentation of existing assignments. Shared access is
+// still granted and checked by the parent workspace and report endpoint.
+let shiftTab = "tasks", demoMember = "crm-demo-person-finish";
+function shiftTasks() {
+  return state.tasks.filter(t => {
+    const p = project(t.project);
+    return p?.teamAccess || (p?.demo && !p.cloud && t.assignee === demoMember) ||
+      (p && !p.demo && !p.cloud && !t.assignee);
+  });
+}
+function volumeBar(t) {
+  if (t.type !== "Количество" || !(t.target > 0)) return "";
+  const amount = Number(t.amount || 0), percent = Math.round(100 * amount / t.target);
+  return `<div class="atlas-volume"><b>Готово ${amount} из ${Number(t.target)} ${esc(t.unit)}</b><em>${percent}%</em>
+    <small>Осталось ${Number((t.target-amount).toFixed(6))} ${esc(t.unit)}</small>
+    <progress max="100" value="${percent}" aria-label="Выполненный объём"></progress></div>`;
+}
+function atlasRow(attr,title,note,value="",photo="") {
+  return `<button class="atlas-row" ${attr}>${photo}<span><b>${esc(title)}</b>${note ? '<small>'+esc(note)+'</small>' : ''}</span>${value?'<em>'+esc(value)+'</em>':''}${icon("arrow")}</button>`;
+}
+function atlasTask(t) {
+  const amount = t.type === "Количество" ? (t.amount || 0)+" из "+t.target+" "+(t.unit || "") : "";
+  return atlasRow('data-task="'+esc(t.id)+'"',t.name,[person(t.assignee)?.name,project(t.project)?.name].filter(Boolean).join(" · "),amount);
+}
+function leadStart() {
+  const today=crmToday(), open=state.tasks.filter(t=>!project(t.project)?.teamAccess && t.status!=="done");
+  const due=open.filter(t=>t.due===today), overdue=open.filter(t=>t.due && t.due<today);
+  const free=state.people.find(m=>!state.tasks.some(t=>t.status!=="done" && t.assignee===m.id));
+  const pending=attentionItems()[0], later=open.filter(t=>!t.due).length;
+  return `<details class="atlas-start" open><summary>Мои объекты</summary>
+    <p>${new Date(today+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"})}</p>
+    ${pending?`<div class="atlas-alert"><b>${esc(pending.title)}</b><small>${esc(pending.name)} · ${esc(pending.project)}</small></div>
+    <section>${atlasRow('data-'+pending.kind+'="'+esc(pending.id)+'"',pending.action,pending.project)}</section>`:""}
+    <h3>План на сегодня</h3><section>
+    ${due.slice(0,3).map(atlasTask).join("")}
+    ${due.length>3||!due.length?atlasRow('data-view="day" data-today-plan',due.length?"Весь план дня":"На сегодня задач нет","Открыть календарь",due.length||""):""}
+    ${overdue.length?atlasRow('data-view="day" data-today-plan',"Просрочено","Проверить сроки",overdue.length):""}
+    ${later?atlasRow('data-view="day" data-today-plan',"Задачи без срока","Назначить дату",later):""}</section>
+    <h3>Команда</h3><section>${free?atlasRow('data-person="'+esc(free.id)+'"',free.name,free.role,"Без задач",avatar(free.id)):""}
+    ${atlasRow('data-view="team" data-load-team',"Загрузка команды","")}</section>
+    <h3>Объекты · ${state.projects.length}</h3>
+    <section>${state.projects.slice(0,3).map(p=>atlasRow('data-project="'+esc(p.id)+'"',p.name,p.place,"",projectImage(p))).join("")}
+    ${atlasRow('data-view="projects"',"Все объекты и карта","")}</section>
+    <button class="primary" data-action="${state.projects.length?"new-task":"new-project"}">${state.projects.length?"Назначить задачу":"Создать объект"}</button>
+    </details>`;
+}
+function shiftStart() {
+  const today=crmToday(), all=shiftTasks(), active=all.filter(t=>t.status!=="done" && (shiftTab!=="today"||t.due===today));
+  active.sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999") || Number(b.status==="doing")-Number(a.status==="doing"));
+  const t=active[0], item=t && project(t.project);
+  const manager=item && !item.cloud && person(item.manager);
+  const phone=manager && manager.id!==t.assignee && contactNumber(manager);
+  const members=state.people.filter(m=>m.demoPortrait);
+  const picker=members.length && state.projects.some(p=>p.demo) ? `<label class="atlas-demo">Демо · мастер<select id="shift-person">${options(members,demoMember)}</select></label>`:"";
+  const title=shiftTab==="reports"?"Мои отчёты":shiftTab==="today"?"Сегодня":"Мои задачи";
+  const tasks=all.filter(t=>t.status==="done" || t.amount>0 || t.textReport || t.upload);
+  const entries=state.journal.filter(entry=>entry.taskId && all.some(task=>task.id===entry.taskId && (task.assignee||"")===entry.reporter));
+  const content=shiftTab==="reports" ? `<section>${entries.map(entry=>atlasRow('data-journal-entry="'+esc(entry.id)+'"',entry.text,entry.at)).join("")}
+    ${tasks.filter(task=>!entries.some(entry=>entry.taskId===task.id)).map(atlasTask).join("")}
+    ${tasks.length||entries.length?"":"<p>Пока нет отчётов</p>"}</section>` :
+    !t ? '<section><p>Нет открытых задач'+(shiftTab==="today"?" на сегодня":"")+'</p></section>' :
+    `<section>${atlasRow('data-task="'+esc(t.id)+'"',item.name,[item.place,t.stage].filter(Boolean).join(" · "),"",projectImage(item))}</section>
+    <h3>${t.due===today?"Сделать сегодня":t.due&&t.due<today?"Срок прошёл":"В первую очередь"}</h3>
+    <section>${atlasRow('data-task="'+esc(t.id)+'"',t.name,t.due?fullDate(t.due):"Без срока",statuses[t.status]?.label || "")}
+    ${volumeBar(t)}${atlasRow('data-task="'+esc(t.id)+'"',"Посмотреть задание","")}</section>
+    ${active.length>1?'<h3>Затем</h3><section>'+active.slice(1).map(atlasTask).join("")+'</section>':""}
+    ${phone?`<section><a class="atlas-row" href="tel:${phone}">${icon("phone")} Связаться с руководителем</a></section>`:""}
+    <button class="primary" data-task="${esc(t.id)}" data-shift-report>Отчитаться за смену</button>`;
+  return `<div class="atlas-start"><h2>${title}</h2><p>${fullDate(today)}</p>${picker}${content}</div>`;
+}
+
 function currentContent() {
+  if(view==="lead") return leadStart();
+  if(view==="shift") return shiftStart();
   if (view === "day")
     return (
       '<div class="segmented day-switch"><button data-day-tab="plan" aria-pressed="' +
@@ -754,6 +927,10 @@ function currentContent() {
   ]();
 }
 function render() {
+  const shift=view==="shift";
+  const currentNav=shift?[["today","Сегодня","calendar"],["tasks","Мои задачи","board"],["reports","Отчёты","file"]]:nav;
+  if(parent!==window) parent.postMessage({type:"belkhi-crm-mode",shift},location.origin);
+
   const storageNote = state.projects.some(item => item.cloud) ? "План и отчёты общих объектов обновляются с сервера при открытии раздела. Нажмите на объект или задачу, чтобы продолжить работу с общим прогрессом. Локальные объекты, команда и документы хранятся в этом браузере." : "Данные сохраняются в этом браузере. Облачная синхронизация не подключена.";
   document.title = "Работы · Белхи";
   document.body.dataset.variant = "1";
@@ -771,15 +948,15 @@ function render() {
           : ["Задача", "new-task"];
   if (view === "projects") projectFilter = "";
   root.innerHTML =
-    '<div class="crm-shell"><header class="crm-heading"><h1>Работы</h1>' +
-    '</header><nav class="crm-nav" aria-label="Разделы CRM">' +
-    nav
+    '<div class="crm-shell"><header class="crm-heading"><h1 class="sr-only">Работы</h1>' +
+    '<nav class="crm-nav" aria-label="Разделы CRM">' +
+    currentNav
       .map(
         ([id, label, symbol]) =>
-          '<button data-view="' +
+          '<button ' + (shift?"data-shift":"data-view") + '="' +
           id +
           '" aria-current="' +
-          (view === id ? "page" : "false") +
+          ((shift?shiftTab:view==="lead"?"projects":view) === id ? "page" : "false") +
           '">' +
           icon(symbol) +
           "<span>" +
@@ -787,7 +964,7 @@ function render() {
           "</span></button>",
       )
       .join("") +
-    '</nav><main class="crm-content"><div class="page-title"><h2>' +
+    '</nav></header><main class="crm-content"><div class="page-title"><h2>' +
     {
       projects: "Объекты",
       day: dayTab === "journal" ? "Журнал работ" : "План на день",
@@ -796,16 +973,16 @@ function render() {
       documents: "Документы и оплаты",
     }[view] +
     "</h2>" +
-    (view==="projects"?'<div class="map-title-actions"><button class="primary" data-action="work-map">'+icon("map")+'Карта</button>'+primary(...action)+'</div>':primary(...action)) +
+    (view==="projects"?"":primary(...action)) +
     '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p>' + (["day","tasks","team"].includes(view) ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
     {
-      projects: "Поиск по объектам",
+      projects: "Название или город",
       day: dayTab === "journal" ? "Поиск записей" : "Поиск задач",
       tasks: "Поиск задач",
-      team: "Поиск по команде",
-      documents: "Поиск по документам",
+      team: "Имя или специальность",
+      documents: "Найти документ",
     }[view] +
     '" value="' +
     esc(query) +
@@ -814,7 +991,17 @@ function render() {
     (["day","tasks","team"].includes(view) ? '</div>' : '') +
     '<div id="work-content">' +
     currentContent() +
-    '</div>' + (view === 'projects' ? '<p><a href="work-guide.html">Справочник этапов и задач</a></p>' : '') + '<details class="crm-storage-note"><summary>Хранение данных</summary><p>' + storageNote + '</p></details></main></div>';
+    '</div>' + '<details class="crm-storage-note"><summary>Хранение данных</summary><p>' + storageNote + '</p></details></main></div>';
+  const main=root.querySelector(".crm-content");
+  if(shift||view==="lead") {
+    main.replaceChildren(main.querySelector("#work-content"));
+    return;
+  }
+  if(view==="projects"){
+    main.querySelector(":scope > .crm-storage-note")?.remove();
+    main.querySelector(".view-description").textContent=state.projects.length+" "+plural(state.projects.length,"объект","объекта","объектов")+" в работе";
+  }
+  layoutTaskScreen(main);
   if (view === "tasks" || view === "team") {
     const title = root.querySelector(".page-title");
     title.querySelector("button").innerHTML = icon("plus") + (view === "team" ? " Пригласить сотрудника" : " Добавить задачу");
@@ -833,20 +1020,42 @@ function render() {
     menu.scrollLeft = Math.max(0, active.offsetLeft - menu.offsetLeft - 12);
 }
 function layoutCrew() {
+  if (view === "documents") {
+    const heading = root.querySelector(".page-title");
+    const title = root.querySelector("#work-content .document-title");
+    if (!title) return;
+    root.querySelector(".crm-content > .document-title")?.remove();
+    root.querySelector(".search-row").before(title);
+    heading.querySelector("button").textContent = "Добавить " + ({"Смета":"смету","Акт":"акт","Договор":"договор"}[documentKind] || "документ");
+    root.querySelector("#work-content").after(heading);
+    return;
+  }
   if (view !== "team") return;
   const search = root.querySelector(".day-search");
-  root.querySelectorAll(".crm-content > :is(.crew-title,.crew-stats)").forEach(el => el.remove());
-  const heading = root.querySelector("#work-content :is(.crew-title,.crew-stats)");
-  if (heading) search.before(heading);
+  root.querySelector(".crm-content > .crew-heading")?.remove();
+  search.before(root.querySelector("#work-content .crew-heading"));
+  const free = root.querySelector(".crew-load [data-assign],.person-row [data-assignee]");
+  const cta = root.querySelector(".page-title button");
+  cta.removeAttribute("data-assign");
+  cta.dataset.action = "invite-person";
+  cta.textContent = "Пригласить сотрудника";
+  if (teamMode === "load" || (free && personFilter === "free")) {
+    cta.dataset.action = "assign";
+    if (free) cta.dataset.assign = free.dataset.assign || free.dataset.assignee;
+    cta.textContent = "Назначить задачу";
+  }
 }
 function renderContent() {
+  if(["lead","shift"].includes(view)){root.querySelector("#work-content").innerHTML=currentContent();return;}
+  root.querySelector(".crm-content > .day-switch")?.remove();
   document.querySelector("#work-content").innerHTML = currentContent();
+  layoutTaskScreen(root.querySelector(".crm-content"));
   layoutCrew();
   enhanceSelects(document.querySelector("#work-content"));
 }
 function snapshot(trigger) {
   return {
-    scope, view, projectFilter, personFilter, teamMode, expandedStatuses: [...expandedStatuses], day, query,
+    scope, view, shiftTab, demoMember, projectFilter, personFilter, teamMode, expandedStatuses: [...expandedStatuses], day, query,
     dayTab, taskMode, taskListFilter, documentKind, scroll: window.scrollY,
     focus: captureFocus(trigger || document.activeElement),
     panelScroll: detail.open ? detail.scrollTop : 0,
@@ -891,6 +1100,10 @@ function remember(trigger) {
 }
 function revealSavedItem(item) {
   if (!item) return "";
+  if (item.kind === "project" && view==="projects") {
+    query="";
+    return '.object-heading[data-project="'+CSS.escape(item.id)+'"]';
+  }
   if (item.kind === "task") {
     const task = state.tasks.find(task => task.id === item.id);
     if (!task || !["tasks","day"].includes(view)) return "";
@@ -925,7 +1138,9 @@ function restore() {
   let v = history.state?.crm;
   if (!v) { try { v = JSON.parse(sessionStorage.getItem(storageKey + "/navigation")); } catch {} }
   if (v && (!v.scope || v.scope === scope)) {
-    view = nav.some(([id])=>id===v.view) ? v.view : "projects";
+    shiftTab=["today","tasks","reports"].includes(v.shiftTab)?v.shiftTab:"tasks";
+    if(person(v.demoMember)?.demoPortrait) demoMember=v.demoMember;
+    view = ["lead","shift"].includes(v.view) || nav.some(([id])=>id===v.view) ? v.view : "projects";
     projectFilter = project(v.projectFilter) ? v.projectFilter : "";
     teamMode = ["people","projects","load"].includes(v.teamMode) ? v.teamMode : "people";
     personFilter = ["all","busy","free"].includes(v.personFilter) ? v.personFilter : "all";
@@ -935,7 +1150,7 @@ function restore() {
     taskMode = v.taskMode === "list" ? "list" : "board";
     taskListFilter = ["all","active","done"].includes(v.taskListFilter) ? v.taskListFilter : "all";
     documentKind = ["all","Договор","Акт","Смета"].includes(v.documentKind) ? v.documentKind : "all";
-  } else v = null;
+  } else { v = null; if(state.projects.length && state.projects.every(p=>p.teamAccess))view="shift"; }
   const revealSelector = revealSavedItem(pendingSavedItem);
   pendingSavedItem = null;
   render(); paintPanel();
@@ -956,6 +1171,7 @@ function restore() {
       if (form.elements.stage && values.has("stage")) form.elements.stage.value = values.get("stage");
     }
     enhanceSelects(detail);
+    syncAssignmentFields(detail.querySelector("#assign-form"));
     const inviteForm = detail.querySelector("#team-invite-form");
     if (inviteForm) bindInvitation(inviteForm);
     // Values must be restored before the form becomes interactive. A deferred draft
@@ -992,6 +1208,7 @@ function openPanel(kind, id = "", trigger, tab = "") {
     (id ? "=" + encodeURIComponent(id) : "") +
     (tab ? "?tab=" + encodeURIComponent(tab) : "");
   history.pushState({ conceptPanel: true, crm: snapshot(),
+    shiftReport: !!trigger?.hasAttribute("data-shift-report"),
     localTaskStage: kind === "new-task" ? trigger?.dataset.taskStage || "" : "",
     localDocumentProject: kind === "new-document" && location.hash.startsWith("#project=") ? decodeURIComponent(location.hash.slice(9).split("?")[0]) : "",
     localTaskProject: kind === "new-task" && location.hash.startsWith("#project=")
@@ -1080,8 +1297,26 @@ function deletionPanel(kind, id) {
   const spec = deletionSpec(kind,id);
   if (!spec) return "";
   const noun = {task:"задачу",stage:"этап",project:"объект"}[kind];
-  const description = kind === "project" ? `Вместе с объектом будут удалены его этапы, задачи (${spec.tasks.length}), фотоотчёты, журнал и документы (${spec.docs.length}) с записями об оплате. Работники останутся в команде.` : kind === "stage" ? `Будет удалён этап и все его задачи: ${spec.tasks.length}. Записи журнала объекта сохранятся.` : "Будут удалены задача, её фото и комментарии. Записи журнала объекта сохранятся.";
-  return panelHeader("Удалить " + noun + "?") + `<div class="detail-body deletion-confirmation"><h3>${esc(spec.name)}</h3><p>${description}</p><p>После подтверждения восстановить данные нельзя.</p><form id="delete-record-form" data-kind="${kind}" data-id="${esc(id)}" data-revision="${esc(spec.revision)}"><div class="form-actions"><button type="button" class="secondary" data-close-panel data-delete-cancel>Отмена</button><button type="submit" class="danger-button">Удалить ${noun}</button></div></form></div>`;
+  if(kind!=="task"){
+    const projectRemoval=kind==="project";
+    const details=projectRemoval
+      ? `<h3>Что исчезнет</h3>
+         <div class="object-tip"><b>Этапы и задачи: ${spec.tasks.length}</b>Вместе с журналом и фотоотчётами</div>
+         <div class="object-tip"><b>Документы: ${spec.docs.length}</b>Вместе с записями об оплатах</div>
+         <div class="object-tip">Работники останутся в команде.</div>`
+      : `<h3>Удалятся задачи: ${spec.tasks.length}</h3>
+         ${spec.tasks.map(task=>'<div class="object-tip">'+esc(task.name)+'</div>').join("")}
+         <div class="object-tip">Записи журнала объекта сохранятся.</div>`;
+    return panelHeader("Удалить " + noun + "?") + `<div class="detail-body deletion-confirmation">
+      <div class="object-tip caution"><b>${esc(spec.name)}</b>После подтверждения восстановить данные нельзя.</div>${details}
+      <form id="delete-record-form" data-kind="${kind}" data-id="${esc(id)}" data-revision="${esc(spec.revision)}">
+        <button type="submit" class="danger-button">Удалить ${noun} навсегда</button>
+        <button type="button" class="primary" data-close-panel data-delete-cancel>Оставить ${noun}</button>
+      </form></div>`;
+  }
+  const description = "Будут удалены задача, её фото и комментарии. Записи журнала объекта сохранятся.";
+  const preview = kind==="task" ? `<div class="atlas-start"><p>${esc(spec.owner.name)}</p><section>${taskContact(spec.tasks[0])}${volumeBar(spec.tasks[0])}</section></div>` : "";
+  return panelHeader("Удалить " + noun + "?") + `<div class="detail-body deletion-confirmation"><h3>${esc(spec.name)}</h3>${preview}<p>${description}</p><p>После подтверждения восстановить данные нельзя.</p><form id="delete-record-form" data-kind="${kind}" data-id="${esc(id)}" data-revision="${esc(spec.revision)}"><div class="form-actions"><button type="button" class="secondary" data-close-panel data-delete-cancel>Отмена</button><button type="submit" class="danger-button">Удалить ${noun}</button></div></form></div>`;
 }
 function skipDeletedNavigation() {
   if (!deletedNavigation) return false;
@@ -1117,12 +1352,13 @@ function savedPhotoVersion(target) {
 function removePhotoPanel(id) {
   const target=savedPhotoTarget(id);if(!target)return "";
   const note=target.kind === "task" && target.record.type === "Фото" ? "Фото будет удалено. Задача снова станет незавершённой — для сдачи потребуется новое фото." : "Будет удалена только фотография. Сама запись и её остальные данные сохранятся.";
-  return panelHeader("Удалить фото?")+`<div class="detail-body deletion-confirmation"><h3>${esc(target.name)}</h3><p>${note}</p><p>Восстановить фотографию после подтверждения нельзя.</p><form id="remove-photo-form" data-target="${esc(id)}" data-photo-version="${savedPhotoVersion(target)}"><div class="form-actions"><button type="button" class="secondary" data-close-panel data-delete-cancel>Отмена</button><button type="submit" class="danger-button">Удалить фото</button></div></form></div>`;
+  const preview=target.kind==="task"?taskPhoto(target.record):target.kind==="journal"?`<img class="report-image" src="${esc(target.record.photo?.url)}" alt="Фото из журнала">`:"";
+  return panelHeader("Удалить фото?")+`<div class="detail-body deletion-confirmation"><h3>${esc(target.name)}</h3>${preview}<p>${note}</p><p>Восстановить фотографию после подтверждения нельзя.</p><form id="remove-photo-form" data-target="${esc(id)}" data-photo-version="${savedPhotoVersion(target)}"><div class="form-actions"><button type="button" class="secondary" data-close-panel data-delete-cancel>Отмена</button><button type="submit" class="danger-button">Удалить фото</button></div></form></div>`;
 }
 function taskPhotoPreview(task, selected = null) {
   const url = selected?.url || task?.upload?.url || (task?.photo ? "../media/" + task.photo + ".jpg" : "");
   if (!url) return "";
-  return `<figure><img src="${esc(url)}" alt="${selected ? "Выбранное фото результата" : "Сохранённый фотоотчёт"}"><figcaption>${selected ? "Выбрано: " + esc(selected.name) : "Сохранённое фото"}</figcaption></figure>${selected ? '<button type="button" class="text-button" data-clear-task-photo>Отменить выбор</button>' : ""}`;
+  return `<figure><img src="${esc(url)}" alt="${selected ? "Выбранное фото результата" : "Сохранённый фотоотчёт"}"><figcaption>${selected ? "Фото ещё не сохранено · " + esc(selected.name) : "Сохранённое фото"}</figcaption></figure>${selected ? '<button type="button" class="text-button" data-clear-task-photo>Отменить выбор</button>' : ""}`;
 }
 async function previewTaskPhoto(input) {
   const form = input.form, file = input.files[0];
@@ -1146,26 +1382,31 @@ async function previewTaskPhoto(input) {
 }
 function taskForm(task = {}, assigned = "") {
   const editableProjects = state.projects.filter(item => !item.cloud);
-  const editing = Boolean(task.id), projectId = task.project || (project(localTaskProject())?.cloud ? "" : localTaskProject()) || editableProjects[0]?.id;
+  const assignedProjects = new Set(state.tasks.filter(t=>assigned && t.assignee===assigned).map(t=>t.project));
+  const suggested = assigned && (person(assigned)?.demoProject || (assignedProjects.size === 1 ? [...assignedProjects][0] : ""));
+  const editing = Boolean(task.id), projectId = task.project || (project(localTaskProject())?.cloud ? "" : localTaskProject()) || editableProjects.find(item=>item.id===suggested)?.id || editableProjects[0]?.id;
   const selectedType = task.type || "Галочка";
   return `<form id="task-form" class="task-compose">
+    <p class="form-note">${editing ? esc(project(projectId)?.name) : "Укажите работу и кто её выполнит."}</p>
+    <label>Что сделать<input name="name" required maxlength="120" value="${esc(task.name)}" placeholder="Например, уложить пол"></label>
     <div class="form-pair task-context-fields">
       ${editing ? `<input type="hidden" name="project" value="${esc(projectId)}"><div class="fixed-project"><small>Объект</small><strong>${esc(project(projectId)?.name)}</strong></div>` : `<label>Объект<select name="project" aria-label="Объект" required>${options(editableProjects,projectId)}</select></label>`}
       <label>Статус<select name="status" aria-label="Статус">${Object.entries(statuses).map(([id,value])=>'<option value="'+id+'" '+((task.status || 'planned')===id?'selected':'')+'>'+value.label+'</option>').join("")}</select></label>
     </div>
     ${!editing && state.projects.some(item => item.cloud) ? '<p class="form-note">Задачи общих объектов добавляются через их карточки.</p>' : ""}
-    <label>Название<input name="name" required maxlength="120" value="${esc(task.name)}" placeholder="Например, уложить пол"></label>
+
     <div class="form-pair">
       <label>Этап<select name="stage" aria-label="Этап работ">${taskStageOptions(projectId,task.stage || (!editing && history.state?.localTaskStage) || "")}</select></label>
-      <label>Исполнитель<select name="assignee" aria-label="Ответственный"><option value="">Не назначен</option>${options(state.people,task.assignee || assigned)}</select></label>
+      <label>Кто выполняет<select name="assignee" aria-label="Ответственный"><option value="">Назначить позже</option>${options(state.people,task.assignee || assigned)}</select></label>
     </div>
     <div class="form-pair"><label>Срок<input name="due" type="date" value="${esc(task.due || "")}"></label><label>Время<input type="time" name="time" value="${esc(task.time || "")}"></label></div>
     <section class="task-proof-fields">
-      <label>Подтверждение<select name="type" aria-label="Как подтвердить выполнение" aria-describedby="proof-help">${["Галочка","Количество","Фото","Текст"].map(type=>'<option '+(selectedType===type?'selected':'')+'>'+type+'</option>').join("")}</select></label>
-      <p class="sr-only" id="proof-help" data-task-type-help></p>
+      <label>Как сдать работу<select name="type" aria-label="Как подтвердить выполнение" aria-describedby="proof-help">${["Галочка","Количество","Фото","Текст"].map(type=>'<option '+(selectedType===type?'selected':'')+'>'+type+'</option>').join("")}</select></label>
+      <p class="task-type-help" id="proof-help" data-task-type-help></p>
       <div class="form-pair task-volumes">
         <label data-task-quantity>План<input type="number" name="target" min="1" step="any" max="1000000000" value="${task.target || 1}" required></label>
-        <label data-task-quantity>Ед. изм.<input name="unit" maxlength="12" value="${esc(task.unit || "м²")}" placeholder="м², шт., м"></label>
+        <label data-task-quantity>Единица измерения<input name="unit" maxlength="12" value="${esc(task.unit || "м²")}" placeholder="м², шт., м"></label>
+        <div data-task-quantity class="unit-choices segmented">${["м²","м","шт.","Другое"].map(unit=>`<button type="button" data-task-unit="${unit==="Другое"?"other":unit}">${unit}</button>`).join("")}</div>
         ${editing ? `<label data-task-amount>Выполнено<input name="amount" type="number" min="0" step="any" max="${task.target || 1}" value="${task.amount || 0}" required></label>` : ""}
       </div>
       <label data-task-text-report>Результат работы<textarea name="textReport" maxlength="1000" rows="3" placeholder="Заполните при сдаче задачи">${esc(task.textReport || "")}</textarea></label>
@@ -1179,22 +1420,47 @@ function taskForm(task = {}, assigned = "") {
     <label>Чек-лист · один пункт на строку<textarea name="checklist" maxlength="1500" rows="2">${esc((task.checklist || []).map(c=>c.text).join("\n"))}</textarea></label>
     <label>Комментарий к изменению<textarea name="comment" maxlength="1000" rows="2"></textarea></label>
     </div></details>
-    <div class="form-actions task-form-submit"><button class="primary" type="submit">${editing ? "Сохранить" : "Создать"}</button></div>${editing ? `<button type="button" class="text-button danger-text" data-delete-task="${esc(task.id)}">Удалить задачу</button>` : ""}</form>`;
+    <div class="form-actions task-form-submit"><button class="primary" type="submit">${editing ? "Сохранить изменения" : "Создать задачу"}</button></div>${editing ? `<button type="button" class="text-button danger-text" data-delete-task="${esc(task.id)}">Удалить задачу</button>` : ""}</form>`;
+}
+function projectTaskNote(task) {
+  const volume=task.type==="Количество" ? (task.amount||0)+" из "+task.target+" "+(task.unit||"") : "";
+  return [taskAssignee(task),volume,task.due ? "до "+date(task.due) : ""].filter(Boolean).join(" · ");
 }
 function projectTaskRow(task) {
-  const volume = task.type === "Количество" ? `${esc(task.amount || 0)} / ${esc(task.target || 0)} ${esc(task.unit)}` : esc(task.type || "Галочка");
-  return `<button type="button" class="task-row project-task-row" data-task="${esc(task.id)}"><span class="task-state ${esc(task.status)}">${task.status === "done" ? icon("check") : ""}</span><span class="task-copy"><strong>${esc(task.name)}</strong><small>${esc(taskAssignee(task))}</small><small>${task.due ? "Завершить до " + date(task.due) : "Срок не задан"} · ${volume}</small></span><span class="task-tail">${status(task)}</span></button>`;
+  return `<button type="button" class="task-row project-task-row" data-task="${esc(task.id)}">
+    <span class="task-copy"><strong>${esc(task.name)}</strong><small>${esc(projectTaskNote(task))}</small></span>
+    <span class="task-tail">${task.status==="done"?"Готово":task.status==="doing"||task.status==="review"?status(task):""}</span>
+    ${icon("arrow")}</button>`;
 }
 function projectStages(item, tasks) {
   const names = [...new Set([...(item.stages || []).map(stage => stage.name), ...tasks.map(task => task.stage)].filter(Boolean))];
   const groups = names.map(name => ({name,tasks:tasks.filter(task => task.stage === name)}));
   const unassigned = tasks.filter(task => !task.stage);
   if (unassigned.length) groups.push({name:"",tasks:unassigned});
-  return '<div class="project-stages">' + (groups.map(group => {
+  const stages = groups.map(group => {
     const done = group.tasks.filter(task => task.status === "done").length;
-    return `<section class="project-stage"><header><div><h3>${esc(group.name || "Без этапа")}</h3><p>${group.tasks.length ? "Выполнено " + done + " из " + group.tasks.length : "Пока нет задач"}</p></div><button type="button" class="text-button" data-action="new-task" data-task-stage="${esc(group.name)}">${icon("plus")} Задача</button>${group.name ? `<button type="button" class="text-button danger-text" data-delete-stage="${esc(group.name)}" data-delete-project-id="${esc(item.id)}" aria-label="Удалить этап ${esc(group.name)}">${icon("close")}</button>` : ""}</header>${group.tasks.map(projectTaskRow).join("") || '<p class="project-stage-empty">Добавьте задачу, чтобы начать этот этап.</p>'}</section>`;
-  }).join("") || '<div class="project-plan-empty"><h3>Составьте план работ</h3><p>Добавьте первую задачу. Если работ много, объедините их в этапы.</p></div>') +
-    `<details class="stage-add"><summary>Добавить этап работ</summary><form id="stage-form" data-id="${esc(item.id)}"><label>Название этапа<input name="name" required maxlength="100" placeholder="Например, подготовка стен"></label><button type="submit" class="secondary">Добавить этап</button></form></details></div>`;
+    const rows = [...group.tasks].sort((a,b)=>Number(a.status==="done")-Number(b.status==="done"));
+    return `<section class="project-stage"><header>
+      <div><h3>${esc(group.name || "Без этапа")}</h3><p class="sr-only">${group.tasks.length ? "Выполнено " + done + " из " + group.tasks.length : "Пока нет задач"}</p></div>
+      <button type="button" class="text-button" data-action="new-task" data-task-stage="${esc(group.name)}" aria-label="Добавить задачу в этап ${esc(group.name)}">${icon("plus")}</button></header>
+      <div class="object-box">${rows.map(projectTaskRow).join("") || '<div class="object-tip">Пока нет задач. Нажмите плюс, чтобы создать первую задачу.</div>'}
+      ${group.name?`<div class="stage-actions"><button class="text-button" data-edit-project="${esc(item.id)}" data-stage-focus="${esc(group.name)}">Изменить этап</button><button type="button" class="text-button danger-text" data-delete-stage="${esc(group.name)}" data-delete-project-id="${esc(item.id)}" aria-label="Удалить этап ${esc(group.name)}">Удалить</button></div>`:""}
+      </div></section>`;
+  }).join("");
+  return `<div class="project-stages">
+    ${tasks.length ? "" : '<div class="object-tip"><b>Задач пока нет</b>Откройте справочник или создайте задачу вручную.</div>'}
+    ${stages}
+    <details class="project-guide"><summary><span>Справочник работ<small>Готовые этапы и задачи</small></span></summary>
+      <form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form>
+    </details>
+    <details class="stage-add"><summary>Добавить этап${icon("arrow")}</summary><form id="stage-form" data-id="${esc(item.id)}">
+      <div class="object-tip"><b>Этап объединяет задачи</b>Например, в приёмку входят осмотр и проверка замечаний.</div>
+      <label>Название этапа<input name="name" required maxlength="100" placeholder="Например, приёмка"></label>
+      <h3>Порядок работ</h3>${names.map((name,i)=>`<div>${i+1}. ${esc(name)}</div>`).join("")}
+      <output class="object-tip">${names.length+1}. Новый этап</output>
+      <button type="submit" class="primary">Добавить этап</button></form>
+    </details>
+  </div>`;
 }
 function mapPreview(item){
   const tasks=projectTasks(item.id);
@@ -1203,59 +1469,81 @@ function mapPreview(item){
   const contacts=[...new Map(members.map(m=>[m.id||m.name,m])).values()].map(m=>{
     const phone=String(m.phone||'').replace(/[ ()-]/g,'');
     const actions=/^\+?\d{10,15}$/.test(phone)?`<div class="map-contact-actions"><a href="sms:${phone}">Написать SMS</a><a href="tel:${phone}">Позвонить</a></div>`:'<small>Телефон не указан</small>';
-    return `<div class="map-contact"><span class="map-initial" aria-hidden="true">${esc((m.name||"М").replace(/^Демо · /,"").slice(0,1))}</span><div><strong>${esc(m.name)}</strong>${actions}</div></div>`;
+    const count=tasks.filter(t=>m.id && t.assignee===m.id && t.status!=="done").length;
+    return `<div class="map-contact">${avatar(m.id)}<div><strong>${esc(m.name)}</strong>
+      <small>${esc([m.role,count?taskCount(count):"",m.id && item.manager===m.id?"Ответственный за объект":""].filter(Boolean).join(" · "))}</small>${actions}</div></div>`;
   }).join('');
-  const done=tasks.filter(t=>t.status==='done').length;
-  return {image:projectImage(item),body:`<header class="map-object-head">${projectImage(item)}<div><small>${esc(item.kind||'Объект')}</small><h2>${esc(item.name)}</h2><p>${esc(state.locations?.[item.id]?.address||item.place)}</p></div></header>
-    <section class="map-work-status"><small>Этап · ${esc(task?.stage||item.phase||'Не указан')}</small><h3>${esc(task?.name||(tasks.length?'Все задачи завершены':'Задач пока нет'))}</h3>
-    ${tasks.length?`<div><progress value="${done}" max="${tasks.length}"></progress><small>Готово ${done} из ${tasks.length}</small></div>`:''}</section>
-    <section class="map-crew"><h3>Исполнители</h3>${contacts||'<p>Мастер пока не назначен</p>'}</section>`};
-
+  return {image:projectImage(item),body:`<h2>${esc(item.name)}</h2><p>${esc(state.locations?.[item.id]?.address||item.place)}</p>
+    <div class="object-box"><div class="object-summary">${projectSummary(item)}</div>${progressBar(item.id)}</div>
+    <h3>Сейчас в работе</h3><section class="object-box"><strong>${esc(task?.name||(tasks.length?'Все задачи завершены':'Задач пока нет'))}</strong>${task?`<small>${esc(projectTaskNote(task))}</small>`:""}</section>
+    <section class="map-crew"><h3>Кто выполняет</h3>${contacts||'<p>Мастер пока не назначен</p>'}</section>`};
 }
 function projectPanel(item) {
   const requested = new URLSearchParams(location.hash.split("?")[1] || "").get("tab");
   const tab = ["tasks","people","photos","documents"].includes(requested) ? requested : "tasks";
-  const tasks = projectTasks(item.id), done = tasks.filter(task => task.status === "done").length;
+  const tasks = projectTasks(item.id);
   const workers = [...new Set([...tasks.map(task => task.assignee), ...state.people.filter(m => m.demoProject === item.id).map(m => m.id)].filter(Boolean))];
   const photos = tasks.filter(task => task.upload || task.photo);
   const documents = state.documents.filter(doc => doc.project === item.id);
-  const tabs = [["tasks","Задачи",tasks.length],["people","Команда",workers.length],["photos","Фото",photos.length],["documents","Документы",documents.length]];
-  let content = "";
+  const tabs = [["tasks","Задачи"],["people","Команда"],["photos","Фото"],["documents","Документы"]];
+  const subt = [item.place, tab==="tasks" ? (item.due?fullDate(item.due):"Срок не задан") : item.phase].filter(Boolean).join(" · ");
+  let content = "", cta=primary(tasks.length?"Добавить задачу":"Добавить первую задачу","new-task");
   if (tab === "tasks") content = projectStages(item,tasks);
-  if (tab === "people") content = workers.map(id => `<button class="person-detail-row" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(person(id)?.name || "Работник")}</strong><small>${esc(person(id)?.role || "")} · ${taskCount(tasks.filter(task => task.assignee === id && task.status !== "done").length)} в работе</small></span></button>`).join("") || '<div class="project-plan-empty"><h3>Исполнители пока не назначены</h3><p>Откройте задачу и выберите, кто её выполняет.</p></div>';
-  if (tab === "photos") content = '<div class="project-gallery">' + (photos.map(task => `<button data-task="${esc(task.id)}">${taskPhoto(task)}<span>${esc(task.name)}</span></button>`).join("") || empty("Фотографии появятся здесь после добавления фотоотчётов к задачам.")) + '</div>';
-  if (tab === "documents") content = documents.map(doc => `<button class="attention-row project-document-row" data-document="${esc(doc.id)}">${icon("file")}<span><strong>${esc(doc.name)}</strong><small>${esc(doc.kind)} · ${doc.status === "waiting" ? "Ожидается получение" : "Получен"}</small></span><span>Открыть</span></button>`).join("") + '<button type="button" class="secondary project-add-document" data-action="new-document">Добавить документ</button>' + '<p class="form-note">Документы и оплаты этого объекта хранятся в этом браузере.</p>';
-  const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+  if (tab === "people") {
+    content = workers.length ? `<h3>${workers.length} ${plural(workers.length,"сотрудник","сотрудника","сотрудников")}</h3><div class="object-box">`+
+      workers.map(id => `<button class="person-detail-row" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(person(id)?.name || "Работник")}</strong><small>${esc(person(id)?.role || "")} · ${taskCount(tasks.filter(task => task.assignee === id && task.status !== "done").length)}</small></span></button>`).join("")+
+      '</div><div class="object-tip"><b>Как назначить работу</b>Откройте задачу и выберите исполнителя.</div>' :
+      '<div class="object-tip"><b>Исполнители не назначены</b>Создайте задачу и укажите, кто её выполнит.</div><button class="object-link" data-action="invite-person">Пригласить сотрудника</button>';
+    cta=primary(workers.length?"Назначить задачу":"Создать задачу","new-task");
+  }
+  if (tab === "photos") {
+    const active=nextWork(tasks);
+    content = photos.length ? '<div class="project-gallery">' + photos.map(task => `<button data-task="${esc(task.id)}">${taskPhoto(task)}<span>${esc(task.name)}<small>${esc(taskAssignee(task))}</small></span></button>`).join("") + '</div>' :
+      '<div class="object-tip"><b>Фотографий пока нет</b>Откройте задачу и добавьте снимок в фотоотчёт.</div>';
+    if(active.length)content+='<h3>Активные задачи</h3><div class="object-box">'+active.map(projectTaskRow).join("")+'</div>';
+    if(tasks.length)cta=`<button class="primary" data-project-tab-choice="tasks" data-id="${esc(item.id)}">Выбрать задачу для фото</button>`;
+  }
+  if (tab === "documents") {
+    for(const waiting of [true,false]){
+      const group=documents.filter(doc=>(doc.status==="waiting")===waiting);
+      if(group.length)content+=`<h3>${waiting?"Ожидаем":"Получено"}</h3><div class="object-box">${group.map(doc=>atlasRow('data-document="'+esc(doc.id)+'"',doc.name,waiting?'Подтвердите, когда получите':doc.amount?'Оплачено '+money(doc.paid||0)+' из '+money(doc.amount):doc.kind)).join("")}</div>`;
+    }
+    if(!documents.length)content='<div class="object-tip"><b>Документов пока нет</b>Добавьте договор, смету или акт. Файл можно прикрепить позже.</div>';
+    content+='<div class="object-tip"><b>Только на этом устройстве</b>Файлы и оплаты сохранены в браузере.</div>';
+    cta=primary("Добавить документ","new-document");
+  }
   const settings = `<button class="icon-button" aria-label="Настройки объекта" popovertarget="project-options">${icon("more")}</button>
     <div id="project-options" popover>
-      <button class="text-button" data-edit-project="${esc(item.id)}">Название, сроки и этапы</button>
-      <button class="text-button danger-text" data-delete-project="${esc(item.id)}">Удалить объект</button>
+      <h2>Настройки объекта</h2><div class="object-summary">${projectSummary(item)}</div>
+      ${atlasRow('data-edit-project="'+esc(item.id)+'"','Изменить объект','Название, срок, ответственный и бюджет')}
+      ${atlasRow('data-map-address="'+esc(item.id)+'"','Адрес на карте',state.locations?.[item.id]?.address||item.place)}
+      <button class="object-link" data-show-stages>Этапы работ${icon("arrow")}</button>
+      <button class="object-link danger-text" data-delete-project="${esc(item.id)}">Удалить объект</button>
+      <button class="primary" data-hide-options>Вернуться к объекту</button>
     </div>`;
   return panelHeader(item.name,settings) + `<div class="detail-body project-workspace">
-    <section class="project-detail-intro">
-      ${projectImage(item)}
-      <button class="text-button" data-address="${esc(item.id)}">${icon("map")}${esc(state.locations?.[item.id]?.address || item.place || "Указать адрес на карте")}</button>
-      <strong>${esc(item.phase || "План работ")}</strong>
-      <div class="project-metrics">
-        <span>${icon("calendar")}${item.due ? fullDate(item.due) : "Срок не задан"}</span>
-        <div class="project-progress"><b style="--done:${percent}%">${percent}%</b>${tasks.length ? "Выполнено " + done + " из " + tasks.length + (tasks.length === 1 ? " задачи" : " задач") : "Нет задач"}</div>
-      </div>
-    </section>
-    <div class="detail-tabs project-tabs" role="group" aria-label="Сведения об объекте">${tabs.map(([id,label,count]) => `<button type="button" data-project-tab-choice="${id}" data-id="${esc(item.id)}" aria-pressed="${tab === id}">${label}<span>${count}</span></button>`).join("")}</div>
-    <section class="project-panel">${tab==='tasks'? `<details class="project-guide"><summary>${icon("book")} Справочник</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div><div class="project-actions">${primary("Добавить задачу","new-task")}</div></section>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
+    <p class="object-sub">${esc(subt)}</p>
+    ${tab==="tasks"?`<section class="project-detail-intro object-box">
+      <button class="object-summary" data-address="${esc(item.id)}" aria-label="Адрес на карте">${projectSummary(item)}</button>
+      <div class="project-progress">${progressBar(item.id)}</div>
+      <button class="object-link" data-settings>Адрес и настройки${icon("arrow")}</button>
+    </section>`:""}
+    <div class="detail-tabs project-tabs" role="group" aria-label="Сведения об объекте">${tabs.map(([id,label]) => `<button type="button" data-project-tab-choice="${id}" data-id="${esc(item.id)}" aria-pressed="${tab === id}">${label}</button>`).join("")}</div>
+    <section class="project-panel"><div class="project-tab-content">${content}</div><div class="project-actions">${cta}</div></section>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
 }
 function documentPanel(doc) {
   const item = project(doc.project), contract = doc.kind === "Договор";
   const amount = Number(doc.amount || 0), paid = Number(doc.paid || 0), remaining = Math.max(0,amount-paid);
   const payments = doc.payments || [];
   return panelHeader(doc.name) + `<div class="detail-body document-detail"><div class="document-detail-heading"><span>${esc(doc.kind)}</span><span class="status ${doc.status === "waiting" ? "review" : "done"}">${doc.status === "waiting" ? "Получение не подтверждено" : "Документ получен"}</span></div>
-    <button type="button" class="document-project-link" data-project="${esc(doc.project)}">${icon("home")}<span><small>Объект</small><strong>${esc(item?.name || "Объект не найден")}</strong></span></button>
+    <button type="button" class="document-project-link" data-project="${esc(doc.project)}">${item ? projectImage(item) : icon("home")}<span><strong>${esc(item?.name || "Объект не найден")}</strong><small>${esc(item?.place)}</small></span>${icon("arrow")}</button>
+    ${contract && amount > 0 ? financeOverview(amount,paid) : ""}
     <dl class="document-facts"><div><dt>Дата документа</dt><dd>${fullDate(doc.date)}</dd></div><div><dt>Файл</dt><dd>${documentFileLabel(doc)}</dd></div></dl>
-    ${doc.status === "waiting" ? '<div class="document-receipt-prompt"><p>Когда получите документ, подтвердите это здесь. Статус получения не означает оплату.</p><button type="button" class="primary" data-receive="'+esc(doc.id)+'">Подтвердить получение</button></div>' : '<p class="document-received-note">'+(doc.file ? 'Получение подтверждено. Файл и учётная карточка доступны ниже.' : 'Получение подтверждено. Файл в эту карточку не прикреплён.')+'</p>'}
+    ${doc.status === "waiting" ? '<div class="document-receipt-prompt"><p>Отметьте, когда документ будет у вас. Это не подпись и не оплата.</p><button type="button" class="primary" data-receive="'+esc(doc.id)+'">Подтвердить получение</button></div>' : '<p class="document-received-note">'+(doc.file ? 'Получение подтверждено. Файл и учётная карточка доступны ниже.' : 'Получение подтверждено.')+'</p>'}
     <section class="document-file-section"><h3>Файл документа</h3>${doc.file ? attachment(doc.file)+removePhotoButton('document',doc.id)+'<button type="button" class="secondary" data-share-file="'+esc(doc.id)+'">Поделиться файлом</button><details class="document-replace-file"><summary>Заменить файл</summary>' : '<p>Файл не добавлен. Прикрепите его, когда получите цифровую копию.</p>'}<form id="document-file-form" data-id="${esc(doc.id)}"><label>${doc.file ? "Новый файл документа" : "Файл документа"}<input name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><button type="submit" class="secondary">${doc.file ? "Заменить файл" : "Прикрепить файл"}</button></form>${doc.file ? '</details>' : ''}</section>
     ${contract ? `<section class="document-payments"><h3>Оплаты по договору</h3>${amount > 0 ? '<dl class="document-payment-totals"><div><dt>Сумма договора</dt><dd>'+money(amount)+'</dd></div><div><dt>Записано оплат</dt><dd>'+money(paid)+'</dd></div><div><dt>Осталось получить</dt><dd>'+money(remaining)+'</dd></div></dl>' : '<p>Сумма договора не указана. Оплаты можно записывать для договора с указанной суммой.</p>'}${amount > 0 && remaining > 0 ? '<button type="button" class="primary" data-payment="'+esc(doc.id)+'">Записать полученную оплату</button>' : amount > 0 ? '<p class="document-paid-note">Вся сумма договора отмечена полученной.</p>' : ''}<p class="form-note">Это ручной учёт. Запись не выполняет перевод и не подтверждает его в банке.</p><section class="payment-history"><h3>История записей об оплате</h3>${payments.map(payment=>'<article><div><strong>'+money(payment.amount)+'</strong><span>'+esc(payment.method)+'</span></div><p>Дата оплаты: '+fullDate(payment.date)+'</p>'+(payment.note?'<p>'+esc(payment.note)+'</p>':'')+attachment(payment.receipt)+removePhotoButton('receipt',doc.id,payment.id)+'</article>').join('') || '<p>Записей пока нет. Добавьте оплату, когда фактически её получите.</p>'}</section></section>` : ""}
     <details class="document-card-export"><summary>Учётная карточка</summary><p>Скачать текстовую запись для своего учёта. Это не файл договора и не подписанный документ.</p><button type="button" class="secondary" data-download="${esc(doc.id)}">Скачать учётную карточку · TXT</button></details>
-    <p class="document-storage-note">Карточка, файлы и записи об оплатах хранятся только в этом браузере. Заказчик и другие устройства их не увидят.</p></div>`;
+    <p class="document-storage-note">Только в этом браузере. Заказчик не видит эту запись.</p></div>`;
 }
 function documentFileLabel(doc) {
   return doc.file ? "Файл прикреплён" : "Файл не прикреплён";
@@ -1270,7 +1558,7 @@ function syncDocumentFields(form) {
 }
 document.addEventListener("change",event=>syncDocumentFields(event.target.form));
 function newDocumentForm() {
-  return panelHeader("Добавить документ") + `<div class="detail-body document-compose"><form id="document-form"><p class="form-note">Выберите объект и сохраните документ. Файл можно приложить по желанию.</p><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа"><option>Договор</option><option>Акт</option><option>Смета</option></select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Можно оставить 0, если сумма ещё не согласована.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">Карточка и файл останутся в этом браузере. Это не отправка заказчику и не подписание документа.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
+  return panelHeader("Новый документ") + `<div class="detail-body document-compose"><form id="document-form"><p class="form-note">Выберите объект и сохраните документ. Файл можно приложить по желанию.</p><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа">${["Договор","Акт","Смета"].map(kind => `<option ${view==="documents" && documentKind===kind ? "selected" : ""}>${kind}</option>`).join("")}</select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Можно оставить 0, если сумма ещё не согласована.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">Только в этом браузере. Заказчик не видит эту запись.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
 }
 function paintPanel() {
   releaseMap();
@@ -1280,12 +1568,30 @@ function paintPanel() {
   if (openSharedProject(sharedRouteProject(route, id))) { if (detail.open) detail.close(); return; }
   let body = "";
   const locations=state.locations || {};
-  const mappedProjects=state.projects.filter(item=>!projectFilter || item.id===projectFilter);
+  const mappedProjects=matchingObjects();
+  if(route==="storage"){
+    body=panelHeader("Где хранятся данные")+`<div class="detail-body object-storage">
+      <div class="object-tip"><b>Данные в браузере</b>Только здесь видны ваши личные объекты, документы и отчёты.</div>
+      <div class="object-tip caution"><b>Не очищайте данные сайта</b>После очистки записи могут исчезнуть.</div>
+      <div class="object-tip">${state.projects.some(p=>p.cloud)?"План и отчёты общих объектов обновляются с сервера при открытии раздела.":"Копии на других устройствах нет. Облачное хранение отключено."}</div>
+      <button class="primary" data-return-objects>Вернуться к объектам</button></div>`;
+  }
   if(route==="work-map"){
-    body=panelHeader("Карта объектов")+'<div class="detail-body map-canvas"><div class="work-map" aria-label="Карта объектов"></div></div>';
+    const pinned=mappedProjects.filter(item=>locations[item.id]?.point);
+    const missing=mappedProjects.filter(item=>!locations[item.id]?.point);
+    body=panelHeader("Карта объектов")+`<div class="detail-body map-canvas">
+      <p>Для просмотра нажмите на фото.</p><div class="work-map" aria-label="Карта объектов"></div>
+      <h3>На карте ${pinned.length} ${plural(pinned.length,"объект","объекта","объектов")}</h3>
+      ${pinned.length?`<div class="object-box">${pinned.map(item=>`<button class="object-summary" data-project="${esc(item.id)}">${projectSummary(item)}${icon("arrow")}</button>`).join("")}</div>`:""}
+      ${missing.length?'<h3>Без точки</h3><div class="object-box">'+missing.map(item=>atlasRow('data-address="'+esc(item.id)+'"',item.name,"Указать место")).join("")+'</div>':""}
+      <button class="primary" data-return-objects>К списку объектов</button></div>`;
   }
   if(route==="address" && project(id)){
-    body=panelHeader("Адрес объекта")+`<div class="detail-body"><form id="address-form" data-id="${esc(id)}"><strong>${esc(project(id).name)}</strong><label>Адрес<input name="address" maxlength="240" placeholder="Город, улица, дом" value="${esc(locations[id]?.address||'')}"></label><p>Нажмите на карту в месте проведения работ.</p><div class="work-map" aria-label="Выбор точки"></div><small role="status">${locations[id]?.point?'Точка выбрана':''}</small><button class="primary">Сохранить адрес и точку</button><small>Сохраняется в этом браузере.</small></form></div>`;
+    body=panelHeader(locations[id]?.point?"Адрес объекта":"Где находится объект?")+`<div class="detail-body"><form id="address-form" data-id="${esc(id)}">
+      <p>${esc(project(id).name)}</p><label>Адрес<input name="address" maxlength="240" placeholder="Улица и номер дома" value="${esc(locations[id]?.address||'')}"></label>
+      <div class="work-map" aria-label="Выбор точки"></div><div class="object-tip" role="status">${locations[id]?.point?'Место отмечено. Чтобы передвинуть метку, нажмите в другом месте карты.':'Нажмите на место работ. Появится метка.'}</div>
+      <button type="button" class="object-link" data-return-objects>${locations[id]?.point?"Оставить как было":"Указать позже"}</button>
+      <button class="primary">Сохранить адрес и точку</button></form></div>`;
   }
   if (route === "edit-task") {
     const task = state.tasks.find((item) => item.id === id);
@@ -1336,14 +1642,26 @@ function paintPanel() {
       '<div class="detail-body"><form id="person-form"><label>Имя и фамилия<input name="name" required maxlength="70"></label><label>Специальность<input name="role" required maxlength="70" placeholder="Например, штукатур"></label>' +
       inputFile("Фото работника", "photo", "image/jpeg,image/png,image/webp") +
       '<p class="form-note">Работник сохранится в этом браузере для локальных задач. Это не приглашение в аккаунт Белхи.</p><div class="form-actions"><button class="primary">Добавить работника</button></div></form></div>';
-  if (route === "new-project")
-    body =
-      panelHeader("Новый объект") +
-      '<div class="detail-body"><form id="project-form"><label>Название<input name="name" required maxlength="90" placeholder="Например, отделка дома"></label><label>Город или село<input name="place" required maxlength="90"></label><label>Срок<input name="due" type="date" required value="' +
-      crmToday() +
-      '"></label><label>Ответственный<select name="manager" aria-label="Ответственный">' +
-      options(state.people, "musa") +
-      '</select></label><div class="form-actions"><button class="primary">Создать объект</button></div></form></div>';
+  if (route === "new-project") {
+    const places=[{name:serviceRegion},...servicePlaces].map(p=>'<option value="'+esc(p.name)+'"></option>').join("");
+    const template = history.state?.guideTemplate || new URLSearchParams(location.search).get("template") || "";
+    if(template && !history.state?.guideTemplate){
+      const target=new URL(location.href);
+      target.searchParams.delete("template");
+      history.replaceState({...history.state,guideTemplate:template},"",target);
+    }
+    body = panelHeader("Новый объект") + `<div class="detail-body"><form id="project-form">
+      <p>Заполните основные сведения.</p>
+      <label>Название<input name="name" required maxlength="90" placeholder="Например, ремонт кухни"></label>
+      <label>Город или село<input name="place" list="crm-places" required maxlength="90" placeholder="Выберите из списка"></label><datalist id="crm-places">${places}</datalist>
+      <label>Завершить до<input name="due" type="date"></label>
+      <label>Ответственный<select name="manager" aria-label="Ответственный"><option value="">Выберите сотрудника</option>${options(state.people,"")}</select></label>
+      <h3>План и бюджет</h3>
+      <work-plan-picker data-kind="${esc(template)}"></work-plan-picker>
+      <label>Свои этапы<textarea name="stages" maxlength="1500" placeholder="Каждый этап с новой строки"></textarea></label>
+      <label>Бюджет, ₽<input name="budget" type="number" min="0" placeholder="Необязательно"></label>
+      <div class="form-actions"><button class="primary">Создать объект</button></div></form></div>`;
+  }
   if (route === "reset")
     body =
       panelHeader("Сбросить тестовые объекты?") +
@@ -1367,11 +1685,34 @@ function paintPanel() {
   if (body) {
     detail.innerHTML = body;
     detail.querySelectorAll("form").forEach(form => {syncTaskFields(form);syncDocumentFields(form);});
+    const managerSelect=detail.querySelector("#project-form [name=manager],#edit-project-form [name=manager]");
+    if(managerSelect){
+      managerSelect.dataset.searchPrompt="Имя или специальность";
+      for(const option of managerSelect.options){
+        const member=person(option.value);
+        if(!member)continue;
+        const count=state.tasks.filter(task=>task.assignee===member.id && task.status!=="done").length;
+        option.dataset.note=[member.role,count ? taskCount(count) : "Без задач"].filter(Boolean).join(" · ");
+      }
+      managerSelect.renderOptionIcon=option=>{
+        if(!option.value)return;
+        const holder=document.createElement("template");
+        holder.innerHTML=avatar(option.value);
+        return holder.content.firstElementChild;
+      };
+    }
     enhanceSelects(detail);
+    syncAssignmentFields(detail.querySelector("#assign-form"));
     const inviteForm = detail.querySelector("#team-invite-form");
     if (inviteForm) bindInvitation(inviteForm);
     if (!detail.open) detail.showModal();
     else detail.querySelector("#detail-title").focus({ preventScroll: true });
+    const stageForm=detail.querySelector("#stage-form");
+    if(stageForm){
+      const output=stageForm.querySelector("output");
+      const number=output.textContent.split(".")[0];
+      stageForm.elements.name.oninput=()=>{output.textContent=number+". "+(stageForm.elements.name.value.trim()||"Новый этап");};
+    }
     const map=detail.querySelector('.work-map');
     if(map)drawWorkMap(map,route==='address'?[project(id)]:mappedProjects,locations,route==='address'?{id,form:detail.querySelector('form')}:null,id=>openPanel('project',id),mapPreview);
     detail.querySelector("[data-delete-cancel]")?.focus({preventScroll:true});
@@ -1409,7 +1750,7 @@ document.addEventListener("input",event=>{if(["target","type","status"].includes
 document.addEventListener("change", (event) => {
   syncTaskFields(event.target.form);
   if (event.target.name === "upload" && event.target.form?.id === "task-form") event.target.previewPending = previewTaskPhoto(event.target);
-  if (event.target.name === "task" && ["assign-form","assign-inline-form"].includes(event.target.form?.id)) syncAssignmentFields(event.target.form);
+  if (["task","assignee"].includes(event.target.name) && ["assign-form","assign-inline-form"].includes(event.target.form?.id)) syncAssignmentFields(event.target.form);
   if (event.target.name === "project" && ["task-form", "journal-form"].includes(event.target.form?.id) && openSharedProject(event.target.value)) return;
   if (event.target.id === "plan-date") {
     if (event.target.value) day = event.target.value;
@@ -1435,6 +1776,7 @@ document.addEventListener("click", (event) => {
   if (event.target.id === "plan-date") {try {event.target.showPicker?.();} catch {} return;}
   const button = event.target.closest("button");
   if (!button) return;
+  if (button.dataset.journalEntry) {openPanel("journal-entry",button.dataset.journalEntry,button);return;}
   if (button.hasAttribute("data-close-panel")) {
     closePanel();
     return;
@@ -1444,9 +1786,17 @@ document.addEventListener("click", (event) => {
     input.value = ""; previewTaskPhoto(input); input.focus({preventScroll:true}); return;
   }
   if (extraClick(button)) return;
+  if (button.dataset.shift) {
+    remember();
+    shiftTab=button.dataset.shift;
+    history.pushState({crm:snapshot()},"",location.pathname+location.search);
+    render();window.scrollTo(0,0);remember();return;
+  }
   if (button.dataset.view) {
     remember();
     view = button.dataset.view;
+    if(button.hasAttribute("data-today-plan")){day=crmToday();dayTab="plan";projectFilter="";}
+    if(button.hasAttribute("data-load-team")){teamMode="load";personFilter="all";projectFilter="";}
     query = "";
     history.pushState(
       { crm: snapshot() },
@@ -1470,6 +1820,7 @@ document.addEventListener("click", (event) => {
   }
   if (button.dataset.teamMode) {
     teamMode = button.dataset.teamMode;
+    if (teamMode === "load") personFilter = "all";
     remember();
     renderContent();
     return;
@@ -1713,7 +2064,7 @@ document.addEventListener("submit", async (event) => {
         .filter((s) => s.name)),
     });
     appendPlanTasks(id,plan);
-    commitChange("Объект создан.");
+    commitChange("Объект создан.",{kind:"project",id});
   }
   } catch(error){notify(error.message || "Не удалось сохранить изменения.");}
   finally{delete form.dataset.saving;delete form.dataset.submitRoute;if(submit?.isConnected)submit.disabled=false;}
@@ -1968,6 +2319,27 @@ detail.addEventListener("toggle", event => {
     panel.scrollIntoView({block:"nearest"});
   }
 }, true);
+function taskContact(t) {
+  const member = person(t.assignee);
+  return `<div class="task-contact">${member ? avatar(t.assignee) : icon("people")}<span><b>${esc(taskAssignee(t))}</b><small>${esc(member?.role || "")}</small></span></div>`;
+}
+document.addEventListener("input",event=>{
+  const input = event.target;
+  if(input.name !== "reportAmount" || input.form?.id !== "task-report-form")return;
+  const task=state.tasks.find(t=>t.id===input.form.dataset.id);
+  if(!task)return;
+  const preview=input.form.querySelector("[data-amount-preview]");
+  const submit=input.form.querySelector("button.primary");
+  if(!input.validity.valid){
+    preview.hidden=true;
+    submit.textContent="Записать объём";
+    return;
+  }
+  const next=Number((Number(task.amount||0)+input.valueAsNumber).toFixed(6));
+  preview.hidden=false;
+  preview.innerHTML=volumeBar({...task,amount:next}).replace("Готово ","После записи · ");
+  submit.textContent="Добавить "+input.valueAsNumber+" "+task.unit;
+});
 function taskReportForm(t) {
   if (t.status === "done") return '<section class="task-completed" role="status">' + icon("check") + '<span><strong>Задача выполнена</strong>' + (t.textReport ? '<p>' + esc(t.textReport) + '</p>' : '') + '</span></section>';
   const quantity = t.type === "Количество";
@@ -1977,42 +2349,55 @@ function taskReportForm(t) {
     t.type === "Текст" ? '<label>Что выполнено<textarea name="reportText" rows="3" required maxlength="1000" placeholder="Кратко опишите результат">' + esc(t.textReport || '') + '</textarea></label>' :
     t.type === "Фото" ? '<label>Фото выполненной работы<input name="reportPhoto" type="file" accept="image/jpeg,image/png,image/webp" ' + (!t.upload && !t.photo ? "required" : "") + '></label>' : '<p class="task-report-hint">Подтвердите, что работа выполнена.</p>';
   const button = quantity && remaining === 0 ? "Завершить задачу" : quantity ? "Записать объём" : t.type === "Фото" ? "Сохранить фото и завершить" : t.type === "Текст" ? "Сохранить отчёт и завершить" : "Отметить выполненной";
-  const direct = t.type === "Галочка" || (quantity && !remaining);
+  const direct = view==="shift" || t.type === "Галочка" || (quantity && !remaining);
   const start = direct ? '<section class="task-report-panel">' :
-    '<details class="task-report-panel"><summary>Добавить отчёт</summary><h3>' + title + '</h3>';
+    '<details class="task-report-panel"><summary>' + button + '</summary><h3>' + title + '</h3>';
+  const extras=view==="shift" ?
+    (t.type==="Фото"?"":'<label>Фото · по желанию<input type="file" name="reportPhoto" accept="image/png,image/jpeg,image/webp"></label>')+
+    (t.type==="Текст"?"":'<label>Комментарий · по желанию<textarea name="shiftNote" rows="2" maxlength="1000"></textarea></label>') : "";
   return start + (quantity ? '<p class="task-report-hint">Осталось выполнить: <b>' + remaining + ' ' + esc(t.unit) + '</b></p>' : '') +
-    '<form id="task-report-form" class="' + (quantity ? 'task-report-quantity' : '') + '" data-id="' + esc(t.id) + '">' + input + '<button type="submit" class="primary">' + button + '</button></form>' + (direct ? '</section>' : '</details>');
+    '<form id="task-report-form" class="' + (quantity ? 'task-report-quantity' : '') + '" data-id="' + esc(t.id) + '">' + input + (quantity && remaining ? '<div data-amount-preview hidden></div><p class="task-report-hint">Введите только новый объём, без прошлых отчётов.</p>' : '') + extras + '<button type="submit" class="primary">' + button + '</button></form>' + (direct ? '</section>' : '</details>');
 }
 function taskDetail(t) {
-  const quantity = t.type === "Количество";
-  const fact = (symbol,label,value) => `<div>${icon(symbol)}<dt>${label}</dt><dd>${esc(value)}</dd></div>`;
+  const deadline=[t.due ? fullDate(t.due)+" "+t.due.slice(0,4) : "",t.time].filter(Boolean).join(" · ") || "Без срока";
   return panelHeader("Задача") +
     `<div class="detail-body task-detail task-focus">
-    <div class="task-headline"><h3 class="task-title">${esc(t.name)}</h3>
-      <button class="icon-button" aria-label="Изменить задачу" data-edit-task="${esc(t.id)}">${icon("pencil")}</button>
-      <button class="task-change" aria-label="Изменить статус" data-status-task="${esc(t.id)}">${status(t)}</button>
-    </div>
-    <dl class="task-grid">
-      <div>${icon("home")}<dt>Объект</dt><dd><button class="task-project-link" data-project="${esc(t.project)}">${esc(project(t.project)?.name)}</button></dd></div>
-      ${fact("layers","Этап",t.stage || "Без этапа")}
-      ${fact("people","Исполнитель",taskAssignee(t))}
-      ${fact("calendar","Срок",[t.due ? fullDate(t.due) : "",t.time].filter(Boolean).join(" · ") || "Не задан")}
-      ${fact("check","Подтверждение",t.type)}
-      ${quantity ? fact("board","План",t.target+" "+t.unit) : fact("board","Приоритет",t.priority || "Обычный")}
-    </dl>
-    ${quantity ? `<div class="quantity-detail"><strong>Прогресс</strong><span><b>${t.amount || 0} из ${t.target} ${esc(t.unit)}</b><b>${Math.round(100*(t.amount || 0)/t.target)}%</b></span><progress aria-label="Выполненный объём" value="${t.amount || 0}" max="${t.target}"></progress></div>` : ""}
+    <h3 class="task-title">${esc(t.name)}</h3>
+    <button class="task-project-link" data-project="${esc(t.project)}">${esc(project(t.project)?.name)} · ${esc(t.stage || "Без этапа")}</button>
+    ${taskContact(t)}
+    <div class="task-deadline"><span>Срок</span><b>${esc(deadline)}</b>${icon("calendar")}</div>
+    ${t.priority && t.priority!=="Обычный" ? `<small>Приоритет · ${esc(t.priority)}</small>` : ""}
+    ${volumeBar(t)}
+    <button class="task-change" aria-label="Изменить статус" data-status-task="${esc(t.id)}"><span>Статус</span>${status(t)}${icon("arrow")}</button>
     ${t.note ? `<section class="task-instructions"><h3>Что нужно сделать</h3><p class="task-note">${esc(t.note)}</p></section>` : ""}
     ${(t.checklist || []).length ? `<section class="detail-section"><h3>Проверить перед завершением · ${t.checklist.filter(c => c.done).length} из ${t.checklist.length}</h3><div class="checklist-items">${t.checklist.map((c, i) => `<label><input type="checkbox" data-task-check="${esc(t.id)}" data-index="${i}" ${c.done ? "checked" : ""}>${esc(c.text)}</label>`).join("")}</div></section>` : ""}
     <details class="task-photo-fold" ${t.upload || t.photo ? "open" : ""}><summary>Фотоотчёт${t.upload || t.photo ? " · 1" : " · нет фото"}</summary><div class="task-gallery">${removePhotoButton("task",t.id)}${taskPhoto(t) || '<p class="muted">Фотография необязательна для этой задачи.</p>'}<button class="secondary" data-task-photo="${esc(t.id)}">${t.upload || t.photo ? "Заменить фото" : "Добавить фото"}</button></div></details>
     <details class="detail-section task-discussion"><summary>Комментарии${t.comments?.length ? " · " + t.comments.length : ""}</summary><div class="task-comments">${(t.comments || []).map(c => `<p>${esc(c.text)}<small>${esc(c.at)}</small></p>`).join("")}</div><form id="comment-form" data-id="${esc(t.id)}" class="comment-entry"><label><span class="sr-only">Комментарий</span><input name="comment" required maxlength="1000" placeholder="Написать комментарий"></label><button class="icon-button" aria-label="Отправить комментарий">${icon("arrow")}</button></form></details>
-    ${taskReportForm(t)}
-    <div class="task-secondary-actions"><button class="text-button" data-status-task="${esc(t.id)}">Изменить статус</button><button type="button" class="text-button danger-text" data-delete-task="${esc(t.id)}">Удалить задачу</button></div></div>`;
+    <div class="task-secondary-actions"><button class="text-button" data-edit-task="${esc(t.id)}">Изменить задачу ${icon("arrow")}</button><button type="button" class="text-button danger-text" data-delete-task="${esc(t.id)}">${icon("trash")}Удалить задачу</button></div>
+    ${taskReportForm(t)}</div>`;
 }
 function workerForm(member = {}) {
   const editing = Boolean(member.id);
-  return panelHeader(editing ? "Изменить работника" : "Добавить работника") + '<div class="detail-body person-editor"><form id="person-form"' + (editing ? ' data-id="' + esc(member.id) + '"' : "") + '><p class="form-note">Запись нужна для назначения задач. Человек не получит приглашение или уведомление.</p><label>Имя и фамилия<input name="name" required maxlength="100" autocomplete="name" value="' + esc(member.name) + '" placeholder="Как обращаться к работнику"></label><label>Специальность<input name="role" required maxlength="100" value="' + esc(member.role) + '" placeholder="Например, отделочник"></label><label>Телефон · необязательно<input name="phone" type="tel" maxlength="25" inputmode="tel" autocomplete="tel" value="' + esc(member.phone) + '" placeholder="+7 999 123-45-67"></label>' + inputFile("Фото работника · необязательно","photo","image/jpeg,image/png,image/webp") +
-    (member.photo?.url && /^data:image\/(jpeg|png|webp);base64,/.test(member.photo.url) ? '<img class="worker-form-photo" src="' + esc(member.photo.url) + '" alt="Сохранённое фото работника">' : "") + removePhotoButton('worker',member.id) + '<div class="form-actions"><button class="primary" type="submit">' + (editing ? "Сохранить изменения" : "Добавить работника") + '</button></div></form></div>';
+  const active = state.tasks.filter(task => task.assignee === member.id && task.status !== "done").length;
+  return panelHeader(editing ? "Данные работника" : "Новый работник") + `<div class="detail-body person-editor">
+    <form id="person-form"${editing ? ' data-id="' + esc(member.id) + '"' : ""}>
+      <p class="form-note">${editing ? "Запись видите только вы" : "Без приглашения и доступа к объекту"}</p>
+      ${editing ? `<div class="member-intro">${avatar(member.id).replace('<img class="avatar"', '<img class="avatar worker-form-photo"')}<div><strong>${esc(member.name)}</strong><small>${esc(member.role)}</small></div><b>${taskCount(active)}</b></div>` : ""}
+      <label>Имя и фамилия<input name="name" required maxlength="100" autocomplete="name" value="${esc(member.name)}" placeholder="Как обращаться к мастеру"></label>
+      <label>Специальность<input name="role" required maxlength="100" value="${esc(member.role)}" placeholder="Например, плотник"></label>
+      <label>Телефон · по желанию<input name="phone" type="tel" maxlength="25" inputmode="tel" autocomplete="tel" value="${esc(member.phone)}" placeholder="+7" aria-describedby="phone-help"></label>
+      <p id="phone-help" class="handoff-warning" hidden>Укажите от 10 до 15 цифр или оставьте поле пустым.</p>
+      ${inputFile(member.photo?.url ? "Заменить фото" : "Добавить фото","photo","image/jpeg,image/png,image/webp")}
+      ${removePhotoButton("worker",member.id)}
+      <div class="form-actions"><button class="primary" type="submit">${editing ? "Сохранить изменения" : "Сохранить контакт"}</button></div>
+    </form></div>`;
 }
+detail.addEventListener("input",event => {
+  const field = event.target;
+  const form = field.form;
+  if (form?.id !== "person-form") return;
+  if (field.name === "phone") form.querySelector("#phone-help").hidden = true;
+});
 function assignmentTasks() {
   return state.tasks.filter(task => task.status !== "done" && !project(task.project)?.cloud && (!projectFilter || task.project === projectFilter)).sort((a,b) => Number(Boolean(a.assignee)) - Number(Boolean(b.assignee)));
 }
@@ -2020,9 +2405,18 @@ function syncAssignmentFields(form) {
   if (!form || !["assign-form","assign-inline-form"].includes(form.id)) return;
   const task = state.tasks.find(item => item.id === form.elements.task?.value);
   if (!task) return;
-  if (form.elements.due) form.elements.due.value = validDue(task.due) || "";
+  if (form.elements.due && form.dataset.selectedTask !== task.id) form.elements.due.value = validDue(task.due) || "";
+  form.dataset.selectedTask = task.id;
   const hint = form.querySelector("[data-assignment-current]");
-  if (hint) hint.textContent = task.assignee ? "Сейчас выполняет: " + taskAssignee(task) + ". Новое назначение заменит исполнителя." : "У задачи пока нет исполнителя.";
+  if (hint) {
+    const current = person(task.assignee);
+    const next = person(form.elements.assignee.value);
+    const different = current && next && current.id !== next.id;
+    hint.classList.toggle("handoff-warning",!!different);
+    hint.textContent = !task.assignee ? "У задачи пока нет исполнителя." :
+       "Сейчас выполняет " + taskAssignee(task) + "." + (different ? " После передачи задача исчезнет из его плана." +
+        (current.role && next.role && current.role !== next.role ? " Проверьте специальность нового исполнителя — " + next.role + "." : "") : "");
+  }
 }
 function assignmentForm(id = "", inline = false) {
   const available = assignmentTasks();
@@ -2031,7 +2425,7 @@ function assignmentForm(id = "", inline = false) {
   if (!available.length) return '<div class="assignment-empty"><h3>Пока нет задач для назначения</h3><p>Создайте задачу и сразу выберите её исполнителя.</p><button type="button" class="primary" data-action="new-task" data-assignee="' + esc(id) + '">Создать задачу</button></div>';
   if (!state.people.length) return '<div class="assignment-empty"><h3>Добавьте работника</h3><p>После этого можно будет назначить ему существующую задачу.</p><button type="button" class="primary" data-action="new-person">Добавить работника</button></div>';
   const selected = available[0];
-  return `<form class="assignment-form" id="${inline ? "assign-inline-form" : "assign-form"}"><p class="form-note">Выберите существующую задачу и нового исполнителя.</p><label>Что нужно сделать<select name="task" required aria-label="Задача">${available.map(task => '<option value="' + esc(task.id) + '">' + esc(task.name) + ' · ' + esc(project(task.project)?.name || "Объект") + '</option>').join("")}</select></label><p class="assignment-current" data-assignment-current>${esc(selected.assignee ? "Сейчас выполняет: " + taskAssignee(selected) + ". Новое назначение заменит исполнителя." : "У задачи пока нет исполнителя.")}</p><label>Кто выполняет<select name="assignee" required aria-label="Ответственный">${options(state.people,id)}</select></label><label>Завершить до<input type="date" name="due" value="${validDue(selected.due) || ""}"><small class="form-note">Текущий срок задачи. Можно изменить или оставить пустым.</small></label><button class="primary" type="submit">Назначить задачу</button></form>`;
+  return `<form data-selected-task="${esc(selected.id)}" class="assignment-form" id="${inline ? "assign-inline-form" : "assign-form"}"><p class="form-note">Выберите существующую задачу и нового исполнителя.</p><label>Что нужно сделать<select name="task" required aria-label="Задача">${available.map(task => '<option value="' + esc(task.id) + '">' + esc(task.name) + ' · ' + esc(project(task.project)?.name || "Объект") + '</option>').join("")}</select></label><p class="assignment-current" data-assignment-current>${esc(selected.assignee ? "Сейчас выполняет: " + taskAssignee(selected) + ". Новое назначение заменит исполнителя." : "У задачи пока нет исполнителя.")}</p><label>Кто выполняет<select name="assignee" required aria-label="Ответственный">${options(state.people,id)}</select></label><label>Завершить до<input type="date" name="due" value="${validDue(selected.due) || ""}"><small class="form-note">Текущий срок задачи. Можно изменить или оставить пустым.</small></label><button class="primary" type="submit">Назначить задачу</button></form>`;
 }
 function extendPanel(route, id, body) {
   if (route === "attention")
@@ -2051,17 +2445,57 @@ function extendPanel(route, id, body) {
     if (!m) return "";
     const tasks = state.tasks.filter(task => task.assignee === id && (!projectFilter || task.project === projectFilter));
     const active = tasks.filter(task => task.status !== "done"), done = tasks.filter(task => task.status === "done");
-    const scope = projectFilter ? "Задачи объекта «" + project(projectFilter)?.name + "»" : "Задачи на всех объектах";
     const phone = contactNumber(m);
-    return panelHeader(m.name) + `<div class="detail-body person-profile"><div class="member-intro">${avatar(id)}<div><strong>${esc(m.role || "Специальность не указана")}</strong><small>${m.serverMember ? "Сотрудник с принятым приглашением" : "Работник в вашем списке"}</small></div>${m.serverMember ? "" : `<button class="text-button" data-edit-person="${esc(id)}">Изменить</button>`}</div>${phone ? '<a class="secondary phone-action" href="tel:' + esc(phone) + '">Позвонить · ' + esc(m.phone) + '</a>' : '<p class="member-phone-empty">' + (m.phone ? 'Телефон нужно уточнить. Проверьте данные работника.' : 'Телефон не добавлен. Его можно указать в данных работника.') + '</p>'}<p class="member-scope">${esc(scope)} · активных: ${active.length}</p><div class="member-main-actions"><button class="primary" data-action="new-task" data-assignee="${esc(id)}">Создать задачу</button><button class="secondary" data-assign="${esc(id)}">Назначить существующую</button></div><section class="member-active"><h3>Незавершённые задачи</h3><p class="member-task-help">Откройте задачу, чтобы посмотреть условия или записать результат.</p>${active.map(task => taskRow(task)).join("") || empty("Незавершённых задач нет. Создайте новую или назначьте существующую.")}</section><details class="completed-tasks"><summary>Выполненные задачи (${done.length})</summary>${done.map(task => taskRow(task)).join("") || '<p class="form-note">Завершённых задач пока нет.</p>'}</details><p class="member-local-note">${m.serverMember ? "Сотрудник видит только назначенные ему задачи тех объектов, на которые он принял приглашение." : "Это запись для назначения задач. Для доступа к аккаунту пригласите сотрудника по нику на общий объект."}</p></div>`;
+    const related = new Set(tasks.map(t => t.project));
+    if (m.demoProject && !projectFilter) related.add(m.demoProject);
+    const sites = state.projects.filter(item => related.has(item.id));
+    const taskItem = task => {
+      const quantity = task.type === "Количество" && task.target > 0;
+      const amount = quantity ? (task.amount || 0) + " из " + task.target + " " + (task.unit || "") : "";
+      const percent = quantity ? Math.round((task.amount || 0) / task.target * 100) : 0;
+      const subtitle = [sites.length > 1 && project(task.project)?.name,amount,task.due ? "до " + date(task.due) : "Без срока"].filter(Boolean).join(" · ");
+      return `<button type="button" class="member-task" data-task="${esc(task.id)}">
+        <span><strong>${esc(task.name)}</strong><small>${esc(subtitle)}</small></span>
+        ${quantity ? `<b>${percent}%</b><progress aria-label="Выполнено" max="100" value="${percent}"></progress>` : status(task)}
+      </button>`;
+    };
+    return panelHeader(m.name) + `<div class="detail-body person-profile">
+      <p class="member-scope">${projectFilter ? "Объект «" + esc(project(projectFilter)?.name) + "»" : m.serverMember ? "Участник команды" : "Запись в справочнике · без доступа"}</p>
+      <div class="member-intro">${avatar(id)}<div><strong>${esc(m.name)}</strong><small>${esc(m.role || "Специальность не указана")}</small></div><b>${active.length ? taskCount(active.length) : "Без задач"}</b></div>
+      ${m.serverMember ? "" : `<button class="text-button person-edit" data-edit-person="${esc(id)}">Изменить данные${phone ? "" : " · добавить телефон"}${icon("arrow")}</button>`}
+      ${phone ? `<a class="secondary phone-action" href="tel:${esc(phone)}">Позвонить · ${esc(m.phone)}</a>` : ""}
+      ${sites.map(item=>`<button type="button" class="document-project-link" data-project="${esc(item.id)}">${projectImage(item)}<span><strong>${esc(item.name)}</strong><small>${esc(item.place)}</small></span>${icon("arrow")}</button>`).join("")}
+      <section class="member-active"><h3>Открытые задачи · ${active.length}</h3>
+        ${active.map(taskItem).join("") || '<p class="member-task-help">Выберите задачу из плана или создайте новую.</p>'}
+      </section>
+      <details class="completed-tasks"><summary>Выполненные задачи · ${done.length}</summary>
+        ${done.map(taskItem).join("") || '<p class="form-note">Завершённых задач пока нет.</p>'}
+      </details>
+      ${m.serverMember ? '<p class="member-local-note">Сотрудник видит назначенные ему задачи на объектах с принятым приглашением.</p>' : ""}
+      <div class="member-main-actions"><button class="primary" data-action="new-task" data-assignee="${esc(id)}">Создать задачу</button><button class="secondary" data-assign="${esc(id)}">Назначить из плана</button></div>
+    </div>`;
   }
   if (route === "task") {
     const t = state.tasks.find((t) => t.id === id);
+    if(t && view==="shift" && shiftTasks().includes(t)){
+      const p=project(t.project);
+      const report=history.state?.shiftReport && t.status!=="done";
+      return panelHeader(report?"Отчёт за смену":t.name)+`<div class="detail-body atlas-start shift-detail">
+        ${report?'<h2>'+esc(t.name)+'</h2>':""}
+        <p>${esc(p.name)} · ${esc(t.stage)}</p>
+        <section>${volumeBar(t)}<p>${t.due?"Срок · "+fullDate(t.due):"Без срока"}</p></section>
+        ${t.note?'<p>'+esc(t.note)+'</p>':""}
+        ${(t.checklist||[]).map((step,i)=>'<label><input type="checkbox" data-task-check="'+esc(t.id)+'" data-index="'+i+'" '+(step.done?'checked':'')+'>'+esc(step.text||step.name)+'</label>').join("")}
+        ${report || t.status==="done" ? taskReportForm(t) :
+          '<button class="primary" data-shift-report data-task="'+esc(t.id)+'">Отчитаться за смену</button>'}
+        <small>Локальная работа · отчёт сохраняется на этом устройстве.</small>
+      </div>`;
+    }
     return t ? taskDetail(t) : "";
   }
   if (route === "assign")
     return (
-      panelHeader("Назначение задачи") +
+      panelHeader("Передать задачу") +
       '<div class="detail-body">' +
       assignmentForm(id) +
       "</div>"
@@ -2071,7 +2505,7 @@ function extendPanel(route, id, body) {
     if (!t) return "";
     return (
       panelHeader("Статус задачи") +
-      `<div class="detail-body"><form id="status-form" data-id="${esc(id)}"><fieldset class="status-options"><legend class="sr-only">Статус</legend>${Object.entries(
+      `<div class="detail-body"><form id="status-form" data-id="${esc(id)}"><strong>${esc(t.name)}</strong>${volumeBar(t)}<fieldset class="status-options"><legend class="sr-only">Статус</legend>${Object.entries(
         statuses,
       )
         .map(
@@ -2080,14 +2514,14 @@ function extendPanel(route, id, body) {
         )
         .join(
           "",
-        )}</fieldset>${t.type === "Текст" ? '<label data-task-text-report>Результат работы<textarea name="textReport" maxlength="1000" rows="3">'+esc(t.textReport || '')+'</textarea></label>' : ''}<button class="primary" type="submit">Применить</button></form></div>`
+        )}</fieldset>${t.type === "Текст" ? '<label data-task-text-report>Результат работы<textarea name="textReport" maxlength="1000" rows="3">'+esc(t.textReport || '')+'</textarea></label>' : ''}<button class="primary" type="submit">Применить статус</button></form></div>`
     );
   }
   if (route === "edit-project") {
     const p = project(id);
     if (!p) return "";
     return (
-      panelHeader("Редактировать объект") +
+      panelHeader("Изменить объект") +
       '<div class="detail-body"><form id="edit-project-form" data-id="' +
       esc(id) +
       '"><label>Название<input name="name" required maxlength="100" value="' +
@@ -2100,45 +2534,71 @@ function extendPanel(route, id, body) {
         .join("") +
       '</datalist><label>Текущий этап<input name="phase" value="' +
       esc(p.phase) +
-      '" maxlength="100"></label><label>Срок<input name="due" type="date" required value="' +
+      '" maxlength="100"></label><label>Завершить до<input name="due" type="date" value="' +
       esc(p.due) +
       '"></label><label>Ответственный<select name="manager"><option value="">Не назначен</option>' +
       options(state.people, p.manager) +
       '</select></label><label>Бюджет, ₽<input name="budget" type="number" min="0" value="' +
       (p.budget || 0) +
-      '"></label>'+ (p.stages||[]).map(stage=>'<label>Название этапа<input data-stage-name="'+esc(stage.id)+'" required maxlength="120" value="'+esc(stage.name)+'"></label>').join('') +'<button class="primary">Сохранить объект</button></form></div>'
+      '"></label>'+ (p.stages?.length?'<h3>Этапы плана</h3>':'')+ (p.stages||[]).map(stage=>'<label>Название этапа<input data-stage-name="'+esc(stage.id)+'" required maxlength="120" value="'+esc(stage.name)+'"></label>').join('') +'<button class="primary">Сохранить изменения</button></form></div>'
     );
   }
   if (route === "new-journal") {
     const localProjects = state.projects.filter(item => !item.cloud);
     if (!localProjects.length && state.projects.length) return panelHeader("Отчёт по общему объекту") + '<div class="detail-body shared-task-choices"><p class="form-note">Отчёт по общему объекту добавляется в его задаче. Выберите объект и откройте нужную задачу.</p>' + state.projects.map(item => '<button type="button" class="secondary shared-task-choice" data-project="' + esc(item.id) + '"><strong>' + esc(item.name) + '</strong><small>Открыть задачи объекта</small></button>').join("") + '</div>';
-    return panelHeader("Запись в журнал") + '<div class="detail-body"><form id="journal-form"><label>Объект<select name="project" required>' + options(localProjects,projectFilter) + '</select></label><label>Что сделано<textarea name="name" required maxlength="1500" rows="4" placeholder="Кратко опишите работу или важное изменение"></textarea></label>' + inputFile("Фото · по желанию","photo","image/jpeg,image/png,image/webp") + '<p class="form-note">Эта отдельная заметка сохранится в этом браузере. Общие отчёты заказчику добавляются через задачи общего объекта.</p><button type="submit" class="primary">Добавить запись</button></form></div>';
+    return panelHeader("Запись в журнал") + '<div class="detail-body"><form id="journal-form"><label>Объект<select name="project" required>' + options(localProjects,projectFilter) + '</select></label><label>Что сделано<textarea name="name" required maxlength="1500" rows="4" placeholder="Например, уложили 30 м² пола в гостиной."></textarea></label>' + inputFile("Фото · по желанию","photo","image/jpeg,image/png,image/webp") + '<p class="form-note">Эта отдельная заметка сохранится в этом браузере. Общие отчёты заказчику добавляются через задачи общего объекта.</p><button type="submit" class="primary">Сохранить запись</button></form></div>';
   }
   if (route === "payment") {
     const doc = state.documents.find(item=>item.id === id);
     if (!doc || doc.kind !== "Договор" || Number(doc.amount) <= Number(doc.paid || 0)) return "";
     const remaining = Math.max(0,Number(doc.amount)-Number(doc.paid || 0));
-    return panelHeader("Записать полученную оплату") + `<div class="detail-body document-payment-form"><p class="payment-document-name">${esc(doc.name)}</p><p class="form-note">Введите уже полученную сумму. Осталось получить по договору: <strong>${money(remaining)}</strong>.</p><form id="payment-form" data-id="${esc(id)}"><label>Полученная сумма, ₽<input name="amount" type="number" required min="0.01" step="0.01" max="${remaining.toFixed(2)}" inputmode="decimal"></label><div class="form-pair"><label>Дата получения оплаты<input name="date" type="date" required value="${crmToday()}"></label><label>Как получили<select name="method"><option>Перевод</option><option>Наличные</option></select></label></div><label>Комментарий · по желанию<textarea name="note" maxlength="500" rows="2" placeholder="Например, аванс за первый этап"></textarea></label>${inputFile("Квитанция · по желанию","receipt","image/jpeg,image/png,image/webp,application/pdf")}<p class="form-note">Сохраняется запись для вашего учёта. Деньги через Белхи не переводятся.</p><button type="submit" class="primary">Сохранить запись об оплате</button></form></div>`;
+    return panelHeader("Записать оплату") + `<div class="detail-body document-payment-form"><p class="payment-document-name">${esc(doc.name)}</p><p class="form-note">Осталось получить <strong>${money(remaining)}</strong></p><form id="payment-form" data-id="${esc(id)}"><label>Полученная сумма, ₽<input name="amount" type="number" required min="0.01" step="0.01" max="${remaining.toFixed(2)}" inputmode="decimal" aria-describedby="payment-limit"><small id="payment-limit" class="payment-limit" role="alert">Сумма выше остатка. Укажите не больше ${money(remaining)}.</small></label><div class="form-pair"><label>Дата получения оплаты<input name="date" type="date" required value="${crmToday()}"></label><label>Как получили<select name="method"><option>Перевод</option><option>Наличные</option></select></label></div><label>Комментарий · по желанию<textarea name="note" maxlength="500" rows="2" placeholder="Например, аванс за первый этап"></textarea></label>${inputFile("Квитанция · по желанию","receipt","image/jpeg,image/png,image/webp,application/pdf")}<p class="form-note">Сохраняется запись для вашего учёта. Деньги через Белхи не переводятся.</p><button type="submit" class="primary">Сохранить запись</button></form></div>`;
   }
   if (route === "document" || route === "new-document") return body;
-  if (route === "new-project")
-    return body
-      .replace('name="place"', 'name="place" list="crm-places"')
-      .replace(
-        "</form>",
-        '<datalist id="crm-places">' +
-          [{ name: serviceRegion }, ...servicePlaces]
-            .map((p) => '<option value="' + esc(p.name) + '"></option>')
-            .join("") +
-          "</datalist></form>",
-      )
-      .replace(
-        '<div class="form-actions">',
-        '<work-plan-picker></work-plan-picker><label>Свои этапы · один на строку<textarea name="stages" maxlength="1500" placeholder="Подготовка&#10;Фундамент&#10;Коробка"></textarea></label><label>Бюджет, ₽<input name="budget" type="number" min="0" value="0"></label><div class="form-actions">',
-      );
   return body;
 }
 function extraClick(b) {
+  if (b.dataset.mapAddress) {openPanel("address",b.dataset.mapAddress,b);return true;}
+  if (b.hasAttribute("data-settings")) {detail.querySelector("#project-options").showPopover();return true;}
+  if (b.hasAttribute("data-hide-options")) {detail.querySelector("#project-options").hidePopover();return true;}
+  if (b.hasAttribute("data-show-stages")) {
+    detail.querySelector("#project-options").hidePopover();
+    detail.querySelector('[data-project-tab-choice="tasks"]').click();
+    detail.querySelector(".project-stages")?.scrollIntoView({block:"start"});
+    return true;
+  }
+  if(b.hasAttribute("data-return-objects")) {closePanel();return true;}
+  if(b.hasAttribute("data-clear-objects")) {
+    const search=document.querySelector("#workspace-search");
+    search.value="";
+    search.dispatchEvent(new Event("input"));
+    search.focus();
+    return true;
+  }
+  if (b.hasAttribute("data-return-journal")) {closePanel();return true;}
+  if (b.hasAttribute("data-reset-project")) { projectFilter="";render();remember();return true; }
+  if (b.hasAttribute("data-clear-task-search")) { query="";render();remember();return true; }
+  if (b.dataset.quickDay) {
+    const due=b.form.elements.due;
+    if (b.dataset.quickDay==="pick") {due.focus();due.showPicker?.();}
+    else {
+      const d=new Date(crmToday()+"T12:00:00Z");
+      d.setUTCDate(d.getUTCDate()+Number(b.dataset.quickDay));
+      due.value=d.toISOString().slice(0,10);
+    }
+    return true;
+  }
+  if (b.dataset.openReport) {
+    openPanel("task",b.dataset.openReport,b);
+    const panel=detail.querySelector("details.task-report-panel");
+    if(panel){panel.open=true;panel.scrollIntoView({block:"center"});}
+    return true;
+  }
+  if (b.dataset.taskUnit) {
+    const input = b.form.elements.unit;
+    input.value = b.dataset.taskUnit==="other" ? "" : b.dataset.taskUnit;
+    input.focus();return true;
+  }
   if (b.dataset.removePhoto) {openPanel("remove-photo",b.dataset.removePhoto,b);return true;}
   if (b.hasAttribute("data-delete-task")) {const task=state.tasks.find(task=>task.id===b.dataset.deleteTask);if(task && !openSharedProject(task.project,b))openPanel("delete-task",task.id,b);return true;}
   if (b.hasAttribute("data-delete-project")) {if(!openSharedProject(b.dataset.deleteProject,b))openPanel("delete-project",b.dataset.deleteProject,b);return true;}
@@ -2211,6 +2671,7 @@ function extraClick(b) {
   }
   if (b.dataset.editProject) {
     openPanel("edit-project", b.dataset.editProject, b);
+    if(b.dataset.stageFocus) [...detail.querySelectorAll("[data-stage-name]")].find(input=>input.value===b.dataset.stageFocus)?.focus();
     return true;
   }
   if (b.dataset.documentKind) {
@@ -2302,7 +2763,7 @@ async function extraSubmit(form, data) {
       if (!task || !project(task.project)) throw Error("Задача больше недоступна. Вернитесь к списку.");
       if (project(task.project)?.cloud) {openSharedProject({id:task.project,taskId:task.legacyId});return true;}
       if (task.status === "done") throw Error("Задача уже выполнена. Обновите её карточку.");
-      const upload = task.type === "Фото" ? await readFile(form.elements.reportPhoto?.files[0], true) : null;
+      const upload = await readFile(form.elements.reportPhoto?.files[0], true);
       if (!formStillActive(form)) return true;
       task = state.tasks.find(item => item.id === form.dataset.id);
       if (!task || task.status === "done") throw Error("Задача уже выполнена или больше недоступна.");
@@ -2329,7 +2790,10 @@ async function extraSubmit(form, data) {
         result = "Фото результата добавлено";
       } else if (task.type && task.type !== "Галочка") throw Error("Выберите поддерживаемый тип отчёта в настройках задачи.");
       Object.assign(task, update);
-      addLog("Отчёт · " + task.name + " · " + result, task.project);
+      const note=String(data.shiftNote||"").trim();
+      addLog("Отчёт · " + task.name + " · " + result+(note?" · "+note:""), task.project);
+      state.journal[0].taskId=task.id;
+      state.journal[0].reporter=task.assignee||"";
       if (upload) state.journal[0].photo = upload;
       if (!saveState()) {state = readState();return true;}
       const commentDraft = detail.querySelector('#comment-form [name="comment"]')?.value || "";
@@ -2337,6 +2801,15 @@ async function extraSubmit(form, data) {
       const photoWasOpen = detail.querySelector('.task-photo-fold')?.open;
       const panelScroll = detail.scrollTop;
       renderContent();paintPanel();
+      if(view==="shift"){
+        const body=detail.querySelector(".shift-detail");
+        if(body){
+          body.innerHTML=`<h2>Отчёт сохранён</h2><section><p>${esc(result)}</p>${volumeBar(task)}</section>
+            <button class="primary" data-close-panel>Готово</button>`;
+          detail.scrollTop=0;
+          return true;
+        }
+      }
       const comment = detail.querySelector('#comment-form [name="comment"]');
       if (comment) {
         comment.value = commentDraft;
@@ -2345,6 +2818,13 @@ async function extraSubmit(form, data) {
       const photos = detail.querySelector('.task-photo-fold');
       if (photos && !upload && photoWasOpen !== undefined) photos.open = photoWasOpen;
       detail.scrollTop = panelScroll;
+      if (task.type==="Количество" && update.status!=="done") {
+        const progress=detail.querySelector(".atlas-volume");
+        if (progress) {
+          progress.insertAdjacentHTML("beforebegin",`<div class="task-completed" role="status">Объём записан · ${esc(result)}</div>`);
+          progress.scrollIntoView({block:"center"});
+        }
+      }
       remember();
       notify(update.status === "done" ? "Задача выполнена. Прогресс объекта обновлён." : "Объём записан. Остаток обновлён.");
       return true;
@@ -2413,15 +2893,28 @@ async function extraSubmit(form, data) {
     if(form.id==="add-guide-plan"){
       const updated=project(form.dataset.id);
       const picker=form.querySelector("work-plan-picker");
-      if (picker) {
-        const plan=picker.plan;
-        for(const stage of plan){
-          if(!updated.stages.some(existing=>existing.name===stage.name))updated.stages.push({id:stage.id,name:stage.name});
-          stage.tasks=stage.tasks.filter(task=>!state.tasks.some(existing=>existing.project===updated.id && existing.stage===stage.name && existing.name===task.name));
-        }
-        appendPlanTasks(updated.id,plan);
+      if (!picker) return true;
+      const plan=picker.plan;
+      if(!plan.length)throw Error("Отметьте задачи, которые хотите добавить.");
+      updated.stages ||= [];
+      for(const stage of plan){
+        if(!updated.stages.some(existing=>existing.name===stage.name))updated.stages.push({id:stage.id,name:stage.name});
+        stage.tasks=stage.tasks.filter(task=>!state.tasks.some(existing=>existing.project===updated.id && existing.stage===stage.name && existing.name===task.name));
       }
-      commitChange("План объекта сохранён.");
+      appendPlanTasks(updated.id,plan);
+      if (!saveState()) {state=readState();return true;}
+      render();
+      paintPanel();
+      const planPanel=detail.querySelector(".project-stages");
+      const added=plan.filter(stage=>stage.tasks.length);
+      const feedback=document.createElement("div");
+      feedback.className="object-tip";
+      feedback.setAttribute("role","status");
+      feedback.innerHTML=added.length
+        ? "<b>План обновлён · "+taskCount(added.reduce((n,stage)=>n+stage.tasks.length,0))+"</b>"+esc(added.map(stage=>stage.name).join(" · "))
+        : "Все выбранные задачи уже есть в плане.";
+      planPanel.prepend(feedback);
+      feedback.scrollIntoView({block:"center"});
       return true;
     }
     if (form.id === "edit-project-form") {
@@ -2604,7 +3097,11 @@ async function extraSubmit(form, data) {
       if (!name || name.length > 100) throw Error("Укажите имя работника длиной до 100 символов.");
       if (!role || role.length > 100) throw Error("Укажите специальность длиной до 100 символов.");
       const digits = phone.replace(/\D/g, "");
-      if (phone && (!/^\+?[\d\s()-]+$/.test(phone) || digits.length < 10 || digits.length > 15)) throw Error("Проверьте телефон: укажите от 10 до 15 цифр, например +7 999 123-45-67.");
+      if (phone && (!/^\+?[\d\s()-]+$/.test(phone) || digits.length < 10 || digits.length > 15)) {
+        form.querySelector("#phone-help").hidden = false;
+        form.elements.phone.focus();
+        throw Error("Проверьте телефон. Укажите от 10 до 15 цифр, например +7 999 123-45-67.");
+      }
       const existing = form.dataset.id ? person(form.dataset.id) : null;
       if (form.dataset.id && !existing) throw Error("Работник больше недоступен. Вернитесь к списку.");
       const photo = await readFile(form.elements.photo.files[0], true);
@@ -2623,5 +3120,25 @@ async function extraSubmit(form, data) {
   return false;
 }
 
+window.addEventListener("message",e=>{
+  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=="belkhi-crm-switch")return;
+  remember();
+  view=e.data.shift?"shift":"lead";
+  query=projectFilter="";
+  shiftTab="tasks";
+  history.pushState({crm:snapshot()},"",location.pathname+location.search);
+  if(detail.open)detail.close();
+  render();scrollTo(0,0);remember();
+});
+root.addEventListener("change",e=>{
+  if(e.target.id==="shift-person"){demoMember=e.target.value;renderContent();remember();}
+});
+function positionWorkspaceNav(){
+  document.body.classList.toggle("tall-embed",parent!==window && window.innerHeight>parent.innerHeight);
+}
+if(window.frameElement) {
+  positionWorkspaceNav();
+  window.addEventListener("resize",positionWorkspaceNav);
+}
 await initializeWorkspace();
 restore();

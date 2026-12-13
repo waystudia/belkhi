@@ -1,0 +1,169 @@
+/* Team and documents use the same mobile rhythm as the project overview. */
+body:is([data-section=team],[data-section=documents]) #app .crm-content {
+  background:var(--page);font-size:16px;line-height:1.34;
+}
+#app :is(.crew-heading,.document-title) h2 {
+  margin:0 0 8px;font-size:27px;font-weight:700;line-height:1.12;letter-spacing:-.8px;
+}
+#app :is(.crew-heading,.document-title) p {color:var(--muted);margin:0 0 20px;font-size:16px}
+body:is([data-section=team],[data-section=documents]) #app .crm-content :is(.page-title h2,.view-description){display:none}
+body:is([data-section=team],[data-section=documents]) #app .crm-content .page-title {display:block;margin:20px 0 12px}
+body:is([data-section=team],[data-section=documents]) #app .crm-content .page-title button,
+#detail:is([data-route=person],[data-route=invite-person],[data-route=assign],[data-route=new-person],[data-route=edit-person],[data-route=document],[data-route=payment],[data-route=new-document]) button.primary:not(:disabled) {
+  width:100%;max-width:none;border-radius:13px;min-height:54px;padding:12px;font-size:17px;font-weight:620;background:var(--button,#007943);color:white;
+}
+body:is([data-section=team],[data-section=documents]) #app .crm-content .search-row {width:100%;max-width:none;display:flex;margin:12px 0}
+body:is([data-section=team],[data-section=documents]) #app .search-row label.search {height:51px;max-width:none;display:flex;flex:1;align-items:center;gap:9px;padding:0 13px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+body:is([data-section=team],[data-section=documents]) #app .search svg {width:22px;height:22px;position:static;transform:none}
+body:is([data-section=team],[data-section=documents]) #app #workspace-search {padding:0;min-width:0;border:0;font-size:16px;color:var(--ink);background:none}
+body[data-section=team] #app .day-search {display:block;margin:0}
+body[data-section=team] #app details.scope-options {position:relative;display:block;width:100%;margin:12px 0}
+body[data-section=team] #app details.scope-options summary {position:static;width:100%;height:auto;min-height:0;display:block;border:0;padding:0;background:none;text-align:left;font-size:14px;font-weight:560;color:var(--ink);cursor:pointer}
+body[data-section=team] #app .scope-options summary strong {margin-top:6px;font-size:16px;font-weight:450;display:flex;align-items:center;justify-content:space-between;padding:11px 13px;background:var(--panel);border:1px solid var(--line);min-height:51px;border-radius:12px}
+body[data-section=team] #app .scope-options summary strong::after {content:'';width:9px;height:9px;flex:none;margin:0 5px 4px;border:solid var(--green);border-width:0 2px 2px 0;transform:rotate(45deg)}
+body[data-section=team] #app .scope-options[open] summary strong {display:none}
+body[data-section=team] #app .scope-options .project-filter {display:block;margin:6px 0 0}
+body[data-section=team] #app .scope-options .modern-select-trigger {min-height:51px;border-radius:12px;font-size:16px}
+body[data-section=documents] #app .scope-options {font-size:14px;color:var(--muted)}
+#app .crm-shell :is(.crew-switch,.team-task-filter,.document-types) {
+  display:flex;width:100%;padding:4px;gap:3px;border-radius:13px;margin:12px 0;background:var(--panel);border:1px solid var(--line);
+}
+#app .crm-shell :is(.crew-switch,.team-task-filter,.document-types) button {
+  flex:auto;min-width:0;padding:6px 2px;min-height:42px;background:transparent;border:0;font-size:clamp(12px,3.6vw,14px);font-weight:530;border-radius:9px;color:var(--ink);
+}
+#app .crm-shell :is(.crew-switch,.team-task-filter,.document-types) button[aria-pressed=true] {
+  background:var(--mint)!important;color:var(--green)!important;font-weight:650;
+}
+html:not([data-theme=dark]) #app .crm-shell :is(.crew-switch,.team-task-filter,.document-types) button[aria-pressed=true] {background:#d9f1e4!important;color:#005934!important}
+#app .crm-shell .team-task-filter[hidden] {display:none}
+#app .team-layout {margin:0;min-width:0}
+#app .team-layout .team-roster:has(.person-row),#app .team-layout .day-card,#app .document-group,#app .team-invitations,
+#detail :is(.member-intro,.member-active,.completed-tasks,.document-project-link,.document-payment-totals,.document-file-section,.payment-history,.document-card-export) {
+  border-radius:16px;border:1px solid var(--line);padding:0 14px;background:var(--panel);box-shadow:none;
+}
+#app .team-layout .team-roster {display:block;min-width:0}
+#app .team-roster .person-row,#app .team-roster .crew-line {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 11px;padding:14px 0;background:none;border:0;border-radius:0;margin:0;
+}
+#app .team-roster .person-row+.person-row,#app .team-roster .crew-line,#app .crew-directory {border-top:1px solid var(--line)}
+#app .team-roster .person-identity {min-width:0;gap:11px;display:flex;padding:0;text-align:left;align-items:center;min-height:46px}
+#app .team-roster .person-identity strong,#detail .member-intro strong {font-size:16px;font-weight:620;line-height:1.34}
+#app .team-roster .person-identity small,#detail .member-intro small {font-size:14px;font-weight:400;color:var(--muted);margin-top:4px;line-height:1.42}
+#app .team-roster .person-identity .avatar,#detail .member-intro .avatar {width:46px;height:46px;min-width:46px;flex:none;border-radius:50%;object-fit:cover}
+#app #work-content .person-row .person-load {grid-column:2;align-items:center}
+#app #work-content .person-row .team-task-count,#app .team-roster .crew-line>span {background:var(--mint);color:var(--green);font-size:14px;font-weight:580;line-height:1.34;min-height:0;padding:5px 9px;border:0;border-radius:20px;white-space:nowrap}
+html:not([data-theme=dark]) #app #work-content .person-row .team-task-count,
+html:not([data-theme=dark]) #app .crew-line>span {color:#00633d;background:#e1f4ea}
+#app #work-content .person-row .person-tasks {grid-column:1;margin:0;justify-content:start}
+#app #work-content .person-tasks button {font-size:14px;min-height:40px}
+#app .crew-links {grid-column:2;justify-content:end}
+#app .crew-links a {width:42px;height:44px}
+#app .person-row>.text-button {grid-column:1/-1}
+#app .team-roster .day-card {margin:12px 0}
+#app .team-roster :is(.day-object,.crew-load summary) {min-height:58px;padding:14px 0}
+#app .team-roster .day-object img {width:64px;height:56px;border-radius:10px}
+#app .team-roster .day-object small,#app .team-invitation-row :is(small,span) {font-size:14px;color:var(--muted)}
+#app .team-roster .day-object strong,#app .team-invitation-row strong {font-size:16px}
+#app .team-roster .crew-directory {display:flex;justify-content:space-between;align-items:center;width:100%;min-height:58px;text-align:left;padding:14px 0;font-size:16px;font-weight:620}
+#app .crew-directory small {display:block;color:var(--muted);font-weight:400;font-size:14px;margin-top:4px}
+#app .team-invitations h2,#app .team-roster h3,#app .documents-collection h3,#detail .member-active h3 {margin:18px 0 9px;font-size:19px;font-weight:650;letter-spacing:-.35px}
+#app .documents-collection {display:block;padding:0;background:none;border:0}
+#app .documents-collection .document-record {display:flex;align-items:center;width:100%;justify-content:space-between;gap:9px;min-height:58px;padding:14px 0;margin:0;border:0;background:none;white-space:normal;color:var(--ink);text-align:left}
+#app .documents-collection .document-record+.document-record {border-top:1px solid var(--line);border-radius:0}
+#app .document-record>span {flex:1;min-width:0;overflow-wrap:anywhere}
+#app .document-record :is(strong,small) {font-size:16px;font-weight:620;line-height:1.34}
+#app .document-record small {margin-top:4px;color:var(--muted);font-size:14px;font-weight:400}
+#app .document-record em {max-width:40%;color:var(--green);font-size:14px;font-style:normal;font-weight:580}
+#app .document-record svg {width:19px;height:19px;color:var(--muted)}
+#app .document-finances {margin:12px 0;padding:0;background:none;border:0}
+#app .document-finances summary {display:block;padding:0}
+#app .document-finances>p {font-size:14px}
+#app .money-overview,#detail .money-overview {background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:0 14px;color:var(--ink);font-size:16px}
+#app .money-overview>strong,#detail .money-overview>strong {display:block;font-size:26px;font-weight:620;color:var(--ink);padding-bottom:14px;letter-spacing:-.8px}
+.money-overview>span {display:block;padding-top:14px;font-size:14px;color:var(--muted)}
+.money-overview>div {border-top:1px solid var(--line);padding-top:14px;font-weight:620}
+.money-overview b {float:right;font-size:14px;color:var(--green)}
+.money-overview progress {height:8px;width:100%;display:block;margin:11px 0 14px}
+#detail .payment-limit {display:none;color:var(--amber,#983c12)}
+#detail #payment-form [name=amount]:out-of-range+.payment-limit {display:block;padding:12px;font-size:14px;line-height:1.4;background:var(--amber-light,#fff1dc);color:var(--amber,#793b09);border-radius:12px}
+#detail:is([data-route=person],[data-route=invite-person],[data-route=assign],[data-route=new-person],[data-route=edit-person],[data-route=document],[data-route=payment],[data-route=new-document]) {background:var(--page);color:var(--ink)}
+#detail:is([data-route=person],[data-route=invite-person],[data-route=assign],[data-route=new-person],[data-route=edit-person],[data-route=document],[data-route=payment],[data-route=new-document]) .detail-body {
+  font-size:16px;line-height:1.34;display:grid;align-content:start;gap:12px;background:var(--page);padding:16px;
+}
+#detail :is(#person-form,#team-invite-form,#payment-form,#document-form,#assign-form) {display:grid;gap:14px;min-width:0}
+#detail :is(#person-form,#team-invite-form,#payment-form,#document-form,#assign-form) label {font-size:14px;font-weight:560;min-width:0;color:var(--ink)}
+#detail :is(#person-form,#team-invite-form,#payment-form,#document-form,#assign-form) :is(input:not([type=hidden]),.modern-select-trigger,textarea) {border-radius:12px;min-height:51px;font-size:16px;font-weight:450;min-width:0;width:100%;background:var(--panel);border-color:var(--line);color:var(--ink);padding:11px 13px}
+#detail :is(#person-form,#team-invite-form,#payment-form,#document-form,#assign-form) input[type=file] {font-size:14px}
+#detail :is(#payment-form,#document-form) .form-pair {grid-template-columns:1fr}
+#detail :is(.member-intro,.completed-tasks,.document-project-link,.document-file-section,.payment-history,.document-card-export) {margin:0;padding:14px}
+#detail .document-project-link {display:flex;gap:11px;align-items:center}
+#detail .document-project-link img {width:64px;height:56px;object-fit:cover;border-radius:10px}
+#detail .document-project-link>span {flex:1;min-width:0}
+#detail .document-project-link strong {font-size:16px}
+#detail .document-project-link small {font-size:14px;color:var(--muted)}
+#detail .document-detail :is(.document-payment-totals,.document-received-note) {display:none}
+#detail .document-payments {border:0;padding:0}
+#detail .document-payments h3 {font-size:18px}
+#detail :is(.person-profile,.person-editor,.document-detail,.document-compose,.document-payment-form,#team-invite-form,#assign-form) :is(.form-note,.member-scope,.member-phone-empty,.member-local-note,.member-task-help,.document-storage-note,.task-copy small,.assignment-current,.document-facts dd,.document-facts dt,p) {font-size:14px;margin:0;line-height:1.42}
+#detail .person-profile .task-copy strong {font-size:16px}
+#detail .member-main-actions {order:1;display:flex;flex-direction:column-reverse;margin:0}
+#detail .member-main-actions .secondary {min-height:48px;border-radius:12px;font-size:16px}
+#detail .member-local-note,#detail .document-storage-note,.people-note,#detail .invite-help {padding:14px;border-radius:16px;background:var(--mint);color:var(--green);font-size:15px}
+#detail .handoff-warning {padding:14px;background:var(--amber-light,#fff1dc);border-radius:14px;color:var(--amber,#793b09)}
+#detail .invite-method .invite-candidate {background:var(--panel);color:var(--ink);padding:14px;border-radius:16px;border-color:var(--line)}
+#detail .invite-method .invite-candidate[aria-pressed=true] {background:var(--mint);border-color:var(--green)}
+@media(max-width:355px) {
+  #app .team-roster .person-row,#app .team-roster .crew-line {gap:6px}
+  #app .team-roster .person-identity {gap:7px}
+  #app .team-roster .person-identity .avatar {min-width:38px;width:38px;height:38px}
+  #app .team-roster .person-identity strong {font-size:15px}
+  #app #work-content .person-row .team-task-count,#app .team-roster .crew-line>span {font-size:12px;padding-inline:7px}
+}
+#app .crew-elsewhere {border-top:1px solid var(--line);padding:10px 0;font-size:14px;color:var(--muted)}
+#app .crew-elsewhere summary {cursor:pointer;padding:10px 0;color:var(--ink)}
+#team-invite-form .invite-method[hidden] {display:none}
+#team-invite-form .invite-modes {display:flex;width:100%;border-radius:13px;border:1px solid var(--line);padding:4px;background:var(--panel)}
+#team-invite-form .invite-modes button {flex:1;min-height:42px;border:0;border-radius:9px;font-size:15px;color:var(--ink);background:none}
+#team-invite-form .invite-modes button[aria-pressed=true] {color:var(--green);background:var(--mint)}
+#team-invite-form .invite-method {border:none;padding:0;gap:14px}
+#team-invite-form .link-notice {border-radius:16px;padding:14px;background:var(--amber-light,#fff1dc);color:var(--amber,#793b09)}
+#team-invite-form .invite-method button {min-height:48px;border-radius:12px;font-size:16px}
+#team-invite-form .invite-name button[type=submit]:disabled {display:none}
+#team-invite-form .invite-method .invite-avatar {width:46px;height:46px;flex-basis:46px}
+#app .crew-directory {border-radius:0}
+#detail:is([data-route=person],[data-route=assign],[data-route=invite-person],[data-route=new-person],[data-route=edit-person],[data-route=document],[data-route=payment],[data-route=new-document]) .detail-heading {
+  display:grid;grid-template-columns:1fr;gap:8px;position:static;align-items:start;height:auto;min-height:0;padding:16px 16px 4px;margin:0;background:var(--page);border:0;
+}
+#detail:is([data-route=person],[data-route=assign],[data-route=invite-person],[data-route=new-person],[data-route=edit-person],[data-route=document],[data-route=payment],[data-route=new-document]) #detail-title {
+  margin:0;line-height:1.12;font-size:27px;font-weight:700;letter-spacing:-.8px;text-align:left;overflow-wrap:anywhere;white-space:normal;
+}
+#detail:is([data-route=person],[data-route=assign],[data-route=invite-person],[data-route=new-person],[data-route=edit-person],[data-route=document],[data-route=payment],[data-route=new-document]) .detail-heading [data-close-panel] {
+  display:flex;align-items:center;width:fit-content;height:auto;min-height:36px;padding:0 4px 0 0;gap:5px;color:var(--green);background:none;font-size:15px;
+}
+#detail:is([data-route=person],[data-route=assign],[data-route=invite-person],[data-route=new-person],[data-route=edit-person],[data-route=document],[data-route=payment],[data-route=new-document]) [data-close-panel]::after {content:"Команда"}
+#detail:is([data-route=document],[data-route=payment],[data-route=new-document]) [data-close-panel]::after {content:"Документы"}
+#detail #payment-form .form-pair,#detail #document-form .form-pair {display:grid;grid-template-columns:minmax(0,1fr)!important}
+#detail .member-task,#detail .person-edit {display:flex;align-items:center;justify-content:space-between;text-align:left;font-size:16px;width:100%;gap:10px;background:none;border:0;border-radius:0;padding:14px 0;min-height:52px;white-space:normal}
+#detail .member-task {display:grid;grid-template-columns:minmax(0,1fr) auto;color:var(--ink);border-top:1px solid var(--line)}
+#detail .member-task small {display:block;font-weight:420;color:var(--muted);margin-top:4px;font-size:14px}
+#detail .member-task progress {width:100%;height:8px;grid-column:1/-1}
+#detail .member-task :is(b,.status),#detail .member-intro b {color:var(--green);font-size:14px;max-width:10ch;text-align:right}
+#detail .member-intro {display:flex;gap:11px;align-items:center}
+#detail .member-intro>div {flex:1;min-width:0}
+#detail .member-intro small {display:block}
+#detail .member-active {padding-bottom:10px}
+#detail .member-scope {padding:0;border:0}
+#detail .completed-tasks>summary {font-size:16px;min-height:28px}
+#detail .person-editor form:has(.selected-photo-preview:not([hidden]) img) .worker-form-photo {display:none}
+#app .document-finances .finance-strip {display:grid;grid-template-columns:1fr;gap:8px;padding:12px 0}#app .finance-strip p {margin:0;font-size:15px}#app .finance-strip p strong {font-size:16px;color:var(--ink)}
+#detail .member-task .status {max-width:112px;white-space:normal;overflow-wrap:normal;text-align:center;font-size:13px;padding:4px 7px}
+#detail .member-task>span:first-child {min-width:0;overflow-wrap:anywhere}
+#detail #team-invite-form .invite-link [data-copy-link] {color:white;background:var(--button,#007943)}
+#detail .document-payment-form .payment-document-name {font-size:16px}
+#detail .document-payment-form .payment-document-name+.form-note {padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+#detail .document-payment-form .payment-document-name+.form-note strong {display:block;color:var(--ink);font-size:26px}
+#detail .person-editor .member-intro {align-items:center}
+#detail .person-editor .member-intro>div {overflow-wrap:anywhere}
+#detail .person-editor .member-intro strong {display:block}
+#detail .person-editor #phone-help {font-size:15px}
+#detail #team-invite-form [hidden] {display:none!important}

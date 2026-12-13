@@ -28,7 +28,7 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
   }
   function fit(coords){
     map.updateSize();
-    if(coords.length)view.fit(ol.extent.boundingExtent(coords),{padding:[88,60,18,60],maxZoom:16});
+    if(coords.length)view.fit(ol.extent.boundingExtent(coords),{padding:[98,72,22,72],maxZoom:16});
   }
   for (const project of projects) {
     const location = locations[project.id];
@@ -107,7 +107,9 @@ export function drawWorkMap(container, projects, locations, editing, onOpen, pre
       if (marker) marker.setPosition(coordinates(point));
       else marker = pin(point);
       editing.form.dataset.point=JSON.stringify(point);
-      editing.form.querySelector('[role=status]').textContent='Точка выбрана';
+      const note=editing.form.querySelector('[role=status]');
+      note.classList.add("caution");
+      note.textContent='Точка выбрана. Проверьте адрес и метку. При вводе адреса метка не перемещается.';
     });
   }
   requestAnimationFrame(()=>{if(activeMap===map)map.updateSize();});

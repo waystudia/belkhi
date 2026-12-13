@@ -22,7 +22,7 @@ function nameOf(select) {
 function visibleOptions(state) {
   const query = normalized(state.query || '').trim();
   return [...state.select.options].map((option, index) => ({ option, index }))
-    .filter(({ option }) => !option.hidden && (!query || normalized(option.label).includes(query)));
+    .filter(({ option }) => !option.hidden && (!query || normalized(option.label+' '+(option.dataset.note||'')).includes(query)));
 }
 function closePicker(restoreFocus = false) {
   const state = active;
@@ -117,6 +117,15 @@ function drawOptions(state) {
     row.disabled = option.disabled || !!option.parentElement?.disabled;
     const text = document.createElement('span');
     text.textContent = option.label;
+    if(option.dataset.note){
+      const icon=state.select.renderOptionIcon?.(option);
+      if(icon)row.append(icon);
+      const note=document.createElement('small');
+      note.textContent=option.dataset.note;
+      text.append(note);
+      row.classList.add("modern-select-person");
+      row.setAttribute('aria-label',option.label+' · '+option.dataset.note);
+    }
     row.append(text);
     if (index === state.select.selectedIndex) row.insertAdjacentHTML('beforeend', check);
     row.addEventListener('pointermove', () => { if (!row.disabled && active === state) {state.activeIndex = index; markActive(state);} });
@@ -188,9 +197,9 @@ function openPicker(state) {
   if (usesPopover) popup.setAttribute('popover', 'manual');
   popup.setAttribute('aria-label', state.label);
   const heading = document.createElement('div'); heading.className = 'modern-select-menu-title'; heading.textContent = state.label; popup.append(heading);
-  if (state.select.options.length > 6) {
+  if (state.select.options.length > 6 || state.select.dataset.searchPrompt) {
     const search = document.createElement('input'); search.type = 'search'; search.className = 'modern-select-search';
-    search.placeholder = 'Найти вариант'; search.setAttribute('aria-label', 'Поиск: ' + state.label);
+    search.placeholder = state.select.dataset.searchPrompt || 'Найти вариант'; search.setAttribute('aria-label', 'Поиск: ' + state.label);
     search.setAttribute('aria-controls', state.id + '-list'); search.setAttribute('autocomplete', 'off');
     search.setAttribute('role', 'combobox'); search.setAttribute('aria-expanded', 'true'); search.setAttribute('aria-autocomplete', 'list');
     search.addEventListener('input', () => {state.query = search.value; drawOptions(state); position(state);});

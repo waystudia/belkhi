@@ -1,7 +1,7 @@
 import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-2';
 import {saveProjectProgress} from './project-cloud.js';
 import {searchTeamCandidates,createTeamInviteLink,inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-link-2';
-import {renderTeamTasks} from './team-tasks.js?v=20261206-team-link-2';
+import {renderTeamTasks} from './team-tasks.js?v=20261213-atlas';
 import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261206-team-link-2';
 import {renderTeamJoin} from './team-join.js';
 import {afterTeamAuth,forgetTeamJoin} from './team-join-intent.js';
@@ -9,11 +9,11 @@ import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profil
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261206-team-link-2';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261213-atlas';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-team-link-2';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-2';
-import {crm,progress} from './crm.js?v=20261206-team-link-2';
+import {crm,progress} from './crm.js?v=20261213-atlas';
 import {catalog} from './catalog.js';
 import {seed} from './demo.js';
 import {api, accountDestination, currentAuth, currentIdentity, isOwner, registrationStep, restoreAuth, watchSession} from './auth.js';
@@ -1225,3 +1225,23 @@ if(document.body.dataset.surface==='admin')restoreAdminNavigation();
 if(document.body.dataset.surface==='app' && !restoreWorkspace()){
   screen.querySelector('[data-current-publication]')?.scrollIntoView({block:'start'});
 }
+
+const worksMenu = document.querySelector("#works-options");
+document.querySelector("#works-menu").addEventListener("click",()=>{
+  document.querySelector("#works-profile").href="#"+activeProfile();
+});
+worksMenu.addEventListener("click",event=>{
+  const control=event.target.closest("button,a");
+  if(!control)return;
+  worksMenu.hidePopover();
+  if(control.id==="works-theme")document.querySelector("#theme-toggle").click();
+  if(control.dataset.mode){
+    const frame=document.querySelector("#crm-workspace");
+    if(frame)frame.contentWindow.postMessage({type:"belkhi-crm-switch",shift:control.dataset.mode==="shift"},location.origin);
+    else location.hash="works";
+  }
+});
+window.addEventListener("message",e=>{
+  if(e.origin===location.origin && e.source===document.querySelector("#crm-workspace")?.contentWindow && e.data?.type==="belkhi-crm-mode")
+    document.querySelector("#works-menu").textContent=e.data.shift?"Моя работа ▾":"Работы ▾";
+});

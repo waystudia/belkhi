@@ -24,20 +24,23 @@ export function requestTeam(type, payload) {
 
 export function invitationForm(projectOptions) {
   return `<form id="team-invite-form">
-    <label>К какому объекту пригласить<select name="projectId" required aria-label="Общий объект">${projectOptions}</select></label>
-    <section class="invite-method">
-      <label>Найти сотрудника в Белхи<input name="search" type="search" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Имя или @ник"></label>
+    <label>Общий объект<select name="projectId" required aria-label="Общий объект">${projectOptions}</select></label>
+    <div class="invite-modes segmented" role="group" aria-label="Способ приглашения">
+      <button type="button" data-mode="name" aria-pressed="true">По имени</button>
+      <button type="button" data-mode="link" aria-pressed="false">По ссылке</button>
+    </div>
+    <section class="invite-method invite-name">
+      <label>Найти сотрудника<input name="search" type="search" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Имя или @ник"></label>
       <div data-search-results class="invite-candidates"></div>
       <p data-search-status class="form-note" role="status"></p>
       <input type="hidden" name="handle">
+      <div class="invite-help"><strong>Что увидит мастер</strong><p>После принятия приглашения ему будут доступны назначенные ему задачи этого объекта.</p></div>
       <button type="submit" class="primary" disabled>Отправить приглашение</button>
-      <p class="form-note">Приглашение появится у сотрудника в колокольчике.</p>
       <p role="alert" data-invite-error class="task-photo-error" hidden></p>
     </section>
-    <section class="invite-method">
-      <h3>Пригласить по ссылке</h3>
-      <p class="form-note">Отправьте ссылку одному сотруднику. Если у него ещё нет аккаунта, он зарегистрируется как специалист и вступит в команду объекта.</p>
-      <button type="button" class="secondary" data-create-link>Создать ссылку</button>
+    <section class="invite-method invite-link">
+      <p class="link-notice" hidden>Передайте ссылку лично одному мастеру. Не публикуйте её в общем чате.</p>
+      <button type="button" class="secondary" data-create-link>Создать ссылку вместо поиска</button>
       <div data-link-result hidden>
         <label>Ссылка для сотрудника<input type="text" readonly data-invite-url></label>
         <button type="button" class="secondary" data-copy-link>Скопировать ссылку</button>
@@ -45,6 +48,7 @@ export function invitationForm(projectOptions) {
       </div>
       <p class="form-note" role="status" data-link-status></p>
     </section>
+    <button type="button" class="primary" data-search-start>Найти сотрудника</button>
   </form>`;
 }
 
@@ -61,6 +65,21 @@ export function bindInvitation(form) {
   let linkVersion = 0;
   let timer;
 
+  const notice = form.querySelector(".link-notice");
+  const modes = form.querySelectorAll("[data-mode]");
+  const startSearch = form.querySelector("[data-search-start]");
+  startSearch.onclick = () => search.focus();
+  function switchMode(mode) {
+    const byLink = mode === "link";
+    modes.forEach(button => button.setAttribute("aria-pressed",String(button.dataset.mode === mode)));
+    form.querySelector(".invite-name").hidden = byLink;
+    startSearch.hidden = byLink || !!search.value.trim() || !linkResult.hidden;
+    createLink.textContent = byLink ? "Создать ссылку" : "Создать ссылку вместо поиска";
+    notice.hidden = !byLink && linkResult.hidden;
+    submit.disabled = byLink || !handle.value;
+  }
+  modes.forEach(button => button.onclick = () => switchMode(button.dataset.mode));
+
   function lookup() {
     const version = ++searchVersion;
     clearTimeout(timer);
@@ -69,6 +88,7 @@ export function bindInvitation(form) {
     submit.disabled = true;
     form.querySelector("[data-invite-error]").hidden = true;
     const query = search.value.trim().replace(/^@/, "");
+    startSearch.hidden = !!query || !linkResult.hidden || form.querySelector(".invite-name").hidden;
     searchStatus.textContent = query ? "Ищем сотрудников…" : "";
     if (!query) return;
     timer = setTimeout(async () => {
@@ -115,7 +135,7 @@ export function bindInvitation(form) {
           submit.disabled = false;
           list.replaceChildren(option);
           option.setAttribute("aria-pressed","true");
-          searchStatus.textContent = "Выбран " + username.textContent;
+          searchStatus.textContent = "Пригласить " + username.textContent + " на объект «" + projectId.selectedOptions[0].textContent + "»?";
           form.querySelector("[data-invite-error]").hidden = true;
         };
         list.append(option);
@@ -130,6 +150,7 @@ export function bindInvitation(form) {
     createLink.hidden = false;
     createLink.disabled = false;
     linkStatus.textContent = "";
+    switchMode(form.querySelector('[data-mode][aria-pressed="true"]').dataset.mode);
     lookup();
   });
   createLink.onclick = async () => {
@@ -143,6 +164,8 @@ export function bindInvitation(form) {
       linkStatus.textContent = result.error || "Не удалось создать ссылку. Попробуйте ещё раз.";
       return;
     }
+    startSearch.hidden = true;
+    notice.hidden = false;
     output.value = result.url;
     createLink.hidden = true;
     linkResult.hidden = false;

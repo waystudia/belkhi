@@ -1,0 +1,44 @@
+#works-menu {display:none}
+body[data-surface=app]:has(#crm-workspace) #works-menu {
+  display:flex;align-items:center;position:absolute;right:12px;top:50%;transform:translateY(-50%);background:transparent;color:var(--ink);font-size:15px;font-weight:600;border:0;padding:8px;min-height:44px
+}
+body:has(#crm-workspace) header>.head>:is(#theme-toggle,#workspace-saved,#install-app){display:none!important}
+#works-options{position:fixed;inset:62px 12px auto auto;margin:0;background:var(--panel,#fff);color:var(--ink);padding:8px;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 36px #12251f24;max-height:78dvh}
+#works-options :is(button,a){display:block;text-align:left;font-size:16px;padding:12px;width:100%;background:none;border:0;color:inherit;text-decoration:none}
+#works-options :is(button,a):hover{background:var(--mint)}
+#works-options hr{border:0;border-top:1px solid var(--line)}
+@media(max-width:799px){
+ body[data-surface=app]:has(#crm-workspace) #bottom-nav{display:none}
+ body[data-surface=app]:has(#crm-workspace){--workspace-bottom:0px;padding-bottom:0}
+ body[data-surface=app] #crm-workspace{height:calc(100dvh - var(--workspace-header))}
+}
+body[data-surface=app]:has(#crm-workspace) header .head #theme-toggle{display:inline-grid!important;margin-right:116px}
+body[data-surface=app]:has(#crm-workspace) header .head #theme-toggle svg{width:20px;height:20px}
+body:has(#crm-workspace) #works-menu{min-width:0}
+body:has(#crm-workspace) #works-theme{display:none}
+body:has(main .shared-work),body:has(main .team-assigned-work){background:var(--page,#f3f5f6)}
+body:not([data-theme]) main:has(.shared-work),main:has(.team-assigned-work){background:var(--page,#f3f5f6)}
+#screen:has(.shared-work,.team-assigned-work){font-size:16px;max-width:700px;margin-inline:auto;padding-inline:16px}
+#screen:has(.shared-work,.team-assigned-work) h1{font-size:24px;letter-spacing:-.7px}
+#screen :is(.shared-work,.team-assigned-work){font-size:16px;line-height:1.4;overflow-wrap:anywhere;color:var(--ink)}
+#screen :is(.shared-work,.team-assigned-work) :is(.fold,.crm-overview,.crm-next,.team-task-feedback:not(:empty)){padding:0 14px;background:var(--panel,#fff);border:1px solid var(--line);border-radius:16px;margin:12px 0}
+#screen :is(.shared-work,.team-assigned-work) .fold .fold{padding:0;margin:0;border:0;border-radius:0;border-top:1px solid var(--line)}
+#screen :is(.shared-work,.team-assigned-work) summary{padding:16px 24px 16px 0;font-size:17px;letter-spacing:-.2px;font-weight:630;position:relative}
+#screen :is(.shared-work,.team-assigned-work) summary small{display:block;margin-top:5px;font-size:14px;line-height:1.42;font-weight:450;color:var(--muted)}
+#screen :is(.shared-work,.team-assigned-work) .fold[open]>div{padding:0 0 14px}
+#screen :is(.shared-work,.team-assigned-work) :is(form,label){display:grid;gap:8px;min-width:0;font-size:15px}
+#screen :is(.shared-work,.team-assigned-work) form{gap:14px}
+#screen :is(.shared-work,.team-assigned-work) :is(input:not([type=checkbox]),textarea,.modern-select-trigger){width:100%;max-width:100%;min-width:0;min-height:51px;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+#screen :is(.shared-work,.team-assigned-work) :is(button.primary,button.secondary){width:100%;min-height:54px;font-size:17px;font-weight:620;border-radius:13px;background:var(--button,#007943);color:#fff}
+#screen :is(.shared-work,.team-assigned-work) :is(.crm-overview,.crm-next,.team-task-feedback:not(:empty)){padding:14px;display:grid;gap:10px}
+#screen :is(.shared-work,.team-assigned-work) progress{height:8px;width:100%;accent-color:#008347;border-radius:9px;overflow:hidden}
+#screen .shared-work .crm-cover{width:64px;height:56px;border-radius:10px;object-fit:cover}
+#screen .shared-work .crm-project-cover{display:flex;align-items:center;gap:13px;min-height:56px;margin:0}
+#screen .shared-work .crm-project-cover:empty{display:none}
+#screen .shared-work .crm-next strong{font-size:19px}
+#screen .shared-work .moderation-danger{min-height:44px;color:var(--crm-overdue,#ad312a);font-size:15px}
+#screen .shared-work h3{font-size:19px;letter-spacing:-.3px}
+#screen .team-assigned-work .team-task-feedback:empty{display:none}
+#screen .team-assigned-work .form-note,#screen .team-assigned-work .team-task-feedback:not(:empty){background:var(--mint);padding:14px;border-radius:14px;color:var(--ink);font-size:15px}
+#screen .team-assigned-work .shift-remaining{font-size:26px;font-weight:640;display:block}
+#screen .team-assigned-work .team-task-stage{font-size:15px;margin:0;color:var(--muted)}

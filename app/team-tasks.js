@@ -13,13 +13,23 @@ export function renderTeamTasks(initialProject,{show,esc,link,notice,focusTask='
   function taskHTML(task){
     const remainder=Number(task.target||0)-Number(task.count||0);
     const status=task.done?'Выполнено':task.type==='Количество'&&task.count>0?'В работе':'К выполнению';
-    const report=task.done?'<p class="team-task-complete">Задача выполнена.</p>':`<form data-team-report="${esc(task.id)}">${task.type==='Количество'?`<label>Сколько выполнили сейчас, ${esc(task.unit)}<input name="amount" type="number" inputmode="numeric" min="1" max="${remainder}" step="1" required><small>Осталось: ${remainder} ${esc(task.unit)}</small></label>`:''}<label>${task.type==='Текст'?'Отчёт о выполненной работе':'Комментарий · по желанию'}<textarea name="note" rows="3" maxlength="1000" ${task.type==='Текст'?'required':''}></textarea></label><label>Фото результата ${task.type==='Фото'?'· обязательно':'· по желанию'}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" ${task.type==='Фото'?'required':''}></label><p class="team-task-error" role="alert" hidden></p><button class="primary" type="submit" ${pending.has(task.id)?'disabled':''}>${task.type==='Количество'?'Записать выполненный объём':'Отправить отчёт и завершить'}</button></form>`;
-    return `<details class="fold team-assigned-task" data-team-task="${esc(task.id)}" ${expanded.has(task.id)?'open':''}><summary><strong>${esc(task.name)}</strong><small>${esc(status)} · ${esc(date(task.due))}</small></summary><div><p class="team-task-stage">Этап: ${esc(task.stage||'Без этапа')}</p>${task.type==='Количество'?`<p>Выполнено: <strong>${Number(task.count||0)} / ${Number(task.target)} ${esc(task.unit)}</strong></p><progress aria-label="Выполненный объём" max="${task.target}" value="${task.count||0}"></progress>`:''}${report}</div></details>`;
+    const report=task.done?'<p class="team-task-complete">Задача выполнена.</p>':`<form data-team-report="${esc(task.id)}">${task.type==='Количество'?`<label>Сделано за эту смену, ${esc(task.unit)}<input name="amount" type="number" inputmode="numeric" min="1" max="${remainder}" step="1" required><small data-balance aria-live="polite">Введите от 1 до ${remainder}</small></label>`:''}<label>${task.type==='Текст'?'Отчёт о выполненной работе':'Комментарий · по желанию'}<textarea name="note" rows="3" maxlength="1000" ${task.type==='Текст'?'required':''}></textarea></label><label>Фото результата ${task.type==='Фото'?'· обязательно':'· по желанию'}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" ${task.type==='Фото'?'required':''}></label><p class="team-task-error" role="alert" hidden></p><button class="primary" type="submit" ${pending.has(task.id)?'disabled':''}>${task.type==='Количество'?'Записать выполненный объём':'Отправить отчёт и завершить'}</button></form>`;
+    return `<details class="fold team-assigned-task" data-team-task="${esc(task.id)}" ${expanded.has(task.id)?'open':''}><summary><strong>${esc(task.name)}</strong><small>${esc(status)} · ${esc(date(task.due))}</small></summary><div><p class="team-task-stage">Этап: ${esc(task.stage||'Без этапа')}</p>${task.type==='Количество'?`<p>Выполнено: <strong>${Number(task.count||0)} / ${Number(task.target)} ${esc(task.unit)}</strong></p><progress aria-label="Выполненный объём" max="${Number(task.target)}" value="${Number(task.count||0)}"></progress>${task.done?'':`<p><strong class="shift-remaining">${remainder} ${esc(task.unit)}</strong>Осталось выполнить</p>`}`:''}${report}</div></details>`;
   }
   function draw(){
     show(null,project.title||'Мои задачи на объекте',`<section class="team-assigned-work"><p class="team-task-feedback" role="status">${esc(feedback)}</p><p class="form-note">Ваши задачи на этом объекте. Отчёт увидят руководитель работ и заказчик.</p>${tasks().length?tasks().map(taskHTML).join(''):'<p class="muted">Вам пока не назначили задачи. Они появятся здесь после назначения руководителем.</p>'}${link('works','Все мои работы','btn secondary')}</section>`,'works');
     for(const fold of document.querySelectorAll('[data-team-task]'))fold.addEventListener('toggle',()=>{if(fold.open)expanded.add(fold.dataset.teamTask);else expanded.delete(fold.dataset.teamTask);});
-    for(const form of document.querySelectorAll('[data-team-report]'))form.onsubmit=event=>submit(event,form);
+    for(const form of document.querySelectorAll('[data-team-report]')){
+      form.onsubmit=event=>submit(event,form);
+      const amount=form.elements.amount;
+      if(amount)amount.oninput=()=>{
+        const task=tasks().find(t=>t.id===form.dataset.teamReport);
+        const balance=form.querySelector('[data-balance]');
+        balance.textContent=amount.validity.valid
+          ? 'Останется '+(Number(amount.max)-amount.valueAsNumber)+' '+task.unit
+          : 'Введите от 1 до '+amount.max;
+      };
+    }
   }
   async function submit(event,form){
     event.preventDefault();const taskId=form.dataset.teamReport;
