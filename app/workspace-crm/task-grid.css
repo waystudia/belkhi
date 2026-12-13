@@ -408,3 +408,10 @@ body:is([data-section=tasks],[data-section=team]) .crm-content .page-title butto
   #detail .project-progress b {width:34px;height:34px}
 }
 #detail .keep-tabs>.project-panel {align-self:start}
+#detail .project-metrics .project-due {background:var(--mint);color:var(--green);min-height:44px}
+#detail .project-due span {color:inherit;font-weight:600}
+#project-deadline[hidden] {display:none}
+#project-deadline {grid-column:1/-1;margin-top:8px;gap:8px}
+#project-deadline input {min-width:0;width:100%;font-size:16px}
+#project-deadline>div {display:flex;justify-content:flex-end;align-items:center;gap:4px;flex-wrap:wrap}
+#detail #project-deadline button {font-size:12px;padding:6px;min-height:40px}

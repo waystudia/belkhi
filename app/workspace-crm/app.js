@@ -1237,9 +1237,16 @@ function projectPanel(item) {
       <button class="text-button" data-address="${esc(item.id)}">${icon("map")}${esc(state.locations?.[item.id]?.address || item.place || "Указать адрес на карте")}</button>
       <strong>${esc(item.phase || "План работ")}</strong>
       <div class="project-metrics">
-        <span>${icon("calendar")}${item.due ? fullDate(item.due) : "Срок не задан"}</span>
+        <button type="button" class="project-due" aria-expanded="false" aria-controls="project-deadline" aria-label="${item.due ? "Изменить срок объекта, " + fullDate(item.due) : "Задать срок объекта"}">${icon("calendar")}<span>${item.due ? fullDate(item.due) : "Задать срок"}</span></button>
         <div class="project-progress"><b style="--done:${percent}%">${percent}%</b>${tasks.length ? "Выполнено " + done + " из " + tasks.length + (tasks.length === 1 ? " задачи" : " задач") : "Нет задач"}</div>
       </div>
+      <form hidden id="project-deadline" data-id="${esc(item.id)}">
+        <label>Срок завершения объекта<input type="date" name="due" required value="${validDue(item.due) || ""}"></label>
+        <div>${item.due ? '<button class="text-button" type="button" data-clear-deadline>Убрать срок</button>' : ''}
+          <button type="button" class="text-button" data-cancel-deadline>Отмена</button>
+          <button type="submit" class="primary">Сохранить</button>
+        </div>
+      </form>
     </section>
     <div class="detail-tabs project-tabs" role="group" aria-label="Сведения об объекте">${tabs.map(([id,label,count]) => `<button type="button" data-project-tab-choice="${id}" data-id="${esc(item.id)}" aria-pressed="${tab === id}">${label}<span>${count}</span></button>`).join("")}</div>
     <section class="project-panel">${tab==='tasks'? `<details class="project-guide"><summary>${icon("book")} Справочник</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div><div class="project-actions">${primary("Добавить задачу","new-task")}</div></section>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
@@ -1507,6 +1514,25 @@ document.addEventListener("click", (event) => {
     return;
   }
   if(button.dataset.address){openPanel('address',button.dataset.address,button);return;}
+  if (button.hasAttribute("data-clear-deadline")) {
+    saveProjectDeadline(button.form, "");
+    return;
+  }
+  if (button.matches(".project-due, [data-cancel-deadline]")) {
+    const form = detail.querySelector("#project-deadline");
+    const trigger = detail.querySelector(".project-due");
+    form.hidden = !form.hidden;
+    trigger.setAttribute("aria-expanded", String(!form.hidden));
+    if (form.hidden) {
+      form.reset();
+      trigger.focus({preventScroll:true});
+    } else {
+      const field = form.elements.due;
+      field.focus({preventScroll:true});
+      try { field.showPicker?.(); } catch { /* The date field stays available. */ }
+    }
+    return;
+  }
   if (button.dataset.projectTabChoice) {
     const tabs = button.closest(".project-tabs");
     const pinned = tabs.getBoundingClientRect().top <= detail.querySelector(".detail-heading").getBoundingClientRect().bottom + 1;
@@ -1610,6 +1636,18 @@ document.addEventListener("click", (event) => {
     location.reload();
   }
 });
+function saveProjectDeadline(form, due) {
+  const item = project(form.dataset.id);
+  if (!item || item.cloud) return;
+  if (due === null) return notify("Проверьте дату.");
+  const previous = item.due;
+  item.due = due;
+  if (!saveState()) { item.due = previous; return; }
+  renderContent();
+  paintPanel();
+  detail.querySelector(".project-due").focus({preventScroll:true});
+  notify(!due ? "Срок объекта убран." : "Срок объекта сохранён.");
+}
 function appendPlanTasks(projectId,plan) {
   for (const stage of plan) for (const task of stage.tasks) {
     state.tasks.push({...task,project:projectId,stage:stage.name,status:"planned",note:"",time:""});
@@ -1618,6 +1656,10 @@ function appendPlanTasks(projectId,plan) {
 document.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
+  if (form.id === "project-deadline") {
+    saveProjectDeadline(form, validDue(form.elements.due.value));
+    return;
+  }
   if(form.dataset.saving === "1" || !form.reportValidity())return;
   const data = Object.fromEntries(new FormData(form));
   if (form.matches(".quick-date")) {
