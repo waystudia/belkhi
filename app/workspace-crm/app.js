@@ -1272,7 +1272,19 @@ document.addEventListener("change",event=>syncDocumentFields(event.target.form))
 function newDocumentForm() {
   return panelHeader("Добавить документ") + `<div class="detail-body document-compose"><form id="document-form"><p class="form-note">Выберите объект и сохраните документ. Файл можно приложить по желанию.</p><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа"><option>Договор</option><option>Акт</option><option>Смета</option></select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Можно оставить 0, если сумма ещё не согласована.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">Карточка и файл останутся в этом браузере. Это не отправка заказчику и не подписание документа.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
 }
+function measureProject() {
+  const intro = detail.querySelector(".project-detail-intro");
+  if (!intro) return;
+  const heading = detail.querySelector(".detail-heading");
+  detail.style.setProperty("--project-heading", heading.offsetHeight + "px");
+  const gap = parseFloat(getComputedStyle(intro.parentElement).rowGap);
+  const pinAt = intro.getBoundingClientRect().bottom + gap - heading.getBoundingClientRect().bottom + detail.scrollTop;
+  detail.style.setProperty("--pinned-height", detail.clientHeight - heading.offsetHeight + pinAt + "px");
+  return pinAt;
+}
+const projectSize = new ResizeObserver(measureProject);
 function paintPanel() {
+  projectSize.disconnect();
   releaseMap();
   revokeAttachmentURLs();
   const [route, param = ""] = location.hash.slice(1).split("=");
@@ -1372,6 +1384,12 @@ function paintPanel() {
     if (inviteForm) bindInvitation(inviteForm);
     if (!detail.open) detail.showModal();
     else detail.querySelector("#detail-title").focus({ preventScroll: true });
+    if (detail.querySelector(".project-detail-intro")) {
+      measureProject();
+      projectSize.observe(detail);
+      projectSize.observe(detail.querySelector(".detail-heading"));
+      projectSize.observe(detail.querySelector(".project-detail-intro"));
+    }
     const map=detail.querySelector('.work-map');
     if(map)drawWorkMap(map,route==='address'?[project(id)]:mappedProjects,locations,route==='address'?{id,form:detail.querySelector('form')}:null,id=>openPanel('project',id),mapPreview);
     detail.querySelector("[data-delete-cancel]")?.focus({preventScroll:true});
@@ -1490,6 +1508,9 @@ document.addEventListener("click", (event) => {
   }
   if(button.dataset.address){openPanel('address',button.dataset.address,button);return;}
   if (button.dataset.projectTabChoice) {
+    const tabs = button.closest(".project-tabs");
+    const pinned = tabs.getBoundingClientRect().top <= detail.querySelector(".detail-heading").getBoundingClientRect().bottom + 1;
+    const previousScroll = detail.scrollTop;
     history.replaceState(
       history.state,
       "",
@@ -1499,6 +1520,10 @@ document.addEventListener("click", (event) => {
         button.dataset.projectTabChoice,
     );
     paintPanel();
+    const workspace = detail.querySelector(".project-workspace");
+    if (pinned) workspace.classList.add("keep-tabs");
+    detail.scrollTop = pinned ? measureProject() : previousScroll;
+    workspace.querySelector('[aria-pressed="true"][data-project-tab-choice]').focus({preventScroll:true});
     return;
   }
   if (button.dataset.task) {

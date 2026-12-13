@@ -365,3 +365,39 @@ body:is([data-section=tasks],[data-section=team]) .crm-content .page-title butto
 .crew-load summary:after {content:"";margin-left:auto;width:8px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
 .crew-load[open] summary:after {transform:rotate(225deg)}
 .crew-line progress {width:calc(100% - 50px);margin-left:50px;height:8px}
+
+/* Внутри объекта заголовок может занимать несколько строк. */
+#detail .project-panel :is(button,summary,input,select,textarea) {scroll-margin-top:calc(var(--project-heading, 48px) + 54px)}
+#detail[data-route=project] .detail-heading {position:sticky;top:0;z-index:4;background:var(--panel,#fff)}
+#detail .project-workspace>.project-tabs {
+  position:sticky;top:var(--project-heading,48px);z-index:3;
+  box-shadow:0 2px 5px #12251f0d,0 0 0 4px var(--page,#f3f5f7)
+}
+#detail .project-tabs>button {min-height:44px}
+#detail .project-tabs>button[aria-pressed=true] {font-weight:700;border-bottom:2px solid var(--green)}
+#detail .project-workspace.keep-tabs {min-height:var(--pinned-height);grid-template-rows:auto auto 1fr}
+@media(max-width:799px) {
+  html {-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  #app .crm-nav {position:sticky;top:0;z-index:5}
+  #app .crm-heading {min-height:42px;padding-block:4px}
+  #app .crm-heading h1 {font-size:18px}
+  #app .crm-content {padding-block:10px 16px}
+  #app .page-title h2,#app .crew-title {font-size:17px;line-height:1.2}
+  #app .view-description {margin:4px 0 8px;line-height:1.35}
+  #app .object-heading strong,#app .day-card .day-object {font-size:14px}
+  #app .crew-stats b {font-size:18px}
+  #app #work-content .demo-worker .person-identity strong {font-size:14px}
+  #app .crew-title {margin-bottom:8px}
+  #detail .detail-heading {padding:2px 8px;min-height:46px}
+  #detail .detail-heading h2 {font-size:16px;line-height:1.25}
+  #detail .detail-body .task-title {font-size:16px}
+  #detail .project-workspace {gap:8px;padding:8px}
+  #detail .project-workspace .project-detail-intro {grid-template-columns:60px minmax(0,1fr);gap:2px 10px;padding:8px}
+  #detail .project-detail-intro>:is(img,.object-placeholder) {grid-row:1/3;align-self:center;width:60px;min-width:0;height:60px}
+  #detail .project-detail-intro>[data-address] {grid-column:2;min-height:32px}
+  #detail .project-detail-intro>strong {grid-column:2;font-size:14px}
+  #detail .project-detail-intro .project-metrics {grid-column:1/-1;margin-top:5px;gap:6px}
+  #detail .project-metrics>* {padding:4px;gap:5px}
+  #detail .project-progress b {width:34px;height:34px}
+}
+#detail .keep-tabs>.project-panel {align-self:start}
