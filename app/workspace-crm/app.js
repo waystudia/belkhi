@@ -1224,7 +1224,7 @@ function projectPanel(item) {
   if (tab === "tasks") content = projectStages(item,tasks);
   if (tab === "people") content = workers.map(id => `<button class="person-detail-row" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(person(id)?.name || "Работник")}</strong><small>${esc(person(id)?.role || "")} · ${taskCount(tasks.filter(task => task.assignee === id && task.status !== "done").length)} в работе</small></span></button>`).join("") || '<div class="project-plan-empty"><h3>Исполнители пока не назначены</h3><p>Откройте задачу и выберите, кто её выполняет.</p></div>';
   if (tab === "photos") content = '<div class="project-gallery">' + (photos.map(task => `<button data-task="${esc(task.id)}">${taskPhoto(task)}<span>${esc(task.name)}</span></button>`).join("") || empty("Фотографии появятся здесь после добавления фотоотчётов к задачам.")) + '</div>';
-  if (tab === "documents") content = documents.map(doc => `<button class="attention-row project-document-row" data-document="${esc(doc.id)}">${icon("file")}<span><strong>${esc(doc.name)}</strong><small>${esc(doc.kind)} · ${doc.status === "waiting" ? "Ожидается получение" : "Получен"}</small></span><span>Открыть</span></button>`).join("") + '<button type="button" class="secondary project-add-document" data-action="new-document">Добавить документ</button>' + '<p class="form-note">Документы и оплаты этого объекта хранятся в этом браузере.</p>';
+  if (tab === "documents") content = documents.map(doc => `<button class="attention-row project-document-row" data-document="${esc(doc.id)}">${icon("file")}<span><strong>${esc(doc.name)}</strong><small>${esc(doc.kind)} · ${doc.status === "waiting" ? "Ожидается получение" : "Получен"}</small></span><span>Открыть</span></button>`).join("") + expensePanel(item);
   const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
   const settings = `<button class="icon-button" aria-label="Настройки объекта" popovertarget="project-options">${icon("more")}</button>
     <div id="project-options" popover>
@@ -1250,6 +1250,27 @@ function projectPanel(item) {
     </section>
     <div class="detail-tabs project-tabs" role="group" aria-label="Сведения об объекте">${tabs.map(([id,label,count]) => `<button type="button" data-project-tab-choice="${id}" data-id="${esc(item.id)}" aria-pressed="${tab === id}">${label}<span>${count}</span></button>`).join("")}</div>
     <section class="project-panel">${tab==='tasks'? `<details class="project-guide"><summary>${icon("book")} Справочник</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div><div class="project-actions">${primary("Добавить задачу","new-task")}</div></section>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
+}
+function expensePanel(item) {
+  const rows = item.expenses || [];
+  const total = rows.reduce((sum, row) => sum + row.cents, 0);
+  return `<div class="expense-panel">
+    <button type="button" class="secondary project-add-document" data-action="new-document">Добавить документ</button>
+    <details class="expense-add"><summary>＋ Добавить расход</summary>
+      <form id="expense-form" data-id="${esc(item.id)}">
+        <label>Назначение<input name="purpose" required maxlength="120" placeholder="Например, доставка песка"></label>
+        <label>Сумма, ₽<input name="amount" required inputmode="decimal" placeholder="0,00" maxlength="14"></label>
+        ${inputFile("Фото · по желанию","photo","image/jpeg,image/png,image/webp")}
+        <button type="submit" class="primary">Сохранить расход</button>
+      </form>
+    </details>
+    ${rows.length ? `<div class="expense-row"><strong>Расходы</strong><b>${money(total/100)}</b></div>` : ""}
+    ${rows.map(row => `<div class="expense-row"><span>${esc(row.purpose)}<small>${esc(row.date)}</small></span>
+      <b>${money(row.cents/100)}</b>
+      ${row.photo ? `<details><summary>Фото расхода</summary><img alt="Фото расхода" loading="lazy" src="${esc(storedAttachmentURL(row.photo))}"></details>` : ""}
+    </div>`).join("")}
+    <p class="form-note">Документы, оплаты и расходы хранятся в этом браузере.</p>
+  </div>`;
 }
 function documentPanel(doc) {
   const item = project(doc.project), contract = doc.kind === "Договор";
@@ -1277,7 +1298,7 @@ function syncDocumentFields(form) {
 }
 document.addEventListener("change",event=>syncDocumentFields(event.target.form));
 function newDocumentForm() {
-  return panelHeader("Добавить документ") + `<div class="detail-body document-compose"><form id="document-form"><p class="form-note">Выберите объект и сохраните документ. Файл можно приложить по желанию.</p><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа"><option>Договор</option><option>Акт</option><option>Смета</option></select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Можно оставить 0, если сумма ещё не согласована.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">Карточка и файл останутся в этом браузере. Это не отправка заказчику и не подписание документа.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
+  return panelHeader("Добавить документ") + `<div class="detail-body document-compose"><form id="document-form"><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа"><option>Договор</option><option>Акт</option><option>Смета</option></select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Если сумма неизвестна, оставьте 0.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">Карточка и файл останутся в этом браузере. Это не отправка заказчику и не подписание документа.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
 }
 function measureProject() {
   const intro = detail.querySelector(".project-detail-intro");
@@ -2325,6 +2346,24 @@ function formStillActive(form) {
   return form.isConnected && form.dataset.submitRoute === location.hash;
 }
 async function extraSubmit(form, data) {
+    if (form.id === "expense-form") {
+      const item = project(form.dataset.id);
+      if (!item || item.cloud) throw Error("Объект недоступен.");
+      const purpose = data.purpose.trim();
+      const amount = data.amount.trim().replace(/\s/g, "").replace(",", ".");
+      if (!purpose) throw Error("Укажите назначение расхода.");
+      if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0)
+        throw Error("Введите сумму больше нуля с точностью до копейки.");
+      const photo = await readFile(form.elements.photo.files[0], true);
+      if (!formStillActive(form)) return true;
+      const rows = item.expenses ||= [];
+      rows.unshift({purpose, cents:Math.round(Number(amount)*100), photo, date:crmToday().split("-").reverse().join(".")});
+      if (!saveState()) { rows.shift(); return true; }
+      form.closest(".expense-panel").outerHTML = expensePanel(item);
+      detail.querySelector(".expense-row").scrollIntoView({block:"nearest"});
+      notify("Расход сохранён.");
+      return true;
+    }
     if(form.id === "team-invite-form") {
       const handle=String(data.handle || "").trim().replace(/^@/,"").toLowerCase(), projectId=data.projectId;
       if(!canInviteTeam || !state.projects.some(item=>item.cloud && item.canInviteTeam && item.id===projectId))throw Error("Выберите доступный общий объект.");

@@ -415,3 +415,20 @@ body:is([data-section=tasks],[data-section=team]) .crm-content .page-title butto
 #project-deadline input {min-width:0;width:100%;font-size:16px}
 #project-deadline>div {display:flex;justify-content:flex-end;align-items:center;gap:4px;flex-wrap:wrap}
 #detail #project-deadline button {font-size:12px;padding:6px;min-height:40px}
+
+#document-form .form-pair {align-items:start}
+#document-form .form-pair label {align-content:start}
+#document-form .form-pair input {height:42px}
+#document-form [data-contract-amount][hidden] {display:none}
+#document-form .form-pair:has([data-contract-amount][hidden]) {grid-template-columns:1fr}
+#detail :is(#document-form,#expense-form) input[type=file] {font-size:12px;padding:7px;overflow:hidden}
+#detail :is(#document-form,#expense-form) input[type=file]::file-selector-button {font:inherit;padding:6px;border:0;border-radius:6px;background:var(--mint);color:var(--green)}
+.expense-panel {display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.expense-add>summary {list-style:none;text-align:center;cursor:pointer;background:var(--button,#007943);color:white;font-size:14px;font-weight:650;padding:12px;border-radius:10px}
+.expense-add[open]>summary {color:var(--green);background:var(--mint)}
+#expense-form {padding-block:10px;min-width:0}
+.expense-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;font-size:13px;border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
+.expense-row small {display:block;color:var(--muted)}
+.expense-row details {grid-column:1/-1;color:var(--green)}
+.expense-row img {width:100%;border-radius:8px}
+#detail .project-panel:has(.expense-panel) .project-actions {display:none}
