@@ -161,24 +161,24 @@
 [data-theme=dark] #detail .project-stage>header {background:transparent!important}
 
 /* Daily plan */
-body:is([data-section=day],[data-section=tasks]) .crm-content {
+body:is([data-section=day],[data-section=tasks],[data-section=team]) .crm-content {
   --surface:#fff;
   background:#f3f5f7;
   min-height:100%;
 }
-[data-theme=dark] body:is([data-section=day],[data-section=tasks]) .crm-content {--surface:var(--panel);background:var(--page)}
+[data-theme=dark] body:is([data-section=day],[data-section=tasks],[data-section=team]) .crm-content {--surface:var(--panel);background:var(--page)}
 .day-search {position:relative;margin-bottom:10px}
-body:is([data-section=day],[data-section=tasks]) .crm-content .search-row {display:flex;margin:0 48px 0 0;width:auto}
-body:is([data-section=day],[data-section=tasks]) .search-row .search {width:100%;max-width:none;height:40px;background:var(--surface)}
-body:is([data-section=day],[data-section=tasks]) .scope-options {margin:0}
-body:is([data-section=day],[data-section=tasks]) .scope-options summary {
+body:is([data-section=day],[data-section=tasks],[data-section=team]) .crm-content .search-row {display:flex;margin:0 48px 0 0;width:auto}
+body:is([data-section=day],[data-section=tasks],[data-section=team]) .search-row .search {width:100%;max-width:none;height:40px;background:var(--surface)}
+body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-options {margin:0}
+body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-options summary {
   display:flex;align-items:center;justify-content:center;list-style:none;
   width:40px;height:40px;margin-left:auto;background:var(--surface);
   border:1px solid var(--line);border-radius:9px;color:var(--ink);
 }
-body:is([data-section=day],[data-section=tasks]) .scope-options summary::-webkit-details-marker {display:none}
-body:is([data-section=day],[data-section=tasks]) .scope-options[open] summary {color:var(--green)}
-body:is([data-section=day],[data-section=tasks]) .scope-options .project-filter {margin-top:8px;width:100%}
+body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-options summary::-webkit-details-marker {display:none}
+body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-options[open] summary {color:var(--green)}
+body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-options .project-filter {margin-top:8px;width:100%}
 #work-content .day-switch {margin-bottom:10px;background:var(--surface);border-radius:10px}
 :is(.day-plan,.tasks-list,.crm-content) .day-card {
   padding:10px;margin-bottom:10px;background:var(--surface);color:var(--ink);
@@ -210,8 +210,8 @@ body:is([data-section=day],[data-section=tasks]) .scope-options .project-filter 
 :is(.day-plan,.tasks-list) .schedule-row .status {font-size:10px;padding:4px 5px;max-width:36%;white-space:normal;overflow-wrap:anywhere}
 :is(.day-plan,.tasks-list,.crm-content) .day-card button:is(.day-object,.schedule-row):hover {background:var(--mint)}
 .day-plan .day-inline-create {width:100%;min-height:44px;font-size:14px;border-radius:10px}
-body:is([data-section=day],[data-section=tasks]) .scope-options summary {position:absolute;top:0;right:0}
-body:is([data-section=day],[data-section=tasks]) .scope-options summary i {position:absolute;right:5px;top:5px;border-radius:50%;width:7px;height:7px;background:var(--green)}
+body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-options summary {position:absolute;top:0;right:0}
+body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-options summary i {position:absolute;right:5px;top:5px;border-radius:50%;width:7px;height:7px;background:var(--green)}
 #work-content .day-calendar .week-strip [aria-pressed=true] {
   background:#007841!important;border-color:#007841!important;color:white!important;
 }
@@ -263,8 +263,8 @@ body:is([data-section=day],[data-section=tasks]) .scope-options summary i {posit
   font-size:10px;font-weight:700;line-height:1;pointer-events:none;
 }
 
-body[data-section=tasks] .crm-content :is(.view-description,.page-title h2) {display:none}
-body[data-section=tasks] .crm-content .page-title {display:flex;margin:14px 0}
+body:is([data-section=tasks],[data-section=team]) .crm-content :is(.view-description,.page-title h2) {display:none}
+body:is([data-section=tasks],[data-section=team]) .crm-content .page-title {display:flex;margin:14px 0}
 body[data-section=tasks] .page-title button {width:100%;min-height:44px;border-radius:10px;font-size:14px}
 #work-content .task-switch {display:flex;width:100%;background:var(--surface);margin-bottom:12px;border-radius:10px}
 #work-content .task-switch button {flex:1;min-height:38px;font-size:13px}
@@ -303,6 +303,33 @@ body[data-section=tasks] .page-title button {width:100%;min-height:44px;border-r
 .tasks-list .schedule-row .task-state,.tasks-list .day-task-info {grid-row:1/3}
 .tasks-list .schedule-row .status {max-width:100%;justify-self:end}
 .tasks-list .list-volume {grid-column:3;justify-self:end;margin:0}
-body[data-section=tasks] .crm-content .page-title button.primary {flex:1;max-width:none;min-height:44px;font-size:14px}
+body:is([data-section=tasks],[data-section=team]) .crm-content .page-title button.primary {flex:1;max-width:none;min-height:44px;font-size:14px}
 #work-content .task-group .kanban-task {min-height:0;align-content:center}
 #work-content .task-group .kanban-task>strong {margin:0;min-height:0}
+
+#work-content :is(.crew-switch,.team-task-filter) {display:flex;width:100%;margin:0 0 10px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+#work-content :is(.crew-switch,.team-task-filter) button {flex:1;min-width:0;padding:4px 1px;min-height:36px;font-size:12px;border-radius:7px}
+#work-content .crew-switch [aria-pressed=true] {background:#007841!important;color:white!important}
+#work-content .team-roster {min-width:0}
+#work-content .person-row,.crew-line {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;color:var(--ink)}
+#work-content .person-row {border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--surface)}
+.team-roster .person-identity {display:flex;align-items:center;text-align:left;justify-content:start;padding:0;gap:8px;min-width:0;background:transparent;color:inherit;white-space:normal;overflow-wrap:anywhere}
+.team-roster .person-identity :is(strong,small) {display:block}
+.team-roster .person-identity strong {font-size:14px}
+.team-roster .person-identity small {color:var(--muted);font-size:12px}
+.team-roster .person-identity .avatar {width:38px;height:38px;border-radius:50%;object-fit:cover;flex:none}
+.crew-links {display:flex}
+.crew-links a {display:grid;place-items:center;color:var(--green);width:36px;height:40px}
+#work-content .person-row :is(.person-load,.person-tasks) {grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#work-content .person-tasks:empty {display:none}
+#work-content .person-tasks button {display:flex;gap:6px;padding:0;min-height:28px;align-items:center;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.team-roster .team-task-count {font-size:12px;color:var(--ink)}
+#work-content .team-roster [data-assign] {width:auto;min-height:34px;padding:6px 8px;font-size:11px;color:var(--green)}
+.crew-line {padding:8px 0;border-top:1px solid var(--line);font-size:12px}
+.crew-line progress {grid-column:1/-1;width:100%;height:6px}
+.crew-load summary {font-weight:650;font-size:14px;padding:6px 0;cursor:pointer}
+.crew-stats {display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:12px}
+.crew-stats span+span {border-left:1px solid var(--line)}
+.crew-stats b {display:block;font-size:20px}
+#work-content .person-tasks button {justify-content:flex-start;text-align:left}
+#work-content .person-identity:only-child,#work-content .person-identity:has(+.person-tasks) {grid-column:1/-1}

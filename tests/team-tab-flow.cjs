@@ -17,6 +17,18 @@ async function checkContrast(page, selectors) {
   await p.addInitScript(({key,fixture})=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(fixture));},{key,fixture});await p.goto(base+'workspace-crm/?scope='+scope);await p.locator('[data-view=team]').tap();
   const read=()=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);const close=async()=>{await p.locator('[data-close-panel]').tap();};
   const choose=async(name,label,form='')=>{await p.locator((form?form+' ':'')+'select[name='+name+']').locator('..').locator('.modern-select-trigger').tap();await p.getByRole('option',{name:label,exact:true}).tap();};
+  assert.equal(await p.locator('.crew-links a[href^="tel:"]').getAttribute('href'),'tel:+79991234567');
+  assert.equal(await p.locator('.crew-links a[href^="sms:"]').getAttribute('href'),'sms:+79991234567');
+  await p.locator('[data-team-mode=projects]').tap();
+  assert.equal(await p.locator('.day-card:has([data-project=p1]) .crew-line>span').innerText(),'1 задача');
+  assert.equal(await p.locator('.day-card:has([data-person=m2]) h3').innerText(),'Без объекта');
+  await p.locator('[data-team-mode=load]').tap();
+  assert.deepEqual(await p.locator('.crew-stats b').allTextContents(),['2','1','1']);
+  await p.locator('.crew-load [data-assign=m2]').tap();
+  await p.locator('#assign-form').waitFor();
+  await p.locator('[data-close-panel]').tap();
+  await p.locator('[data-team-mode=load][aria-pressed=true]').waitFor();
+  await p.locator('[data-team-mode=people]').tap();
   assert.equal(await p.locator('.person-row').count(),2);assert.equal(await p.locator('.load-markers').count(),0);await p.locator('[data-people=busy]').tap();assert.equal(await p.locator('.person-row').count(),1);assert.ok((await p.locator('.team-task-count').textContent()).includes('1'));await p.locator('[data-people=free]').tap();assert.equal(await p.locator('.person-row').count(),1);await p.locator('[data-people=all]').tap();
   await p.locator('[data-person=m1]').first().tap();await p.locator('.completed-tasks summary').tap();await p.locator('.completed-tasks [data-task=t3]').tap();await p.locator('.task-completed').waitFor();await close();await p.locator('.person-profile').waitFor();assert.equal(await p.locator('.completed-tasks').getAttribute('open'),'');await close();await p.locator('dialog').waitFor({state:'hidden'});await p.locator('.person-tasks [data-project=p1]').tap();await p.locator('.project-workspace').waitFor();await close();await p.locator('dialog').waitFor({state:'hidden'});
   await p.locator('.scope-options summary').click();await p.locator('#project-filter').selectOption('p2');await p.locator('[data-person=m1]').first().tap();assert.ok((await p.locator('.member-scope').textContent()).includes('Дом'));assert.equal(await p.locator('.member-active [data-task]').count(),0);assert.equal(await p.locator('.phone-action').getAttribute('href'),'tel:+79991234567');await p.locator('[data-edit-person=m1]').tap();

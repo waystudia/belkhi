@@ -26,6 +26,7 @@ let taskListFilter = "all";
 let documentKind = "all";
 let projectFilter = "";
 let personFilter = "all";
+let teamMode = "people";
 let expandedStatuses = new Set(["planned", "doing"]);
 let day = snapshotDate;
 let query = "";
@@ -121,6 +122,8 @@ const paths = {
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v5l3 2",
   photo: "M3 7h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
   filter: "M3 4h18l-7 8v6l-4 2v-8z",
+  phone: "M5 3h4l2 5-3 2q2 4 6 6l2-3 5 2v4q0 2-3 2C10 20 4 14 3 6q0-3 2-3Z",
+  message: "M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2Z",
   book: "M2 4q5-2 10 1 5-3 10-1v16q-5-2-10 0-5-2-10 0zM12 5v15",
   more: "M5 12h.01M12 12h.01M19 12h.01",
 };
@@ -280,7 +283,7 @@ function sectionTitle(title, action = "", content = "") {
 function scopeSummary() {
   const name = projectFilter && project(projectFilter)?.name;
   const label = "Фильтр по объекту" + (name ? " · " + esc(name) : "");
-  return view === "day" || view === "tasks"
+  return ["day","tasks","team"].includes(view)
     ? icon("filter") + '<span class="sr-only">' + label + '</span>' + (name ? '<i aria-hidden="true"></i>' : "")
     : label;
 }
@@ -567,26 +570,90 @@ function invitePersonPanel() {
     '<div class="detail-body"><p>Приглашать сотрудников могут заказчик и выбранный исполнитель общего объекта. Когда у вас появится такой объект, здесь можно будет найти сотрудника или создать ссылку.</p></div>';
   return panelHeader("Пригласить сотрудника") + '<div class="detail-body">' + invitationForm(options(projects, projectFilter)) + '</div>';
 }
-function teamView() {
-  const tasks = state.tasks.filter(task => task.status !== "done" && (!projectFilter || task.project === projectFilter));
-  const members = state.people.filter(member => {
-    const count = tasks.filter(task => task.assignee === member.id).length;
-    return (personFilter === "all" || (personFilter === "free" ? count === 0 : count > 0)) &&
-      [member.name,member.role,member.phone].join(" ").toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru"));
-  });
-  const filters = '<div class="segmented team-task-filter" role="group" aria-label="Назначенные задачи">' + [["all","Все"],["busy","Есть задачи"],["free","Без задач"]].map(([id,label]) => '<button data-people="' + id + '" aria-pressed="' + (personFilter === id) + '">' + label + '</button>').join("") + '</div>';
-  const scopeText = projectFilter ? 'Незавершённые задачи объекта «' + project(projectFilter)?.name + '».' : 'В счётчиках — незавершённые задачи.';
-  const rows = members.map(member => {
-    const assigned = tasks.filter(task => task.assignee === member.id);
-    const projects = [...new Set(assigned.map(task => task.project))];
-    return '<article class="person-row"><button class="person-identity" data-person="' + esc(member.id) + '" aria-label="Открыть работника: ' + esc(member.name) + '">' + avatar(member.id) + '<span><strong>' + esc(member.name) + '</strong><small>' + esc(member.role || "Специальность не указана") + '</small></span></button>' +
-      '<div class="person-tasks">' + (projects.length ? projects.map(id => '<button data-project="' + esc(id) + '">' + icon("home") + '<span>' + esc(project(id)?.name || "Объект") + '</span></button>').join("") : '<span class="team-no-tasks">Незавершённых задач нет</span>') + '</div>' +
-      '<div class="person-load"><span class="team-task-count">Активных задач: <strong>' + assigned.length + '</strong></span><button class="secondary" data-assign="' + esc(member.id) + '">Назначить задачу</button></div></article>';
+function contactNumber(member) {
+  const number = String(member.phone || "").replace(/[^+0-9]/g, "");
+  return /^\+?\d{10,15}$/.test(number) ? number : "";
+}
+function teamIdentity(member) {
+  return `<button class="person-identity" data-person="${esc(member.id)}">
+    ${avatar(member.id)}<span><strong>${esc(member.name)}</strong><small>${esc(member.role || member.job || "Специальность не указана")}</small></span>
+  </button>`;
+}
+function teamAssign(member) {
+  return `<button class="secondary" data-assign="${esc(member.id)}">Назначить задачу</button>`;
+}
+function employeeCard({member, projects, count}) {
+  const phone = contactNumber(member);
+  return `<article class="person-row">
+    ${teamIdentity(member)}
+    ${phone ? `<div class="crew-links">
+      <a href="tel:${phone}" aria-label="Позвонить: ${esc(member.name)}">${icon("phone")}</a>
+      <a href="sms:${phone}" aria-label="Написать SMS: ${esc(member.name)}">${icon("message")}</a>
+    </div>` : ""}
+    <div class="person-tasks">${projects.map(item => `<button data-project="${esc(item.id)}">${icon("home")}${esc(item.name)}</button>`).join("")}</div>
+    <div class="person-load"><span class="team-task-count">${count ? taskCount(count) : "Без задач"}</span>${teamAssign(member)}</div>
+  </article>`;
+}
+function crewProjects(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    for (const item of row.projects.length ? row.projects : [null]) {
+      if (!groups.has(item)) groups.set(item, []);
+      groups.get(item).push(row);
+    }
+  }
+  return Array.from(groups, ([item, members]) => `<section class="day-card">
+    ${item ? `<button class="day-object" data-project="${esc(item.id)}">${projectImage(item)}
+      <span><strong>${esc(item.name)}</strong>${item.place ? `<small>${icon("map")}${esc(item.place)}</small>` : ""}</span>${icon("arrow")}</button>`
+      : "<h3>Без объекта</h3>"}
+    ${members.map(({member,counts}) => `<div class="crew-line">${teamIdentity(member)}
+      <span>${counts.get(item?.id) ? taskCount(counts.get(item.id)) : "Без задач"}</span></div>`).join("")}
+  </section>`).join("");
+}
+function crewLoad(rows) {
+  const max = rows.reduce((n,row) => Math.max(n,row.count),1);
+  return [true,false].map(busy => {
+    const group = rows.filter(row => Boolean(row.count) === busy).sort((a,b) => b.count-a.count);
+    if (!group.length) return "";
+    return `<details class="day-card crew-load" open><summary>${busy ? "Есть задачи" : "Без задач"} · ${group.length}</summary>
+      ${group.map(({member,count}) => `<div class="crew-line">${teamIdentity(member)}
+        ${busy ? `<span>${taskCount(count)}</span><progress aria-label="Задачи: ${esc(member.name)}" max="${max}" value="${count}"></progress>` : teamAssign(member)}
+      </div>`).join("")}</details>`;
   }).join("");
-  const noRows = state.people.length ? '<div class="team-empty"><h3>Работники не найдены</h3><p>Измените поиск или сбросьте фильтр задач.</p><button class="secondary" data-team-reset>Сбросить поиск и фильтр</button></div>' : '<div class="team-empty"><h3>Добавьте первого работника</h3><p>Сохраните имя и специальность, чтобы назначать задачи.</p><button class="primary" data-action="new-person">Добавить работника</button></div>';
-  return teamInvitationSection() + '<p class="team-scope-note">' + esc(scopeText) + '</p>' + toolBar(filters) +
-    '<div class="team-layout"><section class="team-roster panel">' + sectionTitle("Ваши работники",'<span class="muted">' + members.length + ' ' + plural(members.length,"человек","человека","человек") + '</span>') + (rows || noRows) +
-    '<button type="button" class="text-button" data-action="new-person">Добавить запись в справочник</button></section><aside class="team-side panel">' + sectionTitle("Назначить существующую задачу") + assignmentForm("",true) + '</aside></div>';
+}
+function teamView() {
+  const members = state.people.filter(member => [member.name,member.role,member.job,member.phone].join(" ")
+    .toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru"))).map(member => {
+    const ids = new Set(teamInvitations.filter(i => i.status === "accepted" && i.member_id === member.id).map(i => i.tender_id));
+    const counts = new Map();
+    let count = 0;
+    for (const task of state.tasks) {
+      if (task.assignee !== member.id || (projectFilter && task.project !== projectFilter)) continue;
+      ids.add(task.project);
+      if (task.status !== "done") {
+        counts.set(task.project,(counts.get(task.project) || 0)+1);
+        count++;
+      }
+    }
+    const projects = state.projects.filter(item => ids.has(item.id) && (!projectFilter || projectFilter === item.id));
+    return {member,projects,counts,count};
+  });
+  const scoped = teamMode === "projects" && projectFilter ? members.filter(row => row.projects.length) : members;
+  const rows = scoped.filter(row => personFilter === "all" || (personFilter === "free" ? !row.count : row.count));
+  const busy = scoped.filter(row => row.count).length;
+  const modes = [["people","Сотрудники"],["projects","Объекты"],["load","Загрузка"]];
+  const filters = [["all","Все"],["busy","Есть задачи"],["free","Без задач"]];
+  const content = teamMode === "projects" ? crewProjects(rows) : teamMode === "load" ? crewLoad(rows) : rows.map(employeeCard).join("");
+  return `<div class="crew-switch segmented" role="group" aria-label="Вид команды">
+    ${modes.map(([id,label]) => `<button data-team-mode="${id}" aria-pressed="${teamMode === id}">${label}</button>`).join("")}</div>
+    ${teamMode === "load" ? `<div class="crew-stats day-card"><span><b>${scoped.length}</b>В команде</span><span><b>${busy}</b>Есть задачи</span><span><b>${scoped.length-busy}</b>Без задач</span></div>` : ""}
+    <div class="segmented team-task-filter" role="group" aria-label="Назначенные задачи">
+    ${filters.map(([id,label]) => `<button data-people="${id}" aria-pressed="${personFilter === id}">${label}</button>`).join("")}</div>
+    ${teamInvitationSection()}
+    <div class="team-layout"><section class="team-roster">
+    ${content || (state.people.length ? '<div class="team-empty"><h3>Работники не найдены</h3><button class="secondary" data-team-reset>Сбросить поиск и фильтр</button></div>' : '<div class="team-empty"><h3>Добавьте первого работника</h3><button class="primary" data-action="new-person">Добавить работника</button></div>')}
+    ${state.people.length ? '<button type="button" class="text-button" data-action="new-person">Добавить запись в справочник</button>' : ""}
+    </section><aside class="team-side panel">${sectionTitle("Назначить существующую задачу")}${assignmentForm("",true)}</aside></div>`;
 }
 
 function documentsView() {
@@ -716,27 +783,27 @@ function render() {
     }[view] +
     "</h2>" +
     (view==="projects"?'<div class="map-title-actions"><button class="primary" data-action="work-map">'+icon("map")+'Карта</button>'+primary(...action)+'</div>':primary(...action)) +
-    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p>' + (view === "day" || view === "tasks" ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
+    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p>' + (["day","tasks","team"].includes(view) ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
     {
       projects: "Поиск по объектам",
       day: dayTab === "journal" ? "Поиск записей" : "Поиск задач",
       tasks: "Поиск задач",
-      team: "Поиск в моей команде",
+      team: "Поиск по команде",
       documents: "Поиск по документам",
     }[view] +
     '" value="' +
     esc(query) +
     '"></label></div>' +
     (view !== "projects" ? '<details class="scope-options"><summary>' + scopeSummary() + '</summary>' + projectSelect() + '</details>' : '') +
-    (view === "day" || view === "tasks" ? '</div>' : '') +
+    (["day","tasks","team"].includes(view) ? '</div>' : '') +
     '<div id="work-content">' +
     currentContent() +
     '</div>' + (view === 'projects' ? '<p><a href="work-guide.html">Справочник этапов и задач</a></p>' : '') + '<details class="crm-storage-note"><summary>Хранение данных</summary><p>' + storageNote + '</p></details></main></div>';
-  if (view === "tasks") {
+  if (view === "tasks" || view === "team") {
     const title = root.querySelector(".page-title");
-    title.querySelector("button").innerHTML = icon("plus") + " Добавить задачу";
+    title.querySelector("button").innerHTML = icon("plus") + (view === "team" ? " Пригласить сотрудника" : " Добавить задачу");
     root.querySelector("#work-content").after(title);
   }
   enhanceSelects(root);
@@ -756,7 +823,7 @@ function renderContent() {
 }
 function snapshot(trigger) {
   return {
-    scope, view, projectFilter, personFilter, expandedStatuses: [...expandedStatuses], day, query,
+    scope, view, projectFilter, personFilter, teamMode, expandedStatuses: [...expandedStatuses], day, query,
     dayTab, taskMode, taskListFilter, documentKind, scroll: window.scrollY,
     focus: captureFocus(trigger || document.activeElement),
     panelScroll: detail.open ? detail.scrollTop : 0,
@@ -820,7 +887,7 @@ function revealSavedItem(item) {
     query = "";
     return '.document-record[data-document="' + CSS.escape(doc.id) + '"]';
   }
-  if (item.kind === "person" && view === "team") {if(personFilter === "busy")personFilter="all";query="";return '[data-person="' + CSS.escape(item.id) + '"]';}
+  if (item.kind === "person" && view === "team") {teamMode="people";if(personFilter === "busy")personFilter="all";query="";return '[data-person="' + CSS.escape(item.id) + '"]';}
   if (item.kind === "journal" && view === "day" && dayTab === "journal") {query="";const entry=state.journal.find(entry=>entry.id===item.id);if(projectFilter && entry && projectFilter!==entry.project)projectFilter=entry.project;return '.journal-entry';}
   return "";
 }
@@ -837,6 +904,7 @@ function restore() {
   if (v && (!v.scope || v.scope === scope)) {
     view = nav.some(([id])=>id===v.view) ? v.view : "projects";
     projectFilter = project(v.projectFilter) ? v.projectFilter : "";
+    teamMode = ["people","projects","load"].includes(v.teamMode) ? v.teamMode : "people";
     personFilter = ["all","busy","free"].includes(v.personFilter) ? v.personFilter : "all";
     if (Array.isArray(v.expandedStatuses)) expandedStatuses = new Set(v.expandedStatuses.filter(id => Object.hasOwn(statuses,id)));
     day = validDue(v.day) || crmToday(); query = typeof v.query === "string" ? v.query.slice(0,300) : "";
@@ -1375,6 +1443,12 @@ document.addEventListener("click", (event) => {
     button.setAttribute("aria-expanded", String(open));
     document.getElementById("group-" + id).hidden = !open;
     remember();
+    return;
+  }
+  if (button.dataset.teamMode) {
+    teamMode = button.dataset.teamMode;
+    remember();
+    renderContent();
     return;
   }
   if (button.dataset.people) {
@@ -1921,8 +1995,7 @@ function extendPanel(route, id, body) {
     const tasks = state.tasks.filter(task => task.assignee === id && (!projectFilter || task.project === projectFilter));
     const active = tasks.filter(task => task.status !== "done"), done = tasks.filter(task => task.status === "done");
     const scope = projectFilter ? "Задачи объекта «" + project(projectFilter)?.name + "»" : "Задачи на всех объектах";
-    const cleanedPhone = String(m.phone || "").replace(/[^+0-9]/g, "");
-    const phone = /^\+?\d{10,15}$/.test(cleanedPhone) ? cleanedPhone : "";
+    const phone = contactNumber(m);
     return panelHeader(m.name) + `<div class="detail-body person-profile"><div class="member-intro">${avatar(id)}<div><strong>${esc(m.role || "Специальность не указана")}</strong><small>${m.serverMember ? "Сотрудник с принятым приглашением" : "Работник в вашем списке"}</small></div>${m.serverMember ? "" : `<button class="text-button" data-edit-person="${esc(id)}">Изменить</button>`}</div>${phone ? '<a class="secondary phone-action" href="tel:' + esc(phone) + '">Позвонить · ' + esc(m.phone) + '</a>' : '<p class="member-phone-empty">' + (m.phone ? 'Телефон нужно уточнить. Проверьте данные работника.' : 'Телефон не добавлен. Его можно указать в данных работника.') + '</p>'}<p class="member-scope">${esc(scope)} · активных: ${active.length}</p><div class="member-main-actions"><button class="primary" data-action="new-task" data-assignee="${esc(id)}">Создать задачу</button><button class="secondary" data-assign="${esc(id)}">Назначить существующую</button></div><section class="member-active"><h3>Незавершённые задачи</h3><p class="member-task-help">Откройте задачу, чтобы посмотреть условия или записать результат.</p>${active.map(task => taskRow(task)).join("") || empty("Незавершённых задач нет. Создайте новую или назначьте существующую.")}</section><details class="completed-tasks"><summary>Выполненные задачи (${done.length})</summary>${done.map(task => taskRow(task)).join("") || '<p class="form-note">Завершённых задач пока нет.</p>'}</details><p class="member-local-note">${m.serverMember ? "Сотрудник видит только назначенные ему задачи тех объектов, на которые он принял приглашение." : "Это запись для назначения задач. Для доступа к аккаунту пригласите сотрудника по нику на общий объект."}</p></div>`;
   }
   if (route === "task") {
@@ -2016,7 +2089,7 @@ function extraClick(b) {
   if (b.dataset.taskFilter) {taskListFilter = ["all","active","done"].includes(b.dataset.taskFilter) ? b.dataset.taskFilter : "all"; renderContent(); remember(); return true;}
   if (b.dataset.logPhoto) {openPanel("journal-entry",b.dataset.logPhoto,b);return true;}
   if (b.dataset.editPerson) {openPanel("edit-person",b.dataset.editPerson,b);return true;}
-  if (b.hasAttribute("data-team-reset")) {query="";personFilter="all";render();remember();return true;}
+  if (b.hasAttribute("data-team-reset")) {if(teamMode==="projects")projectFilter="";query="";personFilter="all";render();remember();return true;}
 
   if (b.dataset.date) {
     day = b.dataset.date;
