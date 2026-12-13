@@ -459,11 +459,7 @@ function backlogTask(task) {
     ? `<span class="backlog-volume">${amount} из ${esc(task.target)} ${esc(task.unit)}
         <progress aria-label="Объём работ" max="${esc(task.target)}" value="${amount}"></progress></span>` : "";
   return `<div class="backlog-entry">
-    <button class="backlog-open" data-task="${esc(task.id)}">
-      <strong>${esc(task.name)}</strong>${status(task)}
-      ${volume}
-    </button>
-    <div class="backlog-meta"><small>${dated ? date(task.due) : esc(taskAssignee(task))}</small>
+    <div class="backlog-meta"><small>${dated ? date(task.due) : "Без срока"}</small>
       ${project(task.project)?.cloud ? "" : `<details>
         <summary>${icon("calendar")}${action}</summary>
         <form class="quick-date" data-id="${esc(task.id)}">
@@ -471,6 +467,11 @@ function backlogTask(task) {
           <button type="submit" class="primary">Сохранить</button>
         </form></details>`}
     </div>
+    <button class="backlog-open" data-task="${esc(task.id)}">
+      <strong>${esc(task.name)}</strong>${status(task)}
+      ${!dated && task.assignee ? `<small>${icon("people")}${esc(taskAssignee(task))}</small>` : ""}
+      ${volume}
+    </button>
   </div>`;
 }
 function backlogGroup(rows, late) {
