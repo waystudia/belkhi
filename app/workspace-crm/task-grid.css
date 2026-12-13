@@ -161,26 +161,26 @@
 [data-theme=dark] #detail .project-stage>header {background:transparent!important}
 
 /* Daily plan */
-body[data-section=day] .crm-content {
+body:is([data-section=day],[data-section=tasks]) .crm-content {
   --surface:#fff;
   background:#f3f5f7;
   min-height:100%;
 }
-[data-theme=dark] body[data-section=day] .crm-content {--surface:var(--panel);background:var(--page)}
+[data-theme=dark] body:is([data-section=day],[data-section=tasks]) .crm-content {--surface:var(--panel);background:var(--page)}
 .day-search {position:relative;margin-bottom:10px}
-body[data-section=day] .crm-content .search-row {display:flex;margin:0 48px 0 0;width:auto}
-body[data-section=day] .search-row .search {width:100%;max-width:none;height:40px;background:var(--surface)}
-body[data-section=day] .scope-options {margin:0}
-body[data-section=day] .scope-options summary {
+body:is([data-section=day],[data-section=tasks]) .crm-content .search-row {display:flex;margin:0 48px 0 0;width:auto}
+body:is([data-section=day],[data-section=tasks]) .search-row .search {width:100%;max-width:none;height:40px;background:var(--surface)}
+body:is([data-section=day],[data-section=tasks]) .scope-options {margin:0}
+body:is([data-section=day],[data-section=tasks]) .scope-options summary {
   display:flex;align-items:center;justify-content:center;list-style:none;
   width:40px;height:40px;margin-left:auto;background:var(--surface);
   border:1px solid var(--line);border-radius:9px;color:var(--ink);
 }
-body[data-section=day] .scope-options summary::-webkit-details-marker {display:none}
-body[data-section=day] .scope-options[open] summary {color:var(--green)}
-body[data-section=day] .scope-options .project-filter {margin-top:8px;width:100%}
+body:is([data-section=day],[data-section=tasks]) .scope-options summary::-webkit-details-marker {display:none}
+body:is([data-section=day],[data-section=tasks]) .scope-options[open] summary {color:var(--green)}
+body:is([data-section=day],[data-section=tasks]) .scope-options .project-filter {margin-top:8px;width:100%}
 #work-content .day-switch {margin-bottom:10px;background:var(--surface);border-radius:10px}
-.day-plan .day-card {
+:is(.day-plan,.tasks-list,.crm-content) .day-card {
   padding:10px;margin-bottom:10px;background:var(--surface);color:var(--ink);
   border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 6px #101e2b0a;
 }
@@ -190,12 +190,12 @@ body[data-section=day] .scope-options .project-filter {margin-top:8px;width:100%
 .day-calendar .plan-date-control:focus-within {outline:2px solid var(--green)}
 .day-calendar .week-strip {margin-bottom:10px}
 .day-calendar .week-strip button {border-radius:7px;min-height:44px;padding:2px 0}
-.day-total,.day-object,.day-plan .schedule-row,.day-card small {
+.day-total,.day-object,:is(.day-plan,.tasks-list) .schedule-row,.day-card small {
   display:flex;align-items:center;gap:8px;min-width:0;
 }
 .day-total {border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;font-weight:550}
 .day-total b {width:40px;height:40px}
-.day-card .day-object,.day-plan .schedule-row {
+.day-card .day-object,:is(.day-plan,.tasks-list) .schedule-row {
   width:100%;border:0;background:transparent;color:inherit;text-align:left;
   padding:8px 0;font-size:13px;line-height:1.35;white-space:normal;
 }
@@ -204,14 +204,14 @@ body[data-section=day] .scope-options .project-filter {margin-top:8px;width:100%
 .day-object>span:not(.object-placeholder),.day-task-info {flex:1;min-width:0;overflow-wrap:anywhere}
 .day-card small {font-size:11px;color:var(--muted);gap:4px;margin-top:3px;font-weight:400}
 .day-card small .icon {width:14px;height:14px;flex:none}
-.day-plan .schedule-row {border-top:1px solid var(--line);border-radius:0;gap:6px}
-.day-plan .schedule-row:last-child {padding-bottom:0}
-.day-plan .schedule-row time {font-size:12px;font-weight:600}
-.day-plan .schedule-row .status {font-size:10px;padding:4px 5px;max-width:36%;white-space:normal;overflow-wrap:anywhere}
-.day-plan .day-card button:is(.day-object,.schedule-row):hover {background:var(--mint)}
+:is(.day-plan,.tasks-list) .schedule-row {border-top:1px solid var(--line);border-radius:0;gap:6px}
+:is(.day-plan,.tasks-list) .schedule-row:last-child {padding-bottom:0}
+:is(.day-plan,.tasks-list) .schedule-row time {font-size:12px;font-weight:600}
+:is(.day-plan,.tasks-list) .schedule-row .status {font-size:10px;padding:4px 5px;max-width:36%;white-space:normal;overflow-wrap:anywhere}
+:is(.day-plan,.tasks-list,.crm-content) .day-card button:is(.day-object,.schedule-row):hover {background:var(--mint)}
 .day-plan .day-inline-create {width:100%;min-height:44px;font-size:14px;border-radius:10px}
-body[data-section=day] .scope-options summary {position:absolute;top:0;right:0}
-body[data-section=day] .scope-options summary i {position:absolute;right:5px;top:5px;border-radius:50%;width:7px;height:7px;background:var(--green)}
+body:is([data-section=day],[data-section=tasks]) .scope-options summary {position:absolute;top:0;right:0}
+body:is([data-section=day],[data-section=tasks]) .scope-options summary i {position:absolute;right:5px;top:5px;border-radius:50%;width:7px;height:7px;background:var(--green)}
 #work-content .day-calendar .week-strip [aria-pressed=true] {
   background:#007841!important;border-color:#007841!important;color:white!important;
 }
@@ -262,3 +262,47 @@ body[data-section=day] .scope-options summary i {position:absolute;right:5px;top
   background:var(--ink);color:var(--surface);
   font-size:10px;font-weight:700;line-height:1;pointer-events:none;
 }
+
+body[data-section=tasks] .crm-content :is(.view-description,.page-title h2) {display:none}
+body[data-section=tasks] .crm-content .page-title {display:flex;margin:14px 0}
+body[data-section=tasks] .page-title button {width:100%;min-height:44px;border-radius:10px;font-size:14px}
+#work-content .task-switch {display:flex;width:100%;background:var(--surface);margin-bottom:12px;border-radius:10px}
+#work-content .task-switch button {flex:1;min-height:38px;font-size:13px}
+#work-content .task-group {padding:2px 10px}
+.task-group .group-toggle,.task-group .kanban-task {
+  width:100%;margin:0;border:0;border-radius:0;background:transparent;
+  padding:10px 0;text-align:left;color:inherit;font-size:14px;
+}
+.task-group .group-toggle {display:flex;align-items:center;gap:8px;font-weight:650;min-height:44px}
+.group-toggle:before {content:"";width:10px;height:10px;border-radius:50%;background:#929b98}
+.group-toggle[data-board=doing]:before {background:#378bff}
+.group-toggle[data-board=review]:before {background:#f6aa14}
+.group-toggle[data-board=done]:before {background:#18aa61}
+.group-toggle .icon {margin-left:auto;transform:rotate(-90deg)}
+.group-toggle[aria-expanded=true] .icon {transform:rotate(90deg)}
+#work-content .task-group .kanban-task {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;
+  border-top:1px solid var(--line);align-items:start;white-space:normal;
+}
+.task-group .kanban-task>strong {font-size:14px}
+.task-group .kanban-task>small {margin:0;font-size:12px;line-height:1.4}
+.task-group .kanban-task>small:first-of-type {justify-self:end}
+.task-group .kanban-task>small.late-date {color:#b03131}
+[data-theme=dark] .task-group .kanban-task>small.late-date {color:#ffa5a5}
+.task-meter {grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:5px;font-size:12px;margin-top:3px}
+.task-meter progress {grid-column:1/-1;width:100%;height:6px;accent-color:var(--green)}
+.list-summary {margin:0 0 12px}
+.list-summary summary {justify-content:center;cursor:pointer;list-style:none;border:none;padding:2px;gap:16px}
+.list-summary summary::-webkit-details-marker {display:none}
+.list-summary .day-total b {width:58px;height:58px;font-size:14px}
+.list-summary summary span {border-left:1px solid var(--line);padding-left:16px;color:var(--muted)}
+.list-summary summary strong {display:block;font-size:16px;color:var(--ink)}
+.list-summary .task-list-filters {margin:8px 0}
+#work-content .tasks-list {padding:0;border:0;background:transparent}
+.tasks-list .schedule-row {display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:3px 6px}
+.tasks-list .schedule-row .task-state,.tasks-list .day-task-info {grid-row:1/3}
+.tasks-list .schedule-row .status {max-width:100%;justify-self:end}
+.tasks-list .list-volume {grid-column:3;justify-self:end;margin:0}
+body[data-section=tasks] .crm-content .page-title button.primary {flex:1;max-width:none;min-height:44px;font-size:14px}
+#work-content .task-group .kanban-task {min-height:0;align-content:center}
+#work-content .task-group .kanban-task>strong {margin:0;min-height:0}

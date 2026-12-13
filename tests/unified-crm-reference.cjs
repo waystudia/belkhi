@@ -99,7 +99,7 @@ const { pathToFileURL } = require("node:url");
     await p.locator("[data-close-panel]").click();
     await p.locator("dialog").waitFor({ state: "hidden" });
     assert.equal(
-      await p.locator("[data-board=review]").getAttribute("aria-pressed"),
+      await p.locator("[data-board=review]").getAttribute("aria-expanded"),
       "true",
     );
     await p.locator("[data-view=team]").click();

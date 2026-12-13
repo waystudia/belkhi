@@ -26,7 +26,7 @@ let taskListFilter = "all";
 let documentKind = "all";
 let projectFilter = "";
 let personFilter = "all";
-let boardFilter = "doing";
+let expandedStatuses = new Set(["planned", "doing"]);
 let day = snapshotDate;
 let query = "";
 let lastTrigger;
@@ -280,7 +280,7 @@ function sectionTitle(title, action = "", content = "") {
 function scopeSummary() {
   const name = projectFilter && project(projectFilter)?.name;
   const label = "Фильтр по объекту" + (name ? " · " + esc(name) : "");
-  return view === "day"
+  return view === "day" || view === "tasks"
     ? icon("filter") + '<span class="sr-only">' + label + '</span>' + (name ? '<i aria-hidden="true"></i>' : "")
     : label;
 }
@@ -452,10 +452,12 @@ function taskPhoto(t) {
     ? `<img src="${esc(url)}" alt="Фотоотчёт задачи" loading="lazy">`
     : "";
 }
-function workspaceTaskCard(task, cardClass = "task-row work-task-row") {
-  const overdue = task.status !== "done" && validDue(task.due) && task.due < crmToday();
-  const amount = task.type === "Количество" ? `<span class="work-task-volume">Выполнено ${esc(task.amount || 0)} из ${esc(task.target || 0)} ${esc(task.unit)}</span>` : "";
-  return `<button type="button" class="${cardClass}" data-task="${esc(task.id)}"><span class="work-task-heading"><strong>${esc(task.name)}</strong>${status(task)}</span><small class="work-task-object">Объект: ${esc(project(task.project)?.name || "Не указан")}</small><small class="work-task-person">Исполнитель: ${esc(taskAssignee(task))}</small>${amount}<span class="work-task-footer"><small class="${overdue ? "work-task-overdue" : ""}">${overdue ? "Срок прошёл · " + date(task.due) : task.due ? "Завершить до " + date(task.due) : "Срок не задан"}${task.time ? " · " + esc(task.time) : ""}</small><span>Открыть задачу</span></span></button>`;
+function taskVolume(task) {
+  if (task.type !== "Количество" || !(task.target > 0)) return "";
+  const amount = Number(task.amount) || 0;
+  const percent = Math.min(100, Math.round(amount / task.target * 100));
+  return `<span class="task-meter">Выполнено ${amount} из ${esc(task.target)} ${esc(task.unit)}<b>${percent}%</b>
+    <progress aria-label="Объём работ" max="${esc(task.target)}" value="${amount}"></progress></span>`;
 }
 function backlogTask(task) {
   const dated = validDue(task.due);
@@ -484,10 +486,10 @@ function backlogGroup(rows, late) {
   if (!rows.length) return "";
   return `<section class="day-backlog day-card ${late ? "late" : ""}">
     <h3>${icon(late ? "clock" : "calendar")}${late ? "Просрочено" : "Без срока"}<span>${rows.length}</span></h3>
-    ${dayProjectCards(rows, true)}
+    ${projectTaskGroups(rows, "backlog")}
   </section>`;
 }
-function dayProjectCards(tasks, backlog = false) {
+function projectTaskGroups(tasks, mode) {
   const groups = new Map();
   for (const task of tasks) {
     if (!groups.has(task.project)) groups.set(task.project, []);
@@ -499,13 +501,14 @@ function dayProjectCards(tasks, backlog = false) {
       ${projectImage(item)}<span><strong>${esc(item.name)}</strong>
       ${item.place ? `<small>${icon("map")}${esc(item.place)}</small>` : ""}</span>${icon("arrow")}
     </button>` : "<h3>Без объекта</h3>";
-    if (backlog) return `<section class="backlog-project">${heading}${rows.map(backlogTask).join("")}</section>`;
+    if (mode === "backlog") return `<section class="backlog-project">${heading}${rows.map(backlogTask).join("")}</section>`;
     return `<section class="day-card">${heading}${rows.map(task => `
       <button class="schedule-row" data-task="${esc(task.id)}">
         <span class="task-state ${esc(task.status)}">${task.status === "done" ? icon("check") : ""}</span>
-        ${task.time ? `<time>${esc(task.time)}</time>` : ""}
+        ${mode === "day" && task.time ? `<time>${esc(task.time)}</time>` : ""}
         <span class="day-task-info"><strong>${esc(task.name)}</strong><small>${icon("people")}${esc(taskAssignee(task))}</small></span>
         ${status(task)}
+        ${mode === "list" && task.type === "Количество" ? `<small class="list-volume">${esc(task.amount || 0)} из ${esc(task.target)} ${esc(task.unit)}</small>` : ""}
       </button>`).join("")}</section>`;
   }).join("");
 }
@@ -526,7 +529,7 @@ function dayView() {
       ${tasks.length ? `<div class="day-total" role="status"><b style="--done:${percent}%">${percent}%</b>Выполнено ${done} из ${tasks.length}</div>` :
         `<div class="day-empty" role="status">${icon("calendar")}${query || projectFilter ? "По фильтру на этот день задач нет" : "На " + fullDate(day) + " задач нет"}</div>${create}`}
     </section>
-    ${dayProjectCards(tasks)}
+    ${projectTaskGroups(tasks, "day")}
     ${tasks.length ? create : ""}
     ${overdue.length || undated.length ? `<details class="other-tasks" open><summary>Другие задачи</summary>
       ${backlogGroup(overdue,true)}${backlogGroup(undated,false)}
@@ -535,11 +538,23 @@ function dayView() {
 }
 function boardView() {
   const tasks = activeTasks();
-  const help = {planned:"Ещё не начаты",doing:"Работа идёт",review:"Нужно проверить результат",done:"Работа завершена"};
-  return '<div class="board-tabs" role="group" aria-label="Статус задач">' + Object.entries(statuses).map(([id,value]) => `<button type="button" data-board="${id}" aria-pressed="${boardFilter === id}">${esc(value.short)}<span>${tasks.filter(task => task.status === id).length}</span></button>`).join("") + '</div><div class="board" aria-label="Задачи по статусам">' + Object.entries(statuses).map(([id,value]) => {
-    const column = tasks.filter(task => task.status === id);
-    return `<section class="board-column ${boardFilter === id ? "mobile-active" : ""}"><div class="column-title"><div><h2>${esc(value.label)}</h2><p>${esc(help[id])}</p></div><span>${column.length}</span></div>${column.map(task => workspaceTaskCard(task,"kanban-task work-task-row")).join("") || '<p class="column-empty">Задач в этом статусе нет. Выберите другой статус или создайте задачу кнопкой вверху.</p>'}</section>`;
-  }).join("") + '</div>';
+  const today = crmToday();
+  return Object.entries(statuses).map(([id,value]) => {
+    const rows = tasks.filter(task => task.status === id);
+    const open = expandedStatuses.has(id);
+    return `<section class="task-group day-card">
+      <button class="group-toggle" data-board="${id}" aria-expanded="${open}" aria-controls="group-${id}">
+        ${esc(value.short)} <span>${rows.length}</span>${icon("back")}
+      </button>
+      <div id="group-${id}" ${open ? "" : "hidden"}>${rows.map(task => `
+        <button class="kanban-task" data-task="${esc(task.id)}">
+          <strong>${esc(task.name)}</strong>
+          <small class="${id !== "done" && validDue(task.due) && task.due < today ? "late-date" : ""}">${icon("calendar")}${validDue(task.due) ? date(task.due) : "Без срока"}${task.time ? " · " + esc(task.time) : ""}</small>
+          <small>${esc(project(task.project)?.name || "Без объекта")}</small>
+          ${taskVolume(task)}
+        </button>`).join("") || '<p class="form-note">В этой группе нет задач</p>'}</div>
+    </section>`;
+  }).join("");
 }
 function teamInvitationSection() {
   const rows=teamInvitations.filter(item=>!projectFilter || item.tender_id===projectFilter);
@@ -601,7 +616,16 @@ function tasksView() {
   const tasks = all.filter(task => taskListFilter === "all" || (taskListFilter === "done" ? task.status === "done" : task.status !== "done"));
   tasks.sort((a,b) => Number(a.status === "done") - Number(b.status === "done") || (validDue(a.due) || "9999").localeCompare(validDue(b.due) || "9999"));
   const filters = [["all","Все",all.length],["active","Не завершены",all.filter(task => task.status !== "done").length],["done","Выполнены",all.filter(task => task.status === "done").length]];
-  return '<div class="task-list-filters segmented" role="group" aria-label="Выполнение задач">' + filters.map(([id,label,count]) => `<button type="button" data-task-filter="${id}" aria-pressed="${taskListFilter === id}">${label}<span>${count}</span></button>`).join("") + '</div><section class="tasks-list panel"><p class="task-results-count">Показано '+tasks.length+' из '+all.length+'</p>' + (tasks.map(task => workspaceTaskCard(task)).join("") || empty(taskListFilter === "done" ? "Выполненных задач пока нет. Завершите работу в карточке задачи — она появится здесь." : "Подходящих задач нет. Измените поиск, фильтр или добавьте задачу кнопкой вверху.")) + '</section>';
+  const done = filters[2][2];
+  const percent = all.length ? Math.round(done / all.length * 100) : 0;
+  return `<details class="list-summary" ${taskListFilter !== "all" ? "open" : ""}>
+    <summary class="day-total"><b style="--done:${percent}%">${percent}%</b>
+      <span>Выполнено<strong>${done} из ${all.length}</strong></span>${icon("filter")}
+    </summary>
+    <div class="task-list-filters segmented" role="group" aria-label="Выполнение задач">
+      ${filters.map(([id,label,count]) => `<button data-task-filter="${id}" aria-pressed="${taskListFilter === id}">${label}<span>${count}</span></button>`).join("")}
+    </div>
+  </details><section class="tasks-list">${projectTaskGroups(tasks,"list") || empty("Нет задач по выбранным условиям.")}</section>`;
 }
 function currentContent() {
   if (view === "day")
@@ -692,7 +716,7 @@ function render() {
     }[view] +
     "</h2>" +
     (view==="projects"?'<div class="map-title-actions"><button class="primary" data-action="work-map">'+icon("map")+'Карта</button>'+primary(...action)+'</div>':primary(...action)) +
-    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p>' + (view === "day" ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
+    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p>' + (view === "day" || view === "tasks" ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
     {
@@ -706,10 +730,15 @@ function render() {
     esc(query) +
     '"></label></div>' +
     (view !== "projects" ? '<details class="scope-options"><summary>' + scopeSummary() + '</summary>' + projectSelect() + '</details>' : '') +
-    (view === "day" ? '</div>' : '') +
+    (view === "day" || view === "tasks" ? '</div>' : '') +
     '<div id="work-content">' +
     currentContent() +
     '</div>' + (view === 'projects' ? '<p><a href="work-guide.html">Справочник этапов и задач</a></p>' : '') + '<details class="crm-storage-note"><summary>Хранение данных</summary><p>' + storageNote + '</p></details></main></div>';
+  if (view === "tasks") {
+    const title = root.querySelector(".page-title");
+    title.querySelector("button").innerHTML = icon("plus") + " Добавить задачу";
+    root.querySelector("#work-content").after(title);
+  }
   enhanceSelects(root);
   document.querySelector("#workspace-search").oninput = (e) => {
     query = e.target.value;
@@ -727,7 +756,7 @@ function renderContent() {
 }
 function snapshot(trigger) {
   return {
-    scope, view, projectFilter, personFilter, boardFilter, day, query,
+    scope, view, projectFilter, personFilter, expandedStatuses: [...expandedStatuses], day, query,
     dayTab, taskMode, taskListFilter, documentKind, scroll: window.scrollY,
     focus: captureFocus(trigger || document.activeElement),
     panelScroll: detail.open ? detail.scrollTop : 0,
@@ -778,7 +807,7 @@ function revealSavedItem(item) {
     if (projectFilter && projectFilter !== task.project) projectFilter = task.project;
     query = "";
     if (view === "tasks") {
-      boardFilter = task.status;
+      expandedStatuses.add(task.status);
       if (taskListFilter !== "all") taskListFilter = task.status === "done" ? "done" : "active";
     } else if (dayTab === "plan" && validDue(task.due)) day = task.due;
     return '[data-task="' + CSS.escape(task.id) + '"]';
@@ -809,7 +838,7 @@ function restore() {
     view = nav.some(([id])=>id===v.view) ? v.view : "projects";
     projectFilter = project(v.projectFilter) ? v.projectFilter : "";
     personFilter = ["all","busy","free"].includes(v.personFilter) ? v.personFilter : "all";
-    boardFilter = Object.hasOwn(statuses,v.boardFilter) ? v.boardFilter : "planned";
+    if (Array.isArray(v.expandedStatuses)) expandedStatuses = new Set(v.expandedStatuses.filter(id => Object.hasOwn(statuses,id)));
     day = validDue(v.day) || crmToday(); query = typeof v.query === "string" ? v.query.slice(0,300) : "";
     dayTab = v.dayTab === "journal" ? "journal" : "plan";
     taskMode = v.taskMode === "list" ? "list" : "board";
@@ -1339,9 +1368,13 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.board) {
-    boardFilter = button.dataset.board;
+    const id = button.dataset.board;
+    const open = !expandedStatuses.has(id);
+    if (open) expandedStatuses.add(id);
+    else expandedStatuses.delete(id);
+    button.setAttribute("aria-expanded", String(open));
+    document.getElementById("group-" + id).hidden = !open;
     remember();
-    renderContent();
     return;
   }
   if (button.dataset.people) {
@@ -1726,7 +1759,6 @@ function applyWorkspaceInput(input) {
   }
   locateDemoProjects(state);
   state.imported = [...new Set(state.imported)];
-  if (!activeTasks().some(task => task.status === boardFilter)) boardFilter = ["doing", "planned", "review", "done"].find(status => activeTasks().some(task => task.status === status)) || "planned";
   saveState();
 }
 async function initializeWorkspace() {
