@@ -252,3 +252,13 @@ body[data-section=day] .scope-options summary i {position:absolute;right:5px;top
 .quick-date input {min-width:0;flex:1;width:0;font-size:14px;height:40px}
 .quick-date button.primary {padding:6px 10px;font-size:12px;min-height:40px}
 .quick-date input[type=date] {border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:4px 8px}
+
+.day-calendar .week-strip {padding-top:12px}
+.day-calendar .week-strip [data-date] {position:relative;overflow:visible}
+.week-strip .week-count {
+  position:absolute;top:-12px;right:-1px;
+  display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;
+  border-radius:10px;box-shadow:0 0 0 2px var(--surface);
+  background:var(--ink);color:var(--surface);
+  font-size:10px;font-weight:700;line-height:1;pointer-events:none;
+}

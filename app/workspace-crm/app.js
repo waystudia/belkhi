@@ -424,7 +424,11 @@ function projectsView() {
         .join("") || (state.projects.length ? empty("Объектов по этому запросу нет. Измените поиск или выберите «Все объекты».") : empty('Добавьте объект — затем создайте этапы и задачи. <button class="text-button" data-action="new-project">Создать первый объект</button>'))
     }</section>${attention()}${attentionTrigger()}</div>`;
 }
-function weekStrip() {
+function weekStrip(tasks) {
+  const counts = new Map();
+  for (const {due} of tasks) {
+    if (due) counts.set(due, (counts.get(due) || 0) + 1);
+  }
   const current = new Date(day + "T12:00:00Z");
   const monday = new Date(current);
   monday.setUTCDate(current.getUTCDate() - ((current.getUTCDay() + 6) % 7));
@@ -434,7 +438,9 @@ function weekStrip() {
       const d = new Date(monday);
       d.setUTCDate(d.getUTCDate() + i);
       const value = d.toISOString().slice(0, 10);
-      return `<button data-date="${value}" ${value === crmToday() ? 'aria-current="date"' : ""} aria-pressed="${value === day}"><span>${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i]}</span><small>${d.getUTCDate()}</small></button>`;
+      const count = counts.get(value) || 0;
+      const badge = count ? `<b class="week-count" aria-hidden="true">${count > 99 ? "99+" : count}</b>` : "";
+      return `<button data-date="${value}" aria-label="${fullDate(value)}, ${taskCount(count)}" ${value === crmToday() ? 'aria-current="date"' : ""} aria-pressed="${value === day}"><span>${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i]}</span><small>${d.getUTCDate()}</small>${badge}</button>`;
     },
   ).join(
     "",
@@ -516,7 +522,7 @@ function dayView() {
   return `<div class="day-layout"><section class="day-plan">
     <section class="day-card day-calendar">
       <div class="date-line"><label class="plan-date-control">${icon("calendar")}<span class="plan-date-display" aria-hidden="true">${fullDate(day)} ${day.slice(0,4)}</span><input id="plan-date" type="date" value="${day}" aria-label="Дата плана"></label>${day !== today ? `<button class="text-button" data-date="${today}">Сегодня</button>` : ""}</div>
-      ${weekStrip()}
+      ${weekStrip(filtered)}
       ${tasks.length ? `<div class="day-total" role="status"><b style="--done:${percent}%">${percent}%</b>Выполнено ${done} из ${tasks.length}</div>` :
         `<div class="day-empty" role="status">${icon("calendar")}${query || projectFilter ? "По фильтру на этот день задач нет" : "На " + fullDate(day) + " задач нет"}</div>${create}`}
     </section>
