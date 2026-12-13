@@ -1,10 +1,11 @@
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
-export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
+export function mountUnifiedCRM(screen, { openOverview = false, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
   const scope = accountKey("workspace");
   screen.innerHTML =
     '<iframe id="crm-workspace" title="Работы — объекты, задачи, команда и документы"></iframe>';
   const frame = screen.querySelector("iframe");
+  if (openOverview) frame.dataset.openOverview = "true";
   const send = () =>
     frame.contentWindow?.postMessage(
       { type: "belkhi-crm-init", jobs, people, offers, deletedProjectIds, teamInvitations, serverPeople, authoritativeTeamProjects, canInviteTeam },
@@ -81,7 +82,7 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, 
     }
   };
   window.addEventListener("message", receive);
-  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261213-atlas";
+  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261213-nav";
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);

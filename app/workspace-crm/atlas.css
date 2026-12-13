@@ -1,14 +1,20 @@
 :root:not([data-theme=dark]){--page:#f3f5f6;--panel:#fff;--ink:#132522;--line:#dce4e1;--muted:#51625e;--green:#007943;--mint:#dcf3e6}
 html body[data-section],body[data-section] #app .crm-shell {background:var(--page);color:var(--ink)}
 body[data-section] #app .crm-shell{display:block;max-width:none;margin:0;padding:0;min-height:100dvh}
-#app .crm-shell .crm-heading{display:none}
-body #app .crm-shell .crm-content{width:min(100%,700px);margin:0 auto;min-width:0;max-width:none;padding:20px 16px calc(98px + env(safe-area-inset-bottom))}
-body #app .crm-shell nav.crm-nav{position:fixed;inset:auto 0 0;z-index:50;background:var(--panel);width:100%;height:auto;display:flex;align-items:stretch;justify-content:center;padding:6px 2px calc(6px + env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);gap:0;overflow:visible}
-#app .crm-shell nav.crm-nav button{display:flex;align-items:center;flex-direction:column;justify-content:center;border:0;background:none;min-width:0;min-height:56px;flex:1 1 auto;max-width:135px;gap:4px;color:var(--muted);border-radius:0;padding:4px 1px;font-size:clamp(10px,3.05vw,13px);font-weight:520}
-#app .crm-shell nav.crm-nav button[aria-current=page]{color:var(--green);font-weight:700}
-#app nav.crm-nav button::before,#app nav.crm-nav button::after{display:none}
-#app .crm-shell nav.crm-nav button svg{width:22px;height:22px}
-html{scroll-padding-bottom:90px}
+body #app .crm-shell .crm-heading{display:flex;position:static;align-items:center;padding:0 12px;min-height:48px;background:var(--panel);border-bottom:1px solid var(--line)}
+#app .crm-heading h1{margin:0}
+#works-menu{font-family:inherit;font-size:20px;font-weight:700;min-height:44px;background:none;color:var(--ink);border:0;padding:0}
+#works-options{position:fixed;inset:48px auto auto 10px;margin:0;background:var(--panel);color:var(--ink);padding:6px;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px #12251f24}
+#works-options button{display:block;text-align:left;font-size:16px;padding:12px;width:100%;background:none;border:0;color:inherit}
+#works-options button:hover{background:var(--mint)}
+body #app .crm-shell .crm-content{width:min(100%,700px);margin:0 auto;min-width:0;max-width:none;padding:14px 12px 24px}
+body #app .crm-shell nav.crm-nav{position:sticky;inset:0 auto auto;z-index:50;background:var(--panel);width:100%;height:auto;display:flex;align-items:stretch;justify-content:center;padding:0 4px;border:0;border-bottom:1px solid var(--line);gap:0;overflow:visible}
+#app .crm-shell nav.crm-nav button{display:flex;align-items:center;flex-direction:column;justify-content:center;border:0;border-bottom:2px solid transparent;background:none;min-width:0;min-height:50px;flex:1 1 0;max-width:135px;gap:4px;color:var(--ink);border-radius:0;padding:4px 0;font-size:clamp(10px,3vw,13px);font-weight:540}
+#app .crm-shell nav.crm-nav button[aria-current=page]{color:var(--green);border-color:currentColor;font-weight:700}
+#app .crm-shell nav.crm-nav button svg{width:17px;height:17px}
+html{scroll-padding-top:54px}
+body[data-section=projects] #app .page-title h2{font-size:clamp(18px,5.2vw,23px)}
+body[data-section=projects] #app .map-title-actions button.primary{padding:0 8px;min-height:38px;font-size:12px}
 #app .atlas-title,#app .atlas-start h2,#app .atlas-start summary{margin:0 0 8px;letter-spacing:-.8px;font-size:27px;font-weight:700;line-height:1.16;color:var(--ink)}
 #app .atlas-title{margin-bottom:18px}
 .atlas-start{margin:0 0 20px;font-size:16px;color:var(--ink);padding:0;border:0;background:transparent}
@@ -46,8 +52,4 @@ html{scroll-padding-bottom:90px}
 #detail .shift-detail #task-report-form input{min-height:51px;font-size:16px}
 #detail .shift-detail label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px;min-height:48px}
 #detail .shift-detail label input[type=checkbox]{width:24px;height:24px;accent-color:var(--green)}
-#app .crm-shell nav.crm-nav button .icon{min-width:21px;min-height:21px}
-body #app .crm-shell .crm-heading{position:fixed;display:block;inset:auto 0 0;width:100%;max-width:none;z-index:50;padding:0;border:none;height:auto;min-height:0;background:var(--panel)}
-body #app .crm-shell .crm-heading nav.crm-nav{position:static}
-body.tall-embed #app .crm-shell .crm-heading{position:sticky;top:0;bottom:auto}
 #app .atlas-start .atlas-demo select#shift-person{min-height:44px;appearance:none;padding-inline:12px}

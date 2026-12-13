@@ -432,19 +432,19 @@ function projectsView() {
     ${p.due ? `<span class="object-due">${icon("calendar")} Завершить до ${date(p.due)}</span>` : ""}
     ${objectTaskAction(p)}
   </article>`).join("");
-  const map = '<button class="object-link" data-action="work-map">Показать на карте'+icon("arrow")+'</button>';
+
   const clear = '<button class="object-link" data-clear-objects>Очистить поиск'+icon("close")+'</button>';
   return `<div class="object-overview">
-    ${query ? `<p role="status">${total ? count+" из "+state.projects.length : "Нет совпадений"}</p>${total ? clear : ""}` : map}
+    ${query ? `<p role="status">${total ? count+" из "+state.projects.length : "Нет совпадений"}</p>${total ? clear : ""}` : ""}
     ${!query ? attentionTrigger() : ""}
     <div class="objects-layout"><section class="object-list" aria-label="Объекты">
-      ${cards || (state.projects.length ? '<div class="object-tip"><b>Такого объекта нет</b>Попробуйте часть названия или укажите город.</div><button class="object-link" data-action="new-project">Создать новый объект</button>' : '<div class="object-tip">Создайте объект, чтобы добавить этапы и задачи.</div>')}
+      ${cards || (state.projects.length ? '<div class="object-tip"><b>Такого объекта нет</b>Попробуйте часть названия или укажите город.</div>' : '<div class="object-tip">Создайте объект, чтобы добавить этапы и задачи.</div><button class="primary" data-action="new-project">Создать первый объект</button>')}
     </section></div>
-    ${query ? (total ? map : "") : `<div class="object-box">
+    ${query ? "" : `<div class="object-box">
       <a href="work-guide.html" class="object-link"><span>Справочник работ<small>Готовые этапы и задачи</small></span>${icon("arrow")}</a>
       <button class="object-link" data-action="storage">Где хранятся данные${icon("arrow")}</button>
     </div>`}
-    ${query && !total ? '<button class="primary" data-clear-objects>Показать все объекты</button>' : query && total===1 ? `<button class="primary" data-project="${esc(items[0].id)}">Открыть объект</button>` : `<button class="primary" data-action="new-project">${state.projects.length?"Добавить объект":"Создать первый объект"}</button>`}
+    ${query && !total ? '<button class="primary" data-clear-objects>Показать все объекты</button>' : query && total===1 ? `<button class="primary" data-project="${esc(items[0].id)}">Открыть объект</button>` : ""}
   </div>`;
 }
 function layoutTaskScreen(main) {
@@ -929,7 +929,7 @@ function currentContent() {
 function render() {
   const shift=view==="shift";
   const currentNav=shift?[["today","Сегодня","calendar"],["tasks","Мои задачи","board"],["reports","Отчёты","file"]]:nav;
-  if(parent!==window) parent.postMessage({type:"belkhi-crm-mode",shift},location.origin);
+
 
   const storageNote = state.projects.some(item => item.cloud) ? "План и отчёты общих объектов обновляются с сервера при открытии раздела. Нажмите на объект или задачу, чтобы продолжить работу с общим прогрессом. Локальные объекты, команда и документы хранятся в этом браузере." : "Данные сохраняются в этом браузере. Облачная синхронизация не подключена.";
   document.title = "Работы · Белхи";
@@ -948,7 +948,14 @@ function render() {
           : ["Задача", "new-task"];
   if (view === "projects") projectFilter = "";
   root.innerHTML =
-    '<div class="crm-shell"><header class="crm-heading"><h1 class="sr-only">Работы</h1>' +
+    `<div class="crm-shell"><header class="crm-heading">
+      <h1><button id="works-menu" popovertarget="works-options">${shift?"Моя работа":"Работы"} ▾</button></h1>
+      <div popover id="works-options">
+        <button data-mode="projects">Обзор объектов</button>
+        <button data-mode="lead">Обзор руководителя</button>
+        <button data-mode="shift">Смена мастера</button>
+      </div>
+    </header>` +
     '<nav class="crm-nav" aria-label="Разделы CRM">' +
     currentNav
       .map(
@@ -964,7 +971,7 @@ function render() {
           "</span></button>",
       )
       .join("") +
-    '</nav></header><main class="crm-content"><div class="page-title"><h2>' +
+    '</nav><main class="crm-content"><div class="page-title"><h2>' +
     {
       projects: "Объекты",
       day: dayTab === "journal" ? "Журнал работ" : "План на день",
@@ -973,7 +980,7 @@ function render() {
       documents: "Документы и оплаты",
     }[view] +
     "</h2>" +
-    (view==="projects"?"":primary(...action)) +
+    (view==="projects"?'<div class="map-title-actions"><button class="primary" data-action="work-map">'+icon("map")+'Карта</button>'+(state.projects.length?primary(...action):"")+'</div>':primary(...action)) +
     '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p>' + (["day","tasks","team"].includes(view) ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
@@ -1150,7 +1157,7 @@ function restore() {
     taskMode = v.taskMode === "list" ? "list" : "board";
     taskListFilter = ["all","active","done"].includes(v.taskListFilter) ? v.taskListFilter : "all";
     documentKind = ["all","Договор","Акт","Смета"].includes(v.documentKind) ? v.documentKind : "all";
-  } else { v = null; if(state.projects.length && state.projects.every(p=>p.teamAccess))view="shift"; }
+  } else { v = null; }
   const revealSelector = revealSavedItem(pendingSavedItem);
   pendingSavedItem = null;
   render(); paintPanel();
@@ -3120,10 +3127,12 @@ async function extraSubmit(form, data) {
   return false;
 }
 
-window.addEventListener("message",e=>{
-  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=="belkhi-crm-switch")return;
+root.addEventListener("click",e=>{
+  const mode=e.target.closest("#works-options [data-mode]")?.dataset.mode;
+  if(!mode)return;
+  document.querySelector("#works-options").hidePopover();
   remember();
-  view=e.data.shift?"shift":"lead";
+  view=mode;
   query=projectFilter="";
   shiftTab="tasks";
   history.pushState({crm:snapshot()},"",location.pathname+location.search);
@@ -3133,12 +3142,10 @@ window.addEventListener("message",e=>{
 root.addEventListener("change",e=>{
   if(e.target.id==="shift-person"){demoMember=e.target.value;renderContent();remember();}
 });
-function positionWorkspaceNav(){
-  document.body.classList.toggle("tall-embed",parent!==window && window.innerHeight>parent.innerHeight);
-}
-if(window.frameElement) {
-  positionWorkspaceNav();
-  window.addEventListener("resize",positionWorkspaceNav);
-}
 await initializeWorkspace();
+// A tap on the main navigation starts at the overview. Reload and Back restore the current screen.
+if (window.frameElement?.dataset.openOverview && !location.hash) {
+  delete window.frameElement.dataset.openOverview;
+  remember();
+}
 restore();
