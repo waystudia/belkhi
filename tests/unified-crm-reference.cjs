@@ -84,6 +84,7 @@ const { pathToFileURL } = require("node:url");
       "read view must not open the edit form",
     );
     await p.locator("[data-task-check]").check();
+    await p.locator(".task-discussion summary").click();
     await p.locator("[name=comment]").fill("Покрытие проверено");
     await p.getByRole("button", { name: "Отправить комментарий" }).click();
     await p.locator(".task-comments").getByText("Покрытие проверено").waitFor();

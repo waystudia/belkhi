@@ -120,6 +120,7 @@ const paths = {
   close: "m6 6 12 12M6 18 18 6",
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v5l3 2",
   photo: "M3 7h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+  filter: "M3 4h18l-7 8v6l-4 2v-8z",
   book: "M2 4q5-2 10 1 5-3 10-1v16q-5-2-10 0-5-2-10 0zM12 5v15",
   more: "M5 12h.01M12 12h.01M19 12h.01",
 };
@@ -275,6 +276,13 @@ function sectionTitle(title, action = "", content = "") {
     "</div>" +
     content
   );
+}
+function scopeSummary() {
+  const name = projectFilter && project(projectFilter)?.name;
+  const label = "Фильтр по объекту" + (name ? " · " + esc(name) : "");
+  return view === "day"
+    ? icon("filter") + '<span class="sr-only">' + label + '</span>' + (name ? '<i aria-hidden="true"></i>' : "")
+    : label;
 }
 function projectSelect() {
   return (
@@ -443,14 +451,44 @@ function workspaceTaskCard(task, cardClass = "task-row work-task-row") {
   const amount = task.type === "Количество" ? `<span class="work-task-volume">Выполнено ${esc(task.amount || 0)} из ${esc(task.target || 0)} ${esc(task.unit)}</span>` : "";
   return `<button type="button" class="${cardClass}" data-task="${esc(task.id)}"><span class="work-task-heading"><strong>${esc(task.name)}</strong>${status(task)}</span><small class="work-task-object">Объект: ${esc(project(task.project)?.name || "Не указан")}</small><small class="work-task-person">Исполнитель: ${esc(taskAssignee(task))}</small>${amount}<span class="work-task-footer"><small class="${overdue ? "work-task-overdue" : ""}">${overdue ? "Срок прошёл · " + date(task.due) : task.due ? "Завершить до " + date(task.due) : "Срок не задан"}${task.time ? " · " + esc(task.time) : ""}</small><span>Открыть задачу</span></span></button>`;
 }
+function dayProjectCards(tasks) {
+  const groups = new Map();
+  for (const task of tasks) {
+    if (!groups.has(task.project)) groups.set(task.project, []);
+    groups.get(task.project).push(task);
+  }
+  return Array.from(groups, ([id, rows]) => {
+    const item = project(id);
+    const heading = item ? `<button class="day-object" data-project="${esc(id)}">
+      ${projectImage(item)}<span><strong>${esc(item.name)}</strong>
+      ${item.place ? `<small>${icon("map")}${esc(item.place)}</small>` : ""}</span>${icon("arrow")}
+    </button>` : "<h3>Без объекта</h3>";
+    return `<section class="day-card">${heading}${rows.map(task => `
+      <button class="schedule-row" data-task="${esc(task.id)}">
+        <span class="task-state ${esc(task.status)}">${task.status === "done" ? icon("check") : ""}</span>
+        ${task.time ? `<time>${esc(task.time)}</time>` : ""}
+        <span class="day-task-info"><strong>${esc(task.name)}</strong><small>${icon("people")}${esc(taskAssignee(task))}</small></span>
+        ${status(task)}
+      </button>`).join("")}</section>`;
+  }).join("");
+}
 function dayView() {
   const today = crmToday();
-  const tasks = activeTasks().filter(t => t.due === day).sort((a,b) => Number(a.status === "done") - Number(b.status === "done") || (a.time || "99:99").localeCompare(b.time || "99:99"));
-  const overdue = nextWork(activeTasks()).filter(t => validDue(t.due) && t.due < today && t.due !== day);
-  const undated = nextWork(activeTasks()).filter(t => !validDue(t.due));
-  const heading = day === today ? "На сегодня" : "На " + fullDate(day);
-  return `<div class="day-layout"><section class="day-plan"><div class="date-line"><label class="plan-date-control">${icon("calendar")}<span class="sr-only">Дата плана</span><span class="plan-date-display" aria-hidden="true">${day.slice(8,10)}.${day.slice(5,7)}.${day.slice(0,4)}</span><input id="plan-date" type="date" value="${day}" aria-label="Дата плана"></label>${day !== today ? `<button class="text-button" data-date="${today}">Сегодня</button>` : ""}<button type="button" class="primary day-inline-create" data-action="new-task">${icon("plus")} Задача</button></div>${weekStrip()}
-    <section class="day-task-group"><div class="day-group-heading"><h3>${esc(heading)}</h3><span>${taskCount(tasks.length)}</span></div><p class="section-help">Задачи со сроком на выбранный день.</p>${tasks.map(task => workspaceTaskCard(task,"schedule-row work-task-row")).join("") || empty("На выбранную дату задач нет. Добавьте задачу кнопкой вверху или проверьте дела ниже.")}</section>
+  const filtered = activeTasks();
+  const tasks = filtered.filter(t => t.due === day).sort((a,b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
+  const done = tasks.filter(t => t.status === "done").length;
+  const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+  const pending = nextWork(filtered);
+  const overdue = pending.filter(t => validDue(t.due) && t.due < today && t.due !== day);
+  const undated = pending.filter(t => !validDue(t.due));
+  return `<div class="day-layout"><section class="day-plan">
+    <section class="day-card day-calendar">
+      <div class="date-line"><label class="plan-date-control">${icon("calendar")}<span class="plan-date-display" aria-hidden="true">${fullDate(day)} ${day.slice(0,4)}</span><input id="plan-date" type="date" value="${day}" aria-label="Дата плана"></label>${day !== today ? `<button class="text-button" data-date="${today}">Сегодня</button>` : ""}</div>
+      ${weekStrip()}
+      <div class="day-total" role="status">${tasks.length ? `<b style="--done:${percent}%">${percent}%</b>Выполнено ${done} из ${tasks.length}` : query || projectFilter ? "По фильтру на этот день задач нет" : "На этот день задач нет"}</div>
+    </section>
+    ${dayProjectCards(tasks)}
+    <button type="button" class="primary day-inline-create" data-action="new-task">${icon("plus")} Добавить задачу</button>
     ${overdue.length ? `<section class="day-backlog"><div class="day-group-heading"><h3>Просроченные задачи</h3><span>${overdue.length}</span></div><p class="section-help">Не завершены к сегодняшнему дню. Запишите результат или измените срок в задаче.</p>${overdue.map(task => workspaceTaskCard(task,"small-task work-task-row")).join("")}</section>` : ""}
     ${undated.length ? `<section class="day-backlog"><div class="day-group-heading"><h3>Без срока</h3><span>${undated.length}</span></div><p class="section-help">Эти задачи ещё не привязаны к дате. Срок можно указать в карточке задачи.</p>${undated.map(task => workspaceTaskCard(task,"small-task work-task-row")).join("")}</section>` : ""}
     </section><aside class="day-aside">${journalView(3)}<button class="secondary" data-day-tab="journal">Открыть журнал работ</button></aside></div>`;
@@ -614,7 +652,7 @@ function render() {
     }[view] +
     "</h2>" +
     (view==="projects"?'<div class="map-title-actions"><button class="primary" data-action="work-map">'+icon("map")+'Карта</button>'+primary(...action)+'</div>':primary(...action)) +
-    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p><div class="search-row"><label class="search">' +
+    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p>' + (view === "day" ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
     {
@@ -627,8 +665,8 @@ function render() {
     '" value="' +
     esc(query) +
     '"></label></div>' +
-    (view !== "projects" ? '<details class="scope-options"><summary>Фильтр по объекту' +
-      (projectFilter ? ' · ' + esc(project(projectFilter)?.name) : '') + '</summary>' + projectSelect() + '</details>' : '') +
+    (view !== "projects" ? '<details class="scope-options"><summary>' + scopeSummary() + '</summary>' + projectSelect() + '</details>' : '') +
+    (view === "day" ? '</div>' : '') +
     '<div id="work-content">' +
     currentContent() +
     '</div>' + (view === 'projects' ? '<p><a href="work-guide.html">Справочник этапов и задач</a></p>' : '') + '<details class="crm-storage-note"><summary>Хранение данных</summary><p>' + storageNote + '</p></details></main></div>';
@@ -1228,8 +1266,7 @@ document.addEventListener("change", (event) => {
   }
   if (event.target.id === "project-filter") {
     projectFilter = event.target.value;
-    event.target.closest("details").querySelector("summary").textContent =
-      "Фильтр по объекту" + (projectFilter ? " · " + project(projectFilter).name : "");
+    event.target.closest("details").querySelector("summary").innerHTML = scopeSummary();
     renderContent();
     remember();
   }
