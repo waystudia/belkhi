@@ -181,6 +181,12 @@ function sharedFormProject(form, data) {
   }
   return "";
 }
+const demoPortraits = {
+  finish: ["Руслан Алиев","Отделочник","РА"],
+  paint: ["Адам Умаров","Маляр","АУ"],
+  concrete: ["Иса Исаев","Бетонщик","ИИ"],
+  electric: ["Муса Абаев","Электрик","МА"]
+};
 const avatar = (id) => {
   const member = person(id);
   if (
@@ -188,6 +194,9 @@ const avatar = (id) => {
     /^data:image\/(jpeg|png|webp);base64,/.test(member.photo.url)
   )
     return '<img class="avatar" src="' + esc(member.photo.url) + '" alt="">';
+  if (member?.demoPortrait && Object.hasOwn(demoPortraits, member.demoPortrait)) {
+    return `<span aria-hidden="true" class="avatar crew-portrait portrait-${member.demoPortrait}"></span>`;
+  }
   return (
     '<span class="avatar ' +
     esc(member?.color || "slate") +
@@ -584,14 +593,17 @@ function teamAssign(member) {
 }
 function employeeCard({member, projects, count}) {
   const phone = contactNumber(member);
-  return `<article class="person-row">
+  return `<article class="person-row${member.demoPortrait ? " demo-worker" : ""}">
     ${teamIdentity(member)}
     ${phone ? `<div class="crew-links">
       <a href="tel:${phone}" aria-label="Позвонить: ${esc(member.name)}">${icon("phone")}</a>
       <a href="sms:${phone}" aria-label="Написать SMS: ${esc(member.name)}">${icon("message")}</a>
+    </div>` : member.demoPortrait ? `<div class="crew-links">
+      <button disabled aria-disabled="true" aria-label="Звонок недоступен в демо">${icon("phone")}</button>
+      <button disabled aria-disabled="true" aria-label="SMS недоступно в демо">${icon("message")}</button>
     </div>` : ""}
     <div class="person-tasks">${projects.map(item => `<button data-project="${esc(item.id)}">${icon("home")}${esc(item.name)}</button>`).join("")}</div>
-    <div class="person-load"><span class="team-task-count">${count ? taskCount(count) : "Без задач"}</span>${teamAssign(member)}</div>
+    <div class="person-load"><span class="team-task-count${count ? "" : " idle"}">${count ? taskCount(count) : "Без задач"}</span>${teamAssign(member)}</div>
   </article>`;
 }
 function crewProjects(rows) {
@@ -625,6 +637,7 @@ function teamView() {
   const members = state.people.filter(member => [member.name,member.role,member.job,member.phone].join(" ")
     .toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru"))).map(member => {
     const ids = new Set(teamInvitations.filter(i => i.status === "accepted" && i.member_id === member.id).map(i => i.tender_id));
+    if (member.demoProject) ids.add(member.demoProject);
     const counts = new Map();
     let count = 0;
     for (const task of state.tasks) {
@@ -646,7 +659,8 @@ function teamView() {
   const content = teamMode === "projects" ? crewProjects(rows) : teamMode === "load" ? crewLoad(rows) : rows.map(employeeCard).join("");
   return `<div class="crew-switch segmented" role="group" aria-label="Вид команды">
     ${modes.map(([id,label]) => `<button data-team-mode="${id}" aria-pressed="${teamMode === id}">${label}</button>`).join("")}</div>
-    ${teamMode === "load" ? `<div class="crew-stats day-card"><span><b>${scoped.length}</b>В команде</span><span><b>${busy}</b>Есть задачи</span><span><b>${scoped.length-busy}</b>Без задач</span></div>` : ""}
+    ${teamMode === "people" ? `<h2 class="crew-title">Сотрудники <span>${rows.length}</span></h2>` : ""}
+    ${teamMode === "load" ? `<div class="crew-stats day-card"><span><b>${scoped.length}</b>В команде</span><span><b>${busy}</b>Заняты</span><span><b>${scoped.length-busy}</b>${plural(scoped.length-busy,"Свободен","Свободны","Свободны")}</span></div>` : ""}
     <div class="segmented team-task-filter" role="group" aria-label="Назначенные задачи">
     ${filters.map(([id,label]) => `<button data-people="${id}" aria-pressed="${personFilter === id}">${label}</button>`).join("")}</div>
     ${teamInvitationSection()}
@@ -806,6 +820,7 @@ function render() {
     title.querySelector("button").innerHTML = icon("plus") + (view === "team" ? " Пригласить сотрудника" : " Добавить задачу");
     root.querySelector("#work-content").after(title);
   }
+  layoutCrew();
   enhanceSelects(root);
   document.querySelector("#workspace-search").oninput = (e) => {
     query = e.target.value;
@@ -817,8 +832,16 @@ function render() {
   if (active && menu)
     menu.scrollLeft = Math.max(0, active.offsetLeft - menu.offsetLeft - 12);
 }
+function layoutCrew() {
+  if (view !== "team") return;
+  const search = root.querySelector(".day-search");
+  root.querySelectorAll(".crm-content > :is(.crew-title,.crew-stats)").forEach(el => el.remove());
+  const heading = root.querySelector("#work-content :is(.crew-title,.crew-stats)");
+  if (heading) search.before(heading);
+}
 function renderContent() {
   document.querySelector("#work-content").innerHTML = currentContent();
+  layoutCrew();
   enhanceSelects(document.querySelector("#work-content"));
 }
 function snapshot(trigger) {
@@ -1176,7 +1199,7 @@ function projectStages(item, tasks) {
 function mapPreview(item){
   const tasks=projectTasks(item.id);
   const task=tasks.find(t=>t.status==='doing') || tasks.find(t=>t.status!=='done');
-  const members=[person(task?.assignee),person(item.manager),item.mapContractor,...tasks.map(t=>person(t.assignee))].filter(Boolean);
+  const members=[person(task?.assignee),person(item.manager),item.mapContractor,...tasks.map(t=>person(t.assignee)),...state.people.filter(m=>m.demoProject===item.id)].filter(Boolean);
   const contacts=[...new Map(members.map(m=>[m.id||m.name,m])).values()].map(m=>{
     const phone=String(m.phone||'').replace(/[ ()-]/g,'');
     const actions=/^\+?\d{10,15}$/.test(phone)?`<div class="map-contact-actions"><a href="sms:${phone}">Написать SMS</a><a href="tel:${phone}">Позвонить</a></div>`:'<small>Телефон не указан</small>';
@@ -1193,7 +1216,7 @@ function projectPanel(item) {
   const requested = new URLSearchParams(location.hash.split("?")[1] || "").get("tab");
   const tab = ["tasks","people","photos","documents"].includes(requested) ? requested : "tasks";
   const tasks = projectTasks(item.id), done = tasks.filter(task => task.status === "done").length;
-  const workers = [...new Set(tasks.map(task => task.assignee).filter(Boolean))];
+  const workers = [...new Set([...tasks.map(task => task.assignee), ...state.people.filter(m => m.demoProject === item.id).map(m => m.id)].filter(Boolean))];
   const photos = tasks.filter(task => task.upload || task.photo);
   const documents = state.documents.filter(doc => doc.project === item.id);
   const tabs = [["tasks","Задачи",tasks.length],["people","Команда",workers.length],["photos","Фото",photos.length],["documents","Документы",documents.length]];
@@ -1720,6 +1743,39 @@ window.addEventListener("storage", (event) => {
     render();
   }
 });
+// Upgrade only the built-in local sample. Preserve edits and existing task progress.
+function seedDemoCrew(jobs) {
+  if (scope !== "workspace" || state.demoEnrichmentVersion !== 1 || jobs.some(job => job.cloud)) return;
+  const samples = jobs.filter(job => job.demo && job.id.startsWith("crm-demo-")).map(job => project(job.id)).filter(item => item?.demo && !item.cloud);
+  const flat = samples.find(item => item.id.endsWith("-finish"));
+  const house = samples.find(item => flat?.id === item.id + "-finish");
+  if (!flat || !house) return;
+  const ids = {};
+  for (const [key,[name,role,initials]] of Object.entries(demoPortraits)) {
+    const id = "crm-demo-person-" + key;
+    const existing = person(id);
+    if (existing && !existing.demoPortrait && existing.name !== "Демо · " + role && existing.name !== name) continue;
+    if (existing?.demoPortrait) { ids[key] = id; continue; }
+    const worker = existing || {id};
+    Object.assign(worker,{name,role,initials,demoPortrait:key,demoProject:["finish","paint"].includes(key) ? flat.id : house.id});
+    ids[key] = id;
+    if (!existing) {
+      const before = state.people.findIndex(m => m.id === "crm-demo-person-concrete");
+      if (key === "paint" && before >= 0) state.people.splice(before,0,worker);
+      else state.people.push(worker);
+    }
+  }
+  for (const [item,key,slug,name,stage] of [
+    [flat,"finish","skirting","Установить плинтусы","Чистовая отделка"],
+    [flat,"paint","ceiling","Покрасить потолок","Чистовая отделка"],
+    [house,"concrete","forms","Собрать опалубку","Фундамент"]
+  ]) {
+    const id = item.id + "/" + slug;
+    if (!ids[key] || state.tasks.some(t => t.id === id) || !item.stages.some(s => s.name === stage)) continue;
+    state.tasks.push({id,name,project:item.id,stage,assignee:ids[key],status:"planned",type:"Галочка",due:"",time:"",comments:[],checklist:[]});
+  }
+  state.demoEnrichmentVersion = 2;
+}
 function applyWorkspaceInput(input) {
   canInviteTeam=input.canInviteTeam===true;
   teamInvitations=Array.isArray(input.teamInvitations)?input.teamInvitations.filter(item=>item && typeof item.id==="string" && ["pending","accepted","declined","revoked"].includes(item.status)):[];
@@ -1825,6 +1881,7 @@ function applyWorkspaceInput(input) {
     }
     state.demoEnrichmentVersion=1;
   }
+  seedDemoCrew(input.jobs || []);
   if (scope === "workspace" && !state.demoTaskStatusVersion) {
     for (const task of state.tasks) {
       if (project(task.project)?.demo && task.type === "Количество" && task.status === "planned" && Number(task.amount) > 0) task.status = "doing";

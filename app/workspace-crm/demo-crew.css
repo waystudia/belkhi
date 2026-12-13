@@ -1,0 +1,12 @@
+/* Circular viewports over the four supplied portraits (1254px reference). */
+.avatar.crew-portrait {
+  background-image:url("../media/demo-team.png")!important;
+  background-size:1791.43% auto!important;
+  background-position:3.46% var(--portrait-y)!important;
+  background-repeat:no-repeat!important;
+  border-radius:50%;
+}
+.portrait-finish {--portrait-y:43.4%}
+.portrait-paint {--portrait-y:56.0%}
+.portrait-concrete {--portrait-y:68.8%}
+.portrait-electric {--portrait-y:81.62%}

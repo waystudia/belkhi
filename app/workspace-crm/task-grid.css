@@ -333,3 +333,35 @@ body:is([data-section=tasks],[data-section=team]) .crm-content .page-title butto
 .crew-stats b {display:block;font-size:20px}
 #work-content .person-tasks button {justify-content:flex-start;text-align:left}
 #work-content .person-identity:only-child,#work-content .person-identity:has(+.person-tasks) {grid-column:1/-1}
+
+.crm-content .crew-title {font-size:21px;line-height:1.3;margin:0 0 12px;font-weight:700}
+.crew-title span {color:var(--muted)}
+.crm-content .crew-stats {padding:12px 0;margin-bottom:12px}
+.crew-stats b {font-size:24px}
+.crew-stats span:nth-child(2) b {color:var(--green)}
+#work-content .crew-switch {margin:0 0 8px}
+#work-content .team-task-filter {margin-bottom:16px}
+#work-content .demo-worker {column-gap:2px;row-gap:3px;align-items:start}
+#work-content .demo-worker .avatar {position:absolute;left:0;top:0;width:clamp(48px,17vw,62px);height:clamp(48px,17vw,62px)}
+#work-content .demo-worker .person-identity {position:relative;align-items:start;padding-left:calc(clamp(48px,17vw,62px) + 10px)}
+#work-content .demo-worker .person-identity strong {font-size:clamp(14px,4.3vw,17px)}
+#work-content .demo-worker .person-identity small {font-size:13px;font-weight:400}
+#work-content .demo-worker .person-tasks,#work-content .demo-worker .person-load {padding-left:calc(clamp(48px,17vw,62px) + 10px)}
+#work-content .demo-worker .person-tasks {justify-content:flex-start;margin-left:0}
+#work-content .demo-worker .person-tasks button {width:auto;flex:0 1 auto;text-align:left;min-height:22px}
+#work-content .demo-worker .person-load {justify-content:start}
+#work-content .demo-worker .person-load button {display:none}
+#work-content .team-task-count {display:inline-flex;border-radius:20px;padding:4px 10px;background:var(--mint,#e2f4e8);font-weight:550}
+#work-content .team-task-count.idle {background:var(--line)}
+#work-content .crew-links button:disabled {display:grid;place-items:center;padding:0;width:30px;min-height:34px;background:transparent;border:none;color:var(--ink);opacity:1}
+#work-content .crew-links button:first-child {color:var(--green)}
+.crew-links .icon {width:19px;height:19px}
+.team-roster .day-card .avatar {width:42px;height:42px}
+.team-roster .day-object>:is(img,.object-placeholder) {width:86px;height:64px}
+.crew-load summary {display:flex;gap:8px;align-items:center;list-style:none;font-size:15px;padding-bottom:12px}
+.crew-load summary::-webkit-details-marker {display:none}
+.crew-load summary:before {content:"";width:11px;height:11px;border-radius:50%;background:#89928c}
+.crew-load:has(progress) summary:before {background:#008344}
+.crew-load summary:after {content:"";margin-left:auto;width:8px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.crew-load[open] summary:after {transform:rotate(225deg)}
+.crew-line progress {width:calc(100% - 50px);margin-left:50px;height:8px}
