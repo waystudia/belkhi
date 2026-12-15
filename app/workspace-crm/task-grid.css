@@ -505,3 +505,7 @@ form.assignment-form {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 #task-form .task-photo-preview:has(figure+figure) {display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:7px;align-items:start}
 #task-form .task-photo-preview button {grid-column:1/-1}
 #task-form .task-photo-preview figcaption {overflow-wrap:anywhere}
+form.assignment-form label.assignment-due {display:grid;grid-template-columns:auto max-content minmax(0,1fr);white-space:nowrap;align-items:center}
+form.assignment-form label.assignment-due input[type=date] {width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+#detail .person-profile .task-tail {min-width:max-content;flex:none}
+#detail .person-profile .task-tail .status {white-space:nowrap;max-width:none;overflow-wrap:normal}
