@@ -1,7 +1,7 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const assert=require('node:assert/strict');
 const base=process.argv[2]||'http://127.0.0.1:4182/';
-const fixture={version:1,projects:[{id:'p1',name:'Квартира',place:'Грозный',phase:'Отделка',stages:[{id:'s',name:'Работы'}]},{id:'p2',name:'Дом',place:'Грозный',phase:'Фундамент',stages:[]}],people:[{id:'m1',name:'Тестовый мастер',role:'Отделочник',phone:'+79991234567',initials:'ТМ',color:'green'},{id:'m2',name:'Без задачи',role:'Электрик',initials:'БЗ',color:'blue'}],tasks:[{id:'t1',project:'p1',name:'Уложить пол',assignee:'m1',status:'doing',type:'Количество',target:60,amount:30,unit:'м²',due:'2026-12-20'},{id:'t2',project:'p2',name:'Подготовить материал',assignee:'',status:'planned',type:'Галочка',due:'2026-12-25'},{id:'t3',project:'p1',name:'Сдать этап',assignee:'m1',status:'done',type:'Галочка',due:'2026-12-21'}],documents:[],journal:[]};
+const fixture={version:1,projects:[{id:'p1',name:'Квартира',place:'Грозный',phase:'Отделка',stages:[{id:'s',name:'Работы'}]},{id:'p2',name:'Дом',place:'Грозный',phase:'Фундамент',stages:[]}],people:[{id:'m1',name:'Тестовый мастер',role:'Отделочник',phone:'+79991234567',initials:'ТМ',color:'green'},{id:'m2',name:'Без задачи',role:'Электрик',initials:'БЗ',color:'blue'}],tasks:[{id:'t1',project:'p1',name:'Уложить пол',stage:'Работы',assignee:'m1',status:'doing',type:'Количество',target:60,amount:30,unit:'м²',due:'2026-12-20'},{id:'t2',project:'p2',name:'Подготовить материал',assignee:'',status:'planned',type:'Галочка',due:'2026-12-25'},{id:'t3',project:'p1',name:'Сдать этап',assignee:'m1',status:'done',type:'Галочка',due:'2026-12-21'}],documents:[],journal:[]};
 async function checkContrast(page, selectors) {
  const cases=await page.evaluate(selectors=>{
   const rgb=value=>{const parts=(value.match(/[\d.]+/g)||[]).map(Number);return [parts[0]||0,parts[1]||0,parts[2]||0,parts.length>3?parts[3]:1]};
@@ -26,6 +26,11 @@ async function checkContrast(page, selectors) {
   assert.deepEqual(await p.locator('.crew-stats b').allTextContents(),['2','1','1']);
   await p.locator('.crew-load [data-assign=m2]').tap();
   await p.locator('#assign-form').waitFor();
+  assert.match(await p.locator('#assign-form .picker-task').innerText(),/Дом[\s\S]*Без этапа[\s\S]*Подготовить материал/);
+  await choose('task','Уложить пол · Квартира','#assign-form');
+  assert.match(await p.locator('#assign-form .picker-task').innerText(),/Квартира[\s\S]*Этап · Работы[\s\S]*Уложить пол/);
+  assert.equal(await p.locator('#assign-form [name=due]').inputValue(),'2026-12-20');
+  assert.equal(await p.locator('#assign-form .picker-person .avatar').count(),1);
   await p.locator('[data-close-panel]').tap();
   await p.locator('[data-team-mode=load][aria-pressed=true]').waitFor();
   await p.locator('[data-team-mode=people]').tap();

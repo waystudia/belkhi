@@ -9,7 +9,7 @@ import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profil
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261213-expense';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261215-crew';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-team-link-2';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-2';

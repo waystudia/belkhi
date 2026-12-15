@@ -1,7 +1,7 @@
 import {drawWorkMap,releaseMap} from './work-map.js';
 import './plan-picker.js';
 import {invitationForm, bindInvitation, requestTeam} from "./team-invite.js";
-import {enhanceSelects} from "./modern-select.js?v=20261206-team-link-2";
+import {enhanceSelects as enhanceNativeSelects} from "./modern-select.js?v=20261215-crew";
 import { statuses, initialData } from "./data.js?v=20261206-team-link-2";
 import {
   serviceAreas as servicePlaces,
@@ -168,7 +168,7 @@ function sharedRouteProject(kind, id) {
   return "";
 }
 function sharedFormProject(form, data) {
-  if (["stage-form", "edit-project-form"].includes(form.id)) return form.dataset.id;
+  if (["stage-form", "edit-project-form", "project-manager-form"].includes(form.id)) return form.dataset.id;
   if (form.id === "task-report-form") {
     const task = state.tasks.find(task => task.id === form.dataset.id);
     return task ? {id:task.project,taskId:task.legacyId} : "";
@@ -1148,12 +1148,17 @@ function taskForm(task = {}, assigned = "") {
   const editableProjects = state.projects.filter(item => !item.cloud);
   const editing = Boolean(task.id), projectId = task.project || (project(localTaskProject())?.cloud ? "" : localTaskProject()) || editableProjects[0]?.id;
   const selectedType = task.type || "Галочка";
-  return `<form id="task-form" class="task-compose">
-    <div class="form-pair task-context-fields">
+  const fromProject = !editing && projectId && history.state?.localTaskProject === projectId;
+  const contextFields = fromProject
+      ? `<input type="hidden" name="project" value="${esc(projectId)}"><input type="hidden" name="status" value="planned">`
+      : `<div class="form-pair task-context-fields">
       ${editing ? `<input type="hidden" name="project" value="${esc(projectId)}"><div class="fixed-project"><small>Объект</small><strong>${esc(project(projectId)?.name)}</strong></div>` : `<label>Объект<select name="project" aria-label="Объект" required>${options(editableProjects,projectId)}</select></label>`}
       <label>Статус<select name="status" aria-label="Статус">${Object.entries(statuses).map(([id,value])=>'<option value="'+id+'" '+((task.status || 'planned')===id?'selected':'')+'>'+value.label+'</option>').join("")}</select></label>
     </div>
     ${!editing && state.projects.some(item => item.cloud) ? '<p class="form-note">Задачи общих объектов добавляются через их карточки.</p>' : ""}
+    `;
+  return `<form id="task-form" class="task-compose">
+    ${contextFields}
     <label>Название<input name="name" required maxlength="120" value="${esc(task.name)}" placeholder="Например, уложить пол"></label>
     <div class="form-pair">
       <label>Этап<select name="stage" aria-label="Этап работ">${taskStageOptions(projectId,task.stage || (!editing && history.state?.localTaskStage) || "")}</select></label>
@@ -1212,17 +1217,40 @@ function mapPreview(item){
     <section class="map-crew"><h3>Исполнители</h3>${contacts||'<p>Мастер пока не назначен</p>'}</section>`};
 
 }
+function projectTeam(item, workers, tasks) {
+  const manager = person(item.manager);
+  const crew = workers.filter(id => id !== manager?.id);
+  const row = id => {
+    const member = person(id);
+    const count = tasks.filter(task => task.assignee === id && task.status !== "done").length;
+    const info = [member?.role, count ? taskCount(count) + " в работе" : "Нет активных задач"].filter(Boolean).join(" · ");
+    return `<button class="person-detail-row" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(member?.name || "Работник")}</strong><small>${esc(info)}</small></span></button>`;
+  };
+  return `<section class="project-lead">
+    <h3>Ответственный за объект</h3>
+    ${manager ? row(manager.id) : '<p>Не назначен</p>'}
+    ${!item.cloud && state.people.length ? `<details>
+      <summary>${manager ? "Сменить" : "Назначить"} ответственного</summary>
+      <form id="project-manager-form" data-id="${esc(item.id)}">
+        <select name="manager" aria-label="Ответственный за объект"><option value="">Не назначен</option>${options(state.people,item.manager)}</select>
+        <button type="submit" class="primary">Сохранить</button>
+      </form>
+    </details>` : ""}
+    ${!item.cloud && !state.people.length ? '<button class="text-button" data-action="new-person">Добавить работника</button>' : ""}
+  </section>
+  ${crew.length ? `<h3 class="project-crew-title">Исполнители · ${crew.length}</h3>${crew.map(row).join("")}` : ""}`;
+}
 function projectPanel(item) {
   const requested = new URLSearchParams(location.hash.split("?")[1] || "").get("tab");
   const tab = ["tasks","people","photos","documents"].includes(requested) ? requested : "tasks";
   const tasks = projectTasks(item.id), done = tasks.filter(task => task.status === "done").length;
-  const workers = [...new Set([...tasks.map(task => task.assignee), ...state.people.filter(m => m.demoProject === item.id).map(m => m.id)].filter(Boolean))];
+  const workers = [...new Set([person(item.manager)?.id, ...tasks.map(task => task.assignee), ...state.people.filter(m => m.demoProject === item.id).map(m => m.id)].filter(Boolean))];
   const photos = tasks.filter(task => task.upload || task.photo);
   const documents = state.documents.filter(doc => doc.project === item.id);
   const tabs = [["tasks","Задачи",tasks.length],["people","Команда",workers.length],["photos","Фото",photos.length],["documents","Документы",documents.length]];
   let content = "";
   if (tab === "tasks") content = projectStages(item,tasks);
-  if (tab === "people") content = workers.map(id => `<button class="person-detail-row" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(person(id)?.name || "Работник")}</strong><small>${esc(person(id)?.role || "")} · ${taskCount(tasks.filter(task => task.assignee === id && task.status !== "done").length)} в работе</small></span></button>`).join("") || '<div class="project-plan-empty"><h3>Исполнители пока не назначены</h3><p>Откройте задачу и выберите, кто её выполняет.</p></div>';
+  if (tab === "people") content = projectTeam(item, workers, tasks);
   if (tab === "photos") content = '<div class="project-gallery">' + (photos.map(task => `<button data-task="${esc(task.id)}">${taskPhoto(task)}<span>${esc(task.name)}</span></button>`).join("") || empty("Фотографии появятся здесь после добавления фотоотчётов к задачам.")) + '</div>';
   if (tab === "documents") content = documents.map(doc => `<button class="attention-row project-document-row" data-document="${esc(doc.id)}">${icon("file")}<span><strong>${esc(doc.name)}</strong><small>${esc(doc.kind)} · ${doc.status === "waiting" ? "Ожидается получение" : "Получен"}</small></span><span>Открыть</span></button>`).join("") + expensePanel(item);
   const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
@@ -1249,7 +1277,7 @@ function projectPanel(item) {
       </form>
     </section>
     <div class="detail-tabs project-tabs" role="group" aria-label="Сведения об объекте">${tabs.map(([id,label,count]) => `<button type="button" data-project-tab-choice="${id}" data-id="${esc(item.id)}" aria-pressed="${tab === id}">${label}<span>${count}</span></button>`).join("")}</div>
-    <section class="project-panel">${tab==='tasks'? `<details class="project-guide"><summary>${icon("book")} Справочник</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div><div class="project-actions">${primary("Добавить задачу","new-task")}</div></section>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
+    <section class="project-panel">${tab==='tasks'? `<details class="project-guide"><summary>${icon("book")} Справочник</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div>${tab === "tasks" ? `<div class="project-actions">${primary("Добавить задачу","new-task")}</div>` : ""}</section>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
 }
 function expensePanel(item) {
   const rows = item.expenses || [];
@@ -2101,6 +2129,29 @@ function workerForm(member = {}) {
   return panelHeader(editing ? "Изменить работника" : "Добавить работника") + '<div class="detail-body person-editor"><form id="person-form"' + (editing ? ' data-id="' + esc(member.id) + '"' : "") + '><p class="form-note">Запись нужна для назначения задач. Человек не получит приглашение или уведомление.</p><label>Имя и фамилия<input name="name" required maxlength="100" autocomplete="name" value="' + esc(member.name) + '" placeholder="Как обращаться к работнику"></label><label>Специальность<input name="role" required maxlength="100" value="' + esc(member.role) + '" placeholder="Например, отделочник"></label><label>Телефон · необязательно<input name="phone" type="tel" maxlength="25" inputmode="tel" autocomplete="tel" value="' + esc(member.phone) + '" placeholder="+7 999 123-45-67"></label>' + inputFile("Фото работника · необязательно","photo","image/jpeg,image/png,image/webp") +
     (member.photo?.url && /^data:image\/(jpeg|png|webp);base64,/.test(member.photo.url) ? '<img class="worker-form-photo" src="' + esc(member.photo.url) + '" alt="Сохранённое фото работника">' : "") + removePhotoButton('worker',member.id) + '<div class="form-actions"><button class="primary" type="submit">' + (editing ? "Сохранить изменения" : "Добавить работника") + '</button></div></form></div>';
 }
+function enhanceSelects(container) {
+  enhanceNativeSelects(container, decoratePicker);
+}
+function decoratePicker(select, option, text, control) {
+  control.removeAttribute("aria-description");
+  if (!option?.value) return;
+  const inMenu = control.getAttribute("role") === "option";
+  if (select.name === "assignee" || select.name === "manager") {
+    const member = person(option.value);
+    if (!member || (!inMenu && select.closest(".task-compose"))) return;
+    if (inMenu) control.setAttribute("aria-label", option.label);
+    if (member.role) control.setAttribute("aria-description", member.role);
+    text.innerHTML = `<span class="picker-person">${avatar(member.id)}<span><strong>${esc(member.name)}</strong>${member.role ? `<small>${esc(member.role)}</small>` : ""}</span></span>`;
+  } else if (select.name === "task" && select.closest(".assignment-form")) {
+    if (inMenu) control.setAttribute("aria-label", option.label);
+    control.setAttribute("aria-description", option.dataset.search);
+    text.innerHTML = `<span class="picker-task">
+      <span>${icon("home")}${esc(option.dataset.project)}</span>
+      <small>${esc(option.dataset.search)}</small>
+      <strong>${esc(option.dataset.title)}</strong>
+    </span>`;
+  }
+}
 function assignmentTasks() {
   return state.tasks.filter(task => task.status !== "done" && !project(task.project)?.cloud && (!projectFilter || task.project === projectFilter)).sort((a,b) => Number(Boolean(a.assignee)) - Number(Boolean(b.assignee)));
 }
@@ -2119,7 +2170,20 @@ function assignmentForm(id = "", inline = false) {
   if (!available.length) return '<div class="assignment-empty"><h3>Пока нет задач для назначения</h3><p>Создайте задачу и сразу выберите её исполнителя.</p><button type="button" class="primary" data-action="new-task" data-assignee="' + esc(id) + '">Создать задачу</button></div>';
   if (!state.people.length) return '<div class="assignment-empty"><h3>Добавьте работника</h3><p>После этого можно будет назначить ему существующую задачу.</p><button type="button" class="primary" data-action="new-person">Добавить работника</button></div>';
   const selected = available[0];
-  return `<form class="assignment-form" id="${inline ? "assign-inline-form" : "assign-form"}"><p class="form-note">Выберите существующую задачу и нового исполнителя.</p><label>Что нужно сделать<select name="task" required aria-label="Задача">${available.map(task => '<option value="' + esc(task.id) + '">' + esc(task.name) + ' · ' + esc(project(task.project)?.name || "Объект") + '</option>').join("")}</select></label><p class="assignment-current" data-assignment-current>${esc(selected.assignee ? "Сейчас выполняет: " + taskAssignee(selected) + ". Новое назначение заменит исполнителя." : "У задачи пока нет исполнителя.")}</p><label>Кто выполняет<select name="assignee" required aria-label="Ответственный">${options(state.people,id)}</select></label><label>Завершить до<input type="date" name="due" value="${validDue(selected.due) || ""}"><small class="form-note">Текущий срок задачи. Можно изменить или оставить пустым.</small></label><button class="primary" type="submit">Назначить задачу</button></form>`;
+  // Keep the suggested task selected when grouping work by project and stage.
+  const groups = new Map();
+  for (const task of available) {
+    if (!groups.has(task.project)) groups.set(task.project, []);
+    groups.get(task.project).push(task);
+  }
+  const choices = [...groups.values()].flatMap(tasks => tasks.sort((a,b) => (a.stage || "").localeCompare(b.stage || "", "ru")));
+  return `<form class="assignment-form" id="${inline ? "assign-inline-form" : "assign-form"}">
+    <label>Объект, этап и задача<select name="task" required aria-label="Задача" data-search-placeholder="Объект, этап или задача">${choices.map(task => {
+      const name = esc(project(task.project)?.name || "Объект");
+      const stage = task.stage ? "Этап · " + task.stage : "Без этапа";
+      return `<option value="${esc(task.id)}" data-project="${name}" data-search="${esc(stage)}" data-title="${esc(task.name)}" ${selected === task ? "selected" : ""}>${esc(task.name)} · ${name}</option>`;
+    }).join("")}</select></label>
+    <p class="assignment-current" data-assignment-current>${esc(selected.assignee ? "Сейчас выполняет: " + taskAssignee(selected) + ". Новое назначение заменит исполнителя." : "У задачи пока нет исполнителя.")}</p><label>Кто выполняет<select name="assignee" required aria-label="Ответственный">${options(state.people,id)}</select></label><label>Завершить до<input type="date" name="due" value="${validDue(selected.due) || ""}"><small class="form-note">Текущий срок задачи. Можно изменить или оставить пустым.</small></label><button class="primary" type="submit">Назначить задачу</button></form>`;
 }
 function extendPanel(route, id, body) {
   if (route === "attention")
@@ -2346,6 +2410,18 @@ function formStillActive(form) {
   return form.isConnected && form.dataset.submitRoute === location.hash;
 }
 async function extraSubmit(form, data) {
+    if (form.id === "project-manager-form") {
+      const item = project(form.dataset.id);
+      if (!item || item.cloud || (data.manager && !person(data.manager))) throw Error("Проверьте объект и сотрудника.");
+      const previous = item.manager;
+      item.manager = data.manager;
+      if (!saveState()) { item.manager = previous; return true; }
+      renderContent();
+      paintPanel();
+      detail.querySelector(".project-lead summary")?.focus();
+      notify(data.manager ? "Ответственный назначен." : "Ответственный снят.");
+      return true;
+    }
     if (form.id === "expense-form") {
       const item = project(form.dataset.id);
       if (!item || item.cloud) throw Error("Объект недоступен.");

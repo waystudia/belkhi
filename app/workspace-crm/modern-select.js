@@ -22,7 +22,7 @@ function nameOf(select) {
 function visibleOptions(state) {
   const query = normalized(state.query || '').trim();
   return [...state.select.options].map((option, index) => ({ option, index }))
-    .filter(({ option }) => !option.hidden && (!query || normalized(option.label).includes(query)));
+    .filter(({ option }) => !option.hidden && (!query || normalized(option.label + ' ' + (option.dataset.search || '')).includes(query)));
 }
 function closePicker(restoreFocus = false) {
   const state = active;
@@ -50,6 +50,7 @@ function sync(state) {
   value.textContent = select.selectedOptions[0]?.label || 'Выберите вариант';
   trigger.disabled = select.disabled || !!select.closest('fieldset[disabled]');
   trigger.setAttribute('aria-label', name + ': ' + value.textContent);
+  state.decorate?.(select, select.selectedOptions[0], value, trigger);
   trigger.setAttribute('aria-required', String(select.required));
   if (select.validity.valid) trigger.removeAttribute('aria-invalid');
   if (trigger.disabled && active === state) closePicker(false);
@@ -117,6 +118,7 @@ function drawOptions(state) {
     row.disabled = option.disabled || !!option.parentElement?.disabled;
     const text = document.createElement('span');
     text.textContent = option.label;
+    state.decorate?.(state.select, option, text, row);
     row.append(text);
     if (index === state.select.selectedIndex) row.insertAdjacentHTML('beforeend', check);
     row.addEventListener('pointermove', () => { if (!row.disabled && active === state) {state.activeIndex = index; markActive(state);} });
@@ -190,7 +192,7 @@ function openPicker(state) {
   const heading = document.createElement('div'); heading.className = 'modern-select-menu-title'; heading.textContent = state.label; popup.append(heading);
   if (state.select.options.length > 6) {
     const search = document.createElement('input'); search.type = 'search'; search.className = 'modern-select-search';
-    search.placeholder = 'Найти вариант'; search.setAttribute('aria-label', 'Поиск: ' + state.label);
+    search.placeholder = state.select.dataset.searchPlaceholder || 'Найти вариант'; search.setAttribute('aria-label', 'Поиск: ' + state.label);
     search.setAttribute('aria-controls', state.id + '-list'); search.setAttribute('autocomplete', 'off');
     search.setAttribute('role', 'combobox'); search.setAttribute('aria-expanded', 'true'); search.setAttribute('aria-autocomplete', 'list');
     search.addEventListener('input', () => {state.query = search.value; drawOptions(state); position(state);});
@@ -213,7 +215,9 @@ function openPicker(state) {
   try {if (usesPopover) popup.showPopover(); else popup.showModal();}
   catch {closePicker(true); return;}
   position(state);
-  (state.search || state.list).focus({ preventScroll: true });
+  // Keep the mobile keyboard closed until the user taps search.
+  const touchLookup = state.select.dataset.searchPlaceholder && matchMedia('(pointer: coarse)').matches;
+  (touchLookup ? state.list : state.search || state.list).focus({ preventScroll: true });
   markActive(state);
 }
 function install() {
@@ -228,7 +232,7 @@ function install() {
   new MutationObserver(() => {if (active && (!active.select.isConnected || !active.popup?.isConnected || !active.trigger.getClientRects().length)) closePicker(false);}).observe(document.body, {subtree:true,childList:true});
   document.addEventListener('reset', event => requestAnimationFrame(() => {for (const select of event.target.querySelectorAll('select')) {const state=instances.get(select);if(state)sync(state);}}));
 }
-export function enhanceSelects(container = document) {
+export function enhanceSelects(container = document, decorate) {
   install();
   const selects = [...container.querySelectorAll('select')];
   if (container.matches?.('select')) selects.unshift(container);
@@ -241,7 +245,7 @@ export function enhanceSelects(container = document) {
     const trigger = document.createElement('button'); trigger.type = 'button'; trigger.className = 'modern-select-trigger';
     trigger.setAttribute('role', 'combobox'); trigger.setAttribute('aria-haspopup', 'listbox'); trigger.setAttribute('aria-expanded', 'false');
     const value = document.createElement('span'); value.className = 'modern-select-value'; trigger.append(value); trigger.insertAdjacentHTML('beforeend', chevron); wrapper.append(trigger);
-    const state = {select,wrapper,trigger,value,id:'modern-select-'+(++sequence),activeIndex:-1};
+    const state = {decorate,select,wrapper,trigger,value,id:'modern-select-'+(++sequence),activeIndex:-1};
     instances.set(select,state); select.classList.add('modern-select-native'); select.tabIndex=-1; select.setAttribute('aria-hidden','true');
     trigger.setAttribute('aria-controls',state.id+'-list');
     trigger.addEventListener('click', event => {event.preventDefault();event.stopPropagation();openPicker(state);});

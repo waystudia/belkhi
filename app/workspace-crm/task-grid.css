@@ -431,4 +431,28 @@ body:is([data-section=tasks],[data-section=team]) .crm-content .page-title butto
 .expense-row small {display:block;color:var(--muted)}
 .expense-row details {grid-column:1/-1;color:var(--green)}
 .expense-row img {width:100%;border-radius:8px}
-#detail .project-panel:has(.expense-panel) .project-actions {display:none}
+
+/* Project team and assignment pickers */
+#detail .project-lead {padding:10px 12px;border:1px solid var(--green);border-radius:12px;background:var(--mint)}
+#detail .project-lead h3,#detail .project-crew-title {margin:0;font-size:12px;line-height:1.4;color:var(--green)}
+#detail .project-lead .person-detail-row {background:transparent;border:0;padding:8px 0}
+#detail .project-lead .avatar {width:38px;height:38px;flex:none}
+#detail .project-lead p {margin:6px 0;font-size:14px}
+#detail .project-lead summary {border-top:1px solid var(--line);padding:10px 0 2px;color:var(--green);font-size:12px;font-weight:600;cursor:pointer}
+#detail #project-manager-form {margin-top:8px;gap:8px}
+#detail .project-crew-title {margin-top:14px;color:var(--muted)}
+#detail .project-task-row .task-tail {flex:none;max-width:none;min-width:max-content}
+#detail .project-task-row .task-tail>.status {white-space:nowrap;overflow-wrap:normal;max-width:none}
+.picker-person {display:flex;align-items:center;gap:9px;font-size:14px}
+.picker-person>span:last-child {min-width:0}
+.picker-person .avatar {width:32px;height:32px;min-width:32px;flex:none;border-radius:50%;object-fit:cover;font-size:12px}
+.picker-person small,.picker-task small {display:block;color:var(--muted);font-size:12px;font-weight:400}
+.picker-task {display:grid;gap:2px;line-height:1.35;font-size:14px}
+.picker-task>span {display:flex;gap:5px;align-items:center;font-size:12px;font-weight:600;color:var(--green)}
+.picker-task svg {width:14px;height:14px;flex:none}
+.picker-task strong {margin-top:2px}
+.modern-select-option:has(.picker-task) {padding:8px 10px}
+.modern-select-option:has(.picker-task)+.modern-select-option {border-top:1px solid var(--line)}
+#detail .project-stage>header [data-action="new-task"] {width:max-content;white-space:nowrap;overflow-wrap:normal}
+[data-theme="dark"] .modern-select-menu-title {color:var(--muted)}
+[data-theme="dark"] body .modern-select-list .modern-select-option:is([aria-selected=true],[data-active=true]) {background-color:var(--mint)!important}
