@@ -104,6 +104,7 @@ const fullDate = (value) => validDue(value)
   ? new Intl.DateTimeFormat("ru-RU", {day: "numeric", month: "long", timeZone: "UTC"}).format(new Date(value + "T12:00:00Z"))
   : "Не указан";
 const paths = {
+  pin: "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   pencil: "M4 16 16 4l4 4L8 20H4zM13 7l4 4",
   layers: "m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
   map: "M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15",
@@ -120,6 +121,7 @@ const paths = {
   check: "m5 12 4 4L19 6",
   close: "m6 6 12 12M6 18 18 6",
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v5l3 2",
+  images: "M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M16 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0",
   photo: "M3 7h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
   filter: "M3 4h18l-7 8v6l-4 2v-8z",
   phone: "M5 3h4l2 5-3 2q2 4 6 6l2-3 5 2v4q0 2-3 2C10 20 4 14 3 6q0-3 2-3Z",
@@ -458,12 +460,116 @@ function weekStrip(tasks) {
     "",
   )}<button class="icon-button" data-day="7" aria-label="Следующая неделя">${icon("arrow")}</button></div>`;
 }
-function taskPhoto(t) {
-  const url = t.upload?.url || (t.photo ? "../media/" + t.photo + ".jpg" : "");
-  return url
-    ? `<img src="${esc(url)}" alt="Фотоотчёт задачи" loading="lazy">`
-    : "";
+// Keep the first image in the original slot, also used by task completion checks.
+function taskPhotos(task) {
+  const first = task.upload || (task.photo ? {url:"../media/" + task.photo + ".jpg"} : null);
+  return first ? [first, ...(task.extraPhotos || [])] : [];
 }
+function appendPhotos(task, files) {
+  const additions = [...files];
+  if (!task.upload && !task.photo) task.upload = additions.shift();
+  if (additions.length) (task.extraPhotos ||= []).push(...additions);
+}
+function taskGallery(task) {
+  const photos = taskPhotos(task);
+  const accept = "image/jpeg,image/png,image/webp";
+  return `<details class="task-photo-fold" ${photos.length ? "open" : ""}>
+    <summary>Фотоотчёт · ${photos.length || "нет фото"}</summary>
+    <div class="task-gallery" data-gallery="${esc(task.id)}">
+      ${photos.length ? `<div class="photo-tiles">${photos.map((file,index)=>`<div>
+        <button type="button" class="view-shot" data-shot="${index}" aria-label="Открыть фото ${index+1}"><img src="${esc(file.url)}" alt="Фотоотчёт задачи" loading="lazy"></button>
+        <button type="button" class="remove-shot" data-remove-photo="${esc(JSON.stringify(["task",task.id,index || null]))}" aria-label="Удалить фото ${index+1}">${icon("close")}<span class="sr-only">Удалить фото</span></button>
+      </div>`).join("")}</div>` : ""}
+      <div class="photo-picker">
+        <label>${icon("images")}Медиатека<input type="file" multiple data-shots accept="${accept}" aria-label="Добавить фото из медиатеки"></label>
+        <label>${icon("photo")}Камера<input type="file" capture="environment" data-shots accept="image/*" aria-label="Сделать фото"></label>
+        <input type="file" hidden data-shots data-replace accept="${accept}">
+      </div>
+      <small role="status" hidden></small>
+    </div>
+  </details>`;
+}
+function previewShot(button) {
+  const gallery = button.closest(".task-gallery");
+  const viewer = document.createElement("dialog");
+  viewer.className = "shot-viewer";
+  viewer.setAttribute("aria-label",button.getAttribute("aria-label"));
+  viewer.innerHTML = `<img alt="Фотоотчёт"><div><button type="button" class="secondary">Заменить фото</button><button type="button" class="primary" autofocus>Закрыть</button></div>`;
+  viewer.querySelector("img").src = button.querySelector("img").src;
+  viewer.querySelector(".secondary").onclick = () => {
+    viewer.close();
+    const input = gallery.querySelector("[data-replace]");
+    input.dataset.replace = button.dataset.shot;
+    input.click();
+  };
+  viewer.querySelector(".primary").onclick = () => viewer.close();
+  viewer.onclose = () => viewer.remove();
+  detail.append(viewer);
+  viewer.showModal();
+}
+async function readShots(files) {
+  const photos = [];
+  for (const file of files) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw Error("Выберите JPG, PNG или WebP.");
+    const image = new Image();
+    image.src = URL.createObjectURL(file);
+    try {
+      await image.decode();
+      const scale = Math.min(1, 1440 / Math.max(image.naturalWidth,image.naturalHeight));
+      if (scale === 1 && file.size <= 220000) {
+        photos.push(await readFile(file,true));
+      } else {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1,Math.round(image.naturalWidth*scale));
+        canvas.height = Math.max(1,Math.round(image.naturalHeight*scale));
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "white";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(image,0,0,canvas.width,canvas.height);
+        const url = canvas.toDataURL("image/jpeg",.8);
+        if (!url.startsWith("data:image/jpeg")) throw Error();
+        photos.push({name:file.name.replace(/\.[^.]*$/,"")+".jpg", type:"image/jpeg", url});
+        canvas.width = 0;
+      }
+    } catch { throw Error("Не удалось открыть фото «"+file.name+"». Выберите другой файл."); }
+    finally { URL.revokeObjectURL(image.src); }
+  }
+  return photos;
+}
+async function saveShots(input) {
+  const gallery = input.closest(".task-gallery");
+  const files = [...input.files];
+  input.value = "";
+  if (!files.length || gallery.inert) return;
+  const message = gallery.querySelector("[role=status]");
+  message.hidden = false;
+  message.textContent = "Сохраняем фото…";
+  gallery.inert = true;
+  try {
+    const photos = await readShots(files);
+    if (!gallery.isConnected) return;
+    const task = state.tasks.find(item => item.id === gallery.dataset.gallery);
+    if (!task || project(task.project)?.cloud) throw Error("Задача недоступна.");
+    const updated = {...task,extraPhotos:[...(task.extraPhotos || [])]};
+    if (input.hasAttribute("data-replace")) {
+      const index = Number(input.dataset.replace);
+      if (index) updated.extraPhotos[index-1] = photos[0];
+      else { updated.upload = photos[0]; delete updated.photo; }
+    } else appendPhotos(updated,photos);
+    const pos = state.tasks.indexOf(task);
+    state.tasks[pos] = updated;
+    if (!saveState()) {
+      state.tasks[pos] = task;
+      throw Error("Сохранить фото не удалось. Проверьте свободное место в браузере или выберите меньше снимков.");
+    }
+    gallery.closest("details").outerHTML = taskGallery(updated);
+    const required = detail.querySelector("[name=reportPhoto]");
+    if (required) required.required = false;
+    notify("Фото сохранены.");
+  } catch (error) { message.textContent = error.message; }
+  finally { gallery.inert = false; }
+}
+
 function taskVolume(task) {
   if (task.type !== "Количество" || !(task.target > 0)) return "";
   const amount = Number(task.amount) || 0;
@@ -953,6 +1059,7 @@ function restore() {
       }
       syncTaskFields(form);
       syncDocumentFields(form);
+      if (form.matches(".assignment-form")) filterAssignment(form);
       if (form.elements.stage && values.has("stage")) form.elements.stage.value = values.get("stage");
     }
     enhanceSelects(detail);
@@ -1100,10 +1207,12 @@ function savedPhotoTarget(value, source = state) {
   if (owner?.cloud && ["task","journal"].includes(kind)) return null;
   const holder = kind === "receipt" ? record.payments?.find(item=>item.id===paymentId) : record;
   const key = kind === "task" ? "upload" : kind === "worker" || kind === "journal" ? "photo" : kind === "receipt" ? "receipt" : "file";
-  const image = holder?.[key];
+  const index = kind === "task" && Number.isInteger(paymentId) ? paymentId : 0;
+  const image = index ? record.extraPhotos?.[index-1] : holder?.[key];
+  if (index && !image) return null;
   if (!image && !(kind === "task" && record.photo)) return null;
   if (image && !/^data:image\/(jpeg|png|webp);base64,/.test(image.url || "")) return null;
-  return {kind,record,holder,key,image,name:record.name || record.text || "Фото отчёта"};
+  return {kind,record,holder,key,image,index,name:record.name || record.text || "Фото отчёта"};
 }
 function removePhotoButton(kind,id,paymentId) {
   const value=JSON.stringify([kind,id,paymentId]);
@@ -1116,13 +1225,13 @@ function savedPhotoVersion(target) {
 }
 function removePhotoPanel(id) {
   const target=savedPhotoTarget(id);if(!target)return "";
-  const note=target.kind === "task" && target.record.type === "Фото" ? "Фото будет удалено. Задача снова станет незавершённой — для сдачи потребуется новое фото." : "Будет удалена только фотография. Сама запись и её остальные данные сохранятся.";
+  const note=target.kind === "task" && target.record.type === "Фото" && taskPhotos(target.record).length === 1 ? "Фото будет удалено. Задача снова станет незавершённой — для сдачи потребуется новое фото." : "Будет удалена только фотография. Сама запись и её остальные данные сохранятся.";
   return panelHeader("Удалить фото?")+`<div class="detail-body deletion-confirmation"><h3>${esc(target.name)}</h3><p>${note}</p><p>Восстановить фотографию после подтверждения нельзя.</p><form id="remove-photo-form" data-target="${esc(id)}" data-photo-version="${savedPhotoVersion(target)}"><div class="form-actions"><button type="button" class="secondary" data-close-panel data-delete-cancel>Отмена</button><button type="submit" class="danger-button">Удалить фото</button></div></form></div>`;
 }
-function taskPhotoPreview(task, selected = null) {
-  const url = selected?.url || task?.upload?.url || (task?.photo ? "../media/" + task.photo + ".jpg" : "");
-  if (!url) return "";
-  return `<figure><img src="${esc(url)}" alt="${selected ? "Выбранное фото результата" : "Сохранённый фотоотчёт"}"><figcaption>${selected ? "Выбрано: " + esc(selected.name) : "Сохранённое фото"}</figcaption></figure>${selected ? '<button type="button" class="text-button" data-clear-task-photo>Отменить выбор</button>' : ""}`;
+function taskPhotoPreview(task, selected = []) {
+  const files = selected.length ? selected : taskPhotos(task || {});
+  return files.map(file => `<figure><img src="${esc(file.url)}" alt="${selected.length ? "Выбранное фото результата" : "Сохранённый фотоотчёт"}"><figcaption>${selected.length ? "Выбрано: " + esc(file.name) : "Сохранённое фото"}</figcaption></figure>`).join("") +
+    (selected.length ? '<button type="button" class="text-button" data-clear-task-photo>Отменить выбор</button>' : "");
 }
 async function previewTaskPhoto(input) {
   const form = input.form, file = input.files[0];
@@ -1131,11 +1240,10 @@ async function previewTaskPhoto(input) {
   error.hidden = true;
   if (!file) {host.innerHTML = taskPhotoPreview(task);return;}
   try {
-    const selected = await readFile(file, true);
-    const image = new Image(); image.src = selected.url;
-    await image.decode();
+    const selected = await readShots(input.files);
     if (!input.isConnected || input.files[0] !== file) return;
     host.innerHTML = taskPhotoPreview(task, selected);
+    return selected;
   } catch (problem) {
     if (!input.isConnected || input.files[0] !== file) return;
     input.value = "";
@@ -1174,8 +1282,8 @@ function taskForm(task = {}, assigned = "") {
         ${editing ? `<label data-task-amount>Выполнено<input name="amount" type="number" min="0" step="any" max="${task.target || 1}" value="${task.amount || 0}" required></label>` : ""}
       </div>
       <label data-task-text-report>Результат работы<textarea name="textReport" maxlength="1000" rows="3" placeholder="Заполните при сдаче задачи">${esc(task.textReport || "")}</textarea></label>
-      <label data-task-upload>${icon("photo")} Фото <span>${task.upload || task.photo ? "Заменить" : "+ Фото"}</span><input type="file" name="upload" accept="image/jpeg,image/png,image/webp"></label>
-      <div class="task-photo-preview" data-task-photo-preview>${taskPhotoPreview(task)}</div>${editing ? removePhotoButton("task",task.id) : ""}<p class="task-photo-error" data-task-photo-error role="alert" hidden></p>
+      <label data-task-upload>${icon("photo")} Фото <span>+ Фото</span><input type="file" multiple name="upload" accept="image/jpeg,image/png,image/webp"></label>
+      <div class="task-photo-preview" data-task-photo-preview>${taskPhotoPreview(task)}</div>${editing && (task.upload || task.photo) ? '<small class="form-note">Удалить или заменить снимок можно в фотоотчёте задачи.</small>' : ""}<p class="task-photo-error" data-task-photo-error role="alert" hidden></p>
     </section>
     <details class="task-advanced" ${task.note || task.checklist?.length ? "open" : ""}><summary>Дополнительно</summary><div class="task-advanced-content">
     <fieldset class="priority-field"><legend>Приоритет</legend><div class="priority-choices">${["Низкий","Обычный","Высокий"].map(v=>'<label><input type="radio" name="priority" value="'+v+'" '+((task.priority || "Обычный")===v?'checked':'')+'>'+v+'</label>').join("")}</div></fieldset>
@@ -1245,13 +1353,13 @@ function projectPanel(item) {
   const tab = ["tasks","people","photos","documents"].includes(requested) ? requested : "tasks";
   const tasks = projectTasks(item.id), done = tasks.filter(task => task.status === "done").length;
   const workers = [...new Set([person(item.manager)?.id, ...tasks.map(task => task.assignee), ...state.people.filter(m => m.demoProject === item.id).map(m => m.id)].filter(Boolean))];
-  const photos = tasks.filter(task => task.upload || task.photo);
+  const photos = tasks.flatMap(task => taskPhotos(task).map(file => ({task,file})));
   const documents = state.documents.filter(doc => doc.project === item.id);
   const tabs = [["tasks","Задачи",tasks.length],["people","Команда",workers.length],["photos","Фото",photos.length],["documents","Документы",documents.length]];
   let content = "";
   if (tab === "tasks") content = projectStages(item,tasks);
   if (tab === "people") content = projectTeam(item, workers, tasks);
-  if (tab === "photos") content = '<div class="project-gallery">' + (photos.map(task => `<button data-task="${esc(task.id)}">${taskPhoto(task)}<span>${esc(task.name)}</span></button>`).join("") || empty("Фотографии появятся здесь после добавления фотоотчётов к задачам.")) + '</div>';
+  if (tab === "photos") content = '<div class="project-gallery">' + (photos.map(({task,file}) => `<button data-task="${esc(task.id)}"><img alt="Фотоотчёт задачи" loading="lazy" src="${esc(file.url)}"><span>${esc(task.name)}</span></button>`).join("") || empty("Фотографии появятся здесь после добавления фотоотчётов к задачам.")) + '</div>';
   if (tab === "documents") content = documents.map(doc => `<button class="attention-row project-document-row" data-document="${esc(doc.id)}">${icon("file")}<span><strong>${esc(doc.name)}</strong><small>${esc(doc.kind)} · ${doc.status === "waiting" ? "Ожидается получение" : "Получен"}</small></span><span>Открыть</span></button>`).join("") + expensePanel(item);
   const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
   const settings = `<button class="icon-button" aria-label="Настройки объекта" popovertarget="project-options">${icon("more")}</button>
@@ -1481,6 +1589,7 @@ function commitChange(message, savedItem = null) {
 }
 document.addEventListener("input",event=>{if(["target","type","status"].includes(event.target.name))syncTaskFields(event.target.form);});
 document.addEventListener("change", (event) => {
+  if (event.target.matches("[data-shots]")) { saveShots(event.target); return; }
   syncTaskFields(event.target.form);
   if (event.target.name === "upload" && event.target.form?.id === "task-form") event.target.previewPending = previewTaskPhoto(event.target);
   if (event.target.name === "task" && ["assign-form","assign-inline-form"].includes(event.target.form?.id)) syncAssignmentFields(event.target.form);
@@ -1515,7 +1624,7 @@ document.addEventListener("click", (event) => {
   }
   if (button.hasAttribute("data-clear-task-photo")) {
     const input = button.closest("form").elements.upload;
-    input.value = ""; previewTaskPhoto(input); input.focus({preventScroll:true}); return;
+    input.value = ""; input.previewPending = previewTaskPhoto(input); input.focus({preventScroll:true}); return;
   }
   if (extraClick(button)) return;
   if (button.dataset.view) {
@@ -2091,7 +2200,7 @@ function taskReportForm(t) {
   const title = quantity ? "Добавить выполненный объём" : t.type === "Фото" ? "Добавить фото результата" : t.type === "Текст" ? "Описать результат работы" : "Завершить задачу";
   const input = quantity && remaining === 0 ? '<p class="task-report-hint">Плановый объём уже выполнен. Подтвердите завершение задачи.</p>' : quantity ? '<label>Сделано за этот раз, ' + esc(t.unit) + '<input name="reportAmount" type="number" min="0.000001" step="any" max="' + remaining + '" required inputmode="decimal" placeholder="Например, 10"></label>' :
     t.type === "Текст" ? '<label>Что выполнено<textarea name="reportText" rows="3" required maxlength="1000" placeholder="Кратко опишите результат">' + esc(t.textReport || '') + '</textarea></label>' :
-    t.type === "Фото" ? '<label>Фото выполненной работы<input name="reportPhoto" type="file" accept="image/jpeg,image/png,image/webp" ' + (!t.upload && !t.photo ? "required" : "") + '></label>' : '<p class="task-report-hint">Подтвердите, что работа выполнена.</p>';
+    t.type === "Фото" ? '<label>Фото выполненной работы<input name="reportPhoto" multiple type="file" accept="image/jpeg,image/png,image/webp" ' + (!t.upload && !t.photo ? "required" : "") + '></label>' : '<p class="task-report-hint">Подтвердите, что работа выполнена.</p>';
   const button = quantity && remaining === 0 ? "Завершить задачу" : quantity ? "Записать объём" : t.type === "Фото" ? "Сохранить фото и завершить" : t.type === "Текст" ? "Сохранить отчёт и завершить" : "Отметить выполненной";
   const direct = t.type === "Галочка" || (quantity && !remaining);
   const start = direct ? '<section class="task-report-panel">' :
@@ -2119,7 +2228,7 @@ function taskDetail(t) {
     ${quantity ? `<div class="quantity-detail"><strong>Прогресс</strong><span><b>${t.amount || 0} из ${t.target} ${esc(t.unit)}</b><b>${Math.round(100*(t.amount || 0)/t.target)}%</b></span><progress aria-label="Выполненный объём" value="${t.amount || 0}" max="${t.target}"></progress></div>` : ""}
     ${t.note ? `<section class="task-instructions"><h3>Что нужно сделать</h3><p class="task-note">${esc(t.note)}</p></section>` : ""}
     ${(t.checklist || []).length ? `<section class="detail-section"><h3>Проверить перед завершением · ${t.checklist.filter(c => c.done).length} из ${t.checklist.length}</h3><div class="checklist-items">${t.checklist.map((c, i) => `<label><input type="checkbox" data-task-check="${esc(t.id)}" data-index="${i}" ${c.done ? "checked" : ""}>${esc(c.text)}</label>`).join("")}</div></section>` : ""}
-    <details class="task-photo-fold" ${t.upload || t.photo ? "open" : ""}><summary>Фотоотчёт${t.upload || t.photo ? " · 1" : " · нет фото"}</summary><div class="task-gallery">${removePhotoButton("task",t.id)}${taskPhoto(t) || '<p class="muted">Фотография необязательна для этой задачи.</p>'}<button class="secondary" data-task-photo="${esc(t.id)}">${t.upload || t.photo ? "Заменить фото" : "Добавить фото"}</button></div></details>
+    ${taskGallery(t)}
     <details class="detail-section task-discussion"><summary>Комментарии${t.comments?.length ? " · " + t.comments.length : ""}</summary><div class="task-comments">${(t.comments || []).map(c => `<p>${esc(c.text)}<small>${esc(c.at)}</small></p>`).join("")}</div><form id="comment-form" data-id="${esc(t.id)}" class="comment-entry"><label><span class="sr-only">Комментарий</span><input name="comment" required maxlength="1000" placeholder="Написать комментарий"></label><button class="icon-button" aria-label="Отправить комментарий">${icon("arrow")}</button></form></details>
     ${taskReportForm(t)}
     <div class="task-secondary-actions"><button class="text-button" data-status-task="${esc(t.id)}">Изменить статус</button><button type="button" class="text-button danger-text" data-delete-task="${esc(t.id)}">Удалить задачу</button></div></div>`;
@@ -2142,26 +2251,27 @@ function decoratePicker(select, option, text, control) {
     if (inMenu) control.setAttribute("aria-label", option.label);
     if (member.role) control.setAttribute("aria-description", member.role);
     text.innerHTML = `<span class="picker-person">${avatar(member.id)}<span><strong>${esc(member.name)}</strong>${member.role ? `<small>${esc(member.role)}</small>` : ""}</span></span>`;
-  } else if (select.name === "task" && select.closest(".assignment-form")) {
-    if (inMenu) control.setAttribute("aria-label", option.label);
-    control.setAttribute("aria-description", option.dataset.search);
-    text.innerHTML = `<span class="picker-task">
-      <span>${icon("home")}${esc(option.dataset.project)}</span>
-      <small>${esc(option.dataset.search)}</small>
-      <strong>${esc(option.dataset.title)}</strong>
-    </span>`;
   }
 }
 function assignmentTasks() {
   return state.tasks.filter(task => task.status !== "done" && !project(task.project)?.cloud && (!projectFilter || task.project === projectFilter)).sort((a,b) => Number(Boolean(a.assignee)) - Number(Boolean(b.assignee)));
 }
-function syncAssignmentFields(form) {
-  if (!form || !["assign-form","assign-inline-form"].includes(form.id)) return;
-  const task = state.tasks.find(item => item.id === form.elements.task?.value);
-  if (!task) return;
-  if (form.elements.due) form.elements.due.value = validDue(task.due) || "";
-  const hint = form.querySelector("[data-assignment-current]");
-  if (hint) hint.textContent = task.assignee ? "Сейчас выполняет: " + taskAssignee(task) + ". Новое назначение заменит исполнителя." : "У задачи пока нет исполнителя.";
+document.addEventListener("input", event => {
+  if (event.target.matches(".assignment-search input")) filterAssignment(event.target.form);
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Enter" && event.target.matches(".assignment-search input")) {
+    event.preventDefault();
+    event.target.blur();
+  }
+});
+function syncAssignmentFields(form, resetDate = true) {
+  const id = form.querySelector("[name=task]:checked")?.value;
+  const task = state.tasks.find(item => item.id === id);
+  if (resetDate || !task) form.elements.due.value = validDue(task?.due) || "";
+  form.elements.due.disabled = !task;
+  form.querySelector("button.primary").disabled = !task;
+  form.querySelector("[data-assignment-current]").textContent = assignmentHint(task);
 }
 function assignmentForm(id = "", inline = false) {
   const available = assignmentTasks();
@@ -2170,20 +2280,57 @@ function assignmentForm(id = "", inline = false) {
   if (!available.length) return '<div class="assignment-empty"><h3>Пока нет задач для назначения</h3><p>Создайте задачу и сразу выберите её исполнителя.</p><button type="button" class="primary" data-action="new-task" data-assignee="' + esc(id) + '">Создать задачу</button></div>';
   if (!state.people.length) return '<div class="assignment-empty"><h3>Добавьте работника</h3><p>После этого можно будет назначить ему существующую задачу.</p><button type="button" class="primary" data-action="new-person">Добавить работника</button></div>';
   const selected = available[0];
-  // Keep the suggested task selected when grouping work by project and stage.
   const groups = new Map();
   for (const task of available) {
-    if (!groups.has(task.project)) groups.set(task.project, []);
-    groups.get(task.project).push(task);
+    if (!groups.has(task.project)) groups.set(task.project, new Map());
+    const stages = groups.get(task.project);
+    const stage = task.stage || "Без этапа";
+    if (!stages.has(stage)) stages.set(stage, []);
+    stages.get(stage).push(task);
   }
-  const choices = [...groups.values()].flatMap(tasks => tasks.sort((a,b) => (a.stage || "").localeCompare(b.stage || "", "ru")));
   return `<form class="assignment-form" id="${inline ? "assign-inline-form" : "assign-form"}">
-    <label>Объект, этап и задача<select name="task" required aria-label="Задача" data-search-placeholder="Объект, этап или задача">${choices.map(task => {
-      const name = esc(project(task.project)?.name || "Объект");
-      const stage = task.stage ? "Этап · " + task.stage : "Без этапа";
-      return `<option value="${esc(task.id)}" data-project="${name}" data-search="${esc(stage)}" data-title="${esc(task.name)}" ${selected === task ? "selected" : ""}>${esc(task.name)} · ${name}</option>`;
-    }).join("")}</select></label>
-    <p class="assignment-current" data-assignment-current>${esc(selected.assignee ? "Сейчас выполняет: " + taskAssignee(selected) + ". Новое назначение заменит исполнителя." : "У задачи пока нет исполнителя.")}</p><label>Кто выполняет<select name="assignee" required aria-label="Ответственный">${options(state.people,id)}</select></label><label>Завершить до<input type="date" name="due" value="${validDue(selected.due) || ""}"><small class="form-note">Текущий срок задачи. Можно изменить или оставить пустым.</small></label><button class="primary" type="submit">Назначить задачу</button></form>`;
+    <select name="assignee" required aria-label="Исполнитель">${options(state.people,id)}</select>
+    <label class="assignment-search">${icon("search")}<input type="search" name="lookup" autocomplete="off" placeholder="Поиск задач" aria-label="Поиск по задаче, объекту, адресу или этапу"></label>
+    <div class="assignment-cards" role="radiogroup" aria-label="Выберите задачу">
+      ${[...groups].map(([key,stages]) => {
+        const item = project(key) || {};
+        const address = state.locations?.[key]?.address || item.place || "Адрес не указан";
+        return `<section class="assignment-card">
+          <div class="assignment-object">${projectImage(item)}<div><strong>${esc(item.name || "Объект")}</strong><small>${icon("pin")}${esc(address)}</small></div></div>
+          ${[...stages].map(([stage,tasks])=>`<section class="assignment-stage">
+            <h4>${esc(stage)}</h4>
+            ${tasks.map(task=>`<label class="assignment-choice">
+              <strong>${esc(task.name)}</strong>
+              <input type="radio" name="task" required value="${esc(task.id)}" ${selected === task ? 'checked' : ''} aria-label="${esc([task.name,stage,item.name,address].join(", "))}">
+              <span aria-hidden="true">${icon("check")}</span>
+            </label>`).join("")}
+          </section>`).join("")}
+        </section>`;
+      }).join("")}
+      <p class="assignment-empty" role="status" hidden>Задач не найдено</p>
+    </div>
+    <p class="assignment-current" data-assignment-current>${esc(assignmentHint(selected))}</p>
+    <label class="assignment-due">${icon("calendar")} Срок<input type="date" name="due" value="${validDue(selected.due) || ""}"></label>
+    <button class="primary" type="submit">Назначить задачу</button>
+  </form>`;
+}
+function assignmentHint(task) {
+  if (!task) return "Выберите задачу для назначения.";
+  return task.assignee ? "Сейчас выполняет " + taskAssignee(task) + ". Назначение сменит исполнителя." : "У задачи пока нет исполнителя.";
+}
+function filterAssignment(form) {
+  const words = form.elements.lookup.value.toLowerCase().replaceAll("ё","е").trim().split(/\s+/);
+  const choices = form.querySelectorAll(".assignment-choice");
+  for (const row of choices) {
+    const text = row.querySelector("input").getAttribute("aria-label").toLowerCase().replaceAll("ё","е");
+    row.hidden = !words.every(word => text.includes(word));
+  }
+  for (const group of form.querySelectorAll(".assignment-stage,.assignment-card"))
+    group.hidden = !group.querySelector(".assignment-choice:not([hidden])");
+  form.querySelector(".assignment-empty").hidden = !!form.querySelector(".assignment-card:not([hidden])");
+  const checked = form.querySelector("[name=task]:checked");
+  if (checked?.closest("[hidden]")) checked.checked = false;
+  syncAssignmentFields(form, false);
 }
 function extendPanel(route, id, body) {
   if (route === "attention")
@@ -2306,11 +2453,7 @@ function extraClick(b) {
     remember();
     return true;
   }
-  if (b.dataset.taskPhoto) {
-    openPanel("edit-task", b.dataset.taskPhoto, b);
-    detail.querySelector('[name="upload"]')?.focus();
-    return true;
-  }
+  if (b.hasAttribute("data-shot")) { previewShot(b); return true; }
   if (b.dataset.editTask) {
     openPanel("edit-task", b.dataset.editTask, b);
     return true;
@@ -2454,8 +2597,16 @@ async function extraSubmit(form, data) {
       const fresh=readState(),target=savedPhotoTarget(form.dataset.target,fresh);
       if(!target)throw Error("Фотография больше недоступна. Вернитесь к записи.");
       if(form.dataset.photoVersion !== savedPhotoVersion(target)){state=fresh;paintPanel();notify("Фотография изменилась. Проверьте новое подтверждение.");return true;}
-      delete target.holder[target.key];
-      if(target.kind === "task") {delete target.record.photo;if(target.record.type === "Фото" && ["done","review"].includes(target.record.status))target.record.status="doing";}
+      if (target.kind === "task") {
+        const task = target.record;
+        if (target.index) task.extraPhotos.splice(target.index-1,1);
+        else {
+          delete task.photo;
+          delete task.upload;
+          if (task.extraPhotos?.length) task.upload = task.extraPhotos.shift();
+        }
+        if (!task.upload && task.type === "Фото" && ["done","review"].includes(task.status)) task.status="doing";
+      } else delete target.holder[target.key];
       state=fresh;if(!saveState()){state=readState();return true;}
       closePanel();notify("Фотография удалена.");return true;
     }
@@ -2484,7 +2635,8 @@ async function extraSubmit(form, data) {
       if (!task || !project(task.project)) throw Error("Задача больше недоступна. Вернитесь к списку.");
       if (project(task.project)?.cloud) {openSharedProject({id:task.project,taskId:task.legacyId});return true;}
       if (task.status === "done") throw Error("Задача уже выполнена. Обновите её карточку.");
-      const upload = task.type === "Фото" ? await readFile(form.elements.reportPhoto?.files[0], true) : null;
+      const uploads = task.type === "Фото" ? await readShots(form.elements.reportPhoto.files) : [];
+      const upload = uploads[0];
       if (!formStillActive(form)) return true;
       task = state.tasks.find(item => item.id === form.dataset.id);
       if (!task || task.status === "done") throw Error("Задача уже выполнена или больше недоступна.");
@@ -2507,7 +2659,7 @@ async function extraSubmit(form, data) {
         result = report;
       } else if (task.type === "Фото") {
         if (!upload && !task.upload && !task.photo) throw Error("Добавьте фотографию выполненной работы.");
-        if (upload) update.upload = upload;
+        if (upload) appendPhotos(task, uploads);
         result = "Фото результата добавлено";
       } else if (task.type && task.type !== "Галочка") throw Error("Выберите поддерживаемый тип отчёта в настройках задачи.");
       Object.assign(task, update);
@@ -2573,7 +2725,7 @@ async function extraSubmit(form, data) {
       return true;
     }
     if (form.id === "assign-form" || form.id === "assign-inline-form") {
-      const t = state.tasks.find((t) => t.id === data.task);
+      const t = assignmentTasks().find(t => t.id === data.task);
       if (!t || !person(data.assignee))
         throw Error("Выберите задачу и работника.");
       if (data.due && !validDue(data.due)) throw Error("Укажите корректный срок задачи.");
@@ -2683,9 +2835,8 @@ async function extraSubmit(form, data) {
         ? decodeURIComponent(location.hash.slice(11))
         : "";
       let t = state.tasks.find((t) => t.id === id);
-      await form.elements.upload.previewPending;
-      if(!formStillActive(form))return true;
-      const upload = await readFile(form.elements.upload.files[0], true);
+      const uploads = await form.elements.upload.previewPending || [];
+      const upload = uploads[0];
       if(!formStillActive(form))return true;
       const update = {
         name: String(data.name).trim(),
@@ -2733,7 +2884,12 @@ async function extraSubmit(form, data) {
         !t?.photo
       )
         throw Error("Добавьте фотоотчёт перед сдачей задачи.");
-      if (upload) update.upload = upload;
+      if (upload) {
+        update.upload = t?.upload;
+        update.photo = t?.photo;
+        update.extraPhotos = [...(t?.extraPhotos || [])];
+        appendPhotos(update, uploads);
+      }
       const created = !t;
       if (!t) {
         t = { id: crypto.randomUUID(), comments: [] };

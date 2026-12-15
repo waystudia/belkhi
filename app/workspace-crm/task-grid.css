@@ -446,13 +446,60 @@ body:is([data-section=tasks],[data-section=team]) .crm-content .page-title butto
 .picker-person {display:flex;align-items:center;gap:9px;font-size:14px}
 .picker-person>span:last-child {min-width:0}
 .picker-person .avatar {width:32px;height:32px;min-width:32px;flex:none;border-radius:50%;object-fit:cover;font-size:12px}
-.picker-person small,.picker-task small {display:block;color:var(--muted);font-size:12px;font-weight:400}
-.picker-task {display:grid;gap:2px;line-height:1.35;font-size:14px}
-.picker-task>span {display:flex;gap:5px;align-items:center;font-size:12px;font-weight:600;color:var(--green)}
-.picker-task svg {width:14px;height:14px;flex:none}
-.picker-task strong {margin-top:2px}
-.modern-select-option:has(.picker-task) {padding:8px 10px}
-.modern-select-option:has(.picker-task)+.modern-select-option {border-top:1px solid var(--line)}
+.picker-person small {display:block;color:var(--muted);font-size:12px;font-weight:400}
 #detail .project-stage>header [data-action="new-task"] {width:max-content;white-space:nowrap;overflow-wrap:normal}
 [data-theme="dark"] .modern-select-menu-title {color:var(--muted)}
 [data-theme="dark"] body .modern-select-list .modern-select-option:is([aria-selected=true],[data-active=true]) {background-color:var(--mint)!important}
+
+/* Assignment by project and stage */
+form.assignment-form {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.assignment-form [hidden] {display:none!important}
+.assignment-form>.modern-select>.modern-select-trigger {padding:2px 4px;border:0;background:transparent}
+.assignment-form .picker-person .avatar {width:48px;height:48px}
+.assignment-form .picker-person strong {font-size:16px}
+.assignment-form .picker-person small {font-size:13px;margin-top:3px}
+.assignment-form .assignment-search {position:relative;display:flex;align-items:center}
+.assignment-search .icon {position:absolute;left:11px;color:var(--muted)}
+.assignment-form .assignment-search input {width:100%;padding-left:36px;font-size:16px;min-height:42px}
+.assignment-cards {display:grid;gap:12px;min-width:0}
+.assignment-card {padding:10px 11px 3px;border-radius:12px;border:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.assignment-object {display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.assignment-object>:is(img,.object-placeholder) {width:74px;height:56px;flex:none;border-radius:7px;object-fit:cover}
+.assignment-object strong {display:block;font-size:15px;line-height:1.25;color:var(--green)}
+.assignment-object small {display:flex;align-items:flex-start;gap:4px;font-size:12px;line-height:1.4;margin-top:4px;color:var(--muted)}
+.assignment-object .icon {width:14px;height:16px;flex:none}
+.assignment-stage h4 {margin:0;padding:6px 4px;background:var(--panel,#f3f5f4);font-size:12px;color:var(--muted);font-weight:550;border-top:1px solid var(--line)}
+.assignment-form .assignment-choice {position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;min-height:42px;padding:5px 2px;font-size:14px;line-height:1.35}
+.assignment-choice+.assignment-choice {border-top:1px solid var(--line)}
+.assignment-form .assignment-choice input {position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.assignment-choice>span {display:grid;place-items:center;border:1px solid var(--muted);border-radius:50%;width:21px;height:21px;flex:none;color:transparent}
+.assignment-choice input:checked+span {background:var(--button,#007d43);border-color:transparent;color:white}
+.assignment-choice input:focus-visible+span {outline:2px solid var(--green);outline-offset:3px}
+.assignment-choice .icon {width:15px;height:15px;stroke-width:2.5}
+.assignment-form .assignment-current {color:var(--muted);font-size:12px;margin:0}
+.assignment-form .assignment-due {display:flex;align-items:center;gap:7px;border-top:1px solid var(--line);padding-top:8px;font-size:14px}
+.assignment-form .assignment-due input {margin-left:auto;width:auto;max-width:70%;font-size:16px;min-width:0}
+
+/* Task report gallery */
+#detail .task-gallery {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:4px 0 12px}
+.photo-tiles {display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:7px}
+.photo-tiles>div {position:relative;min-width:0}
+#detail .photo-tiles .view-shot {display:block;width:100%;padding:0;aspect-ratio:1;border:0;border-radius:9px;overflow:hidden}
+#detail .view-shot img {display:block;width:100%;height:100%;max-height:none;object-fit:cover}
+#detail .photo-tiles .remove-shot {position:absolute;top:2px;right:2px;display:grid;place-items:center;padding:0;width:30px;height:30px;min-width:0;min-height:0;border:1px solid #fff9;border-radius:50%;background:#10241dcc;color:#fff}
+#detail .remove-shot .icon {width:17px;height:17px}
+#detail .photo-picker {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#detail .photo-picker label {position:relative;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:9px;min-height:42px;font-size:12px;font-weight:650;background:var(--mint);color:var(--green);overflow:hidden}
+#detail .photo-picker label:focus-within {outline:2px solid var(--green)}
+#detail .photo-picker label input {position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+#detail .photo-picker .icon {width:17px;height:17px}
+#detail .shot-viewer[open] {position:fixed;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px;width:100%;height:100dvh;max-height:100%;max-width:none;background:#101313;border:0;padding:10px;margin:0}
+.shot-viewer img {width:100%;height:100%;object-fit:contain}
+.shot-viewer>div {display:flex;justify-content:space-between;gap:8px}
+.shot-viewer button {min-height:42px;font-size:13px}
+#detail .assignment-form .assignment-search input {padding-left:36px}
+.assignment-search .icon {pointer-events:none}
+[data-theme=dark] .assignment-form input:not([type=radio]) {background:var(--panel);color:var(--ink);border-color:var(--line)}
+#task-form .task-photo-preview:has(figure+figure) {display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:7px;align-items:start}
+#task-form .task-photo-preview button {grid-column:1/-1}
+#task-form .task-photo-preview figcaption {overflow-wrap:anywhere}

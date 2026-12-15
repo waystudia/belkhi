@@ -104,7 +104,7 @@ const { pathToFileURL } = require("node:url");
     );
     await p.locator("[data-view=team]").click();
     await p.locator("[data-assign=adam]").click();
-    await p.locator("#assign-form [name=task]").selectOption("t3");
+    await p.locator("#assign-form [name=task][value=t3]").check();
     await p.locator("#assign-form [name=due]").fill("2026-12-20");
     await p.locator("#assign-form .primary").click();
     await p.locator("dialog").waitFor({ state: "hidden" });
