@@ -2284,7 +2284,7 @@ function assignmentForm(id = "", inline = false) {
   for (const task of available) {
     if (!groups.has(task.project)) groups.set(task.project, new Map());
     const stages = groups.get(task.project);
-    const stage = task.stage || "Без этапа";
+    const stage = task.stage || "";
     if (!stages.has(stage)) stages.set(stage, []);
     stages.get(stage).push(task);
   }
@@ -2294,14 +2294,15 @@ function assignmentForm(id = "", inline = false) {
     <div class="assignment-cards" role="radiogroup" aria-label="Выберите задачу">
       ${[...groups].map(([key,stages]) => {
         const item = project(key) || {};
+        const order = [...new Set([...(item.stages || []).map(s => s.name), ...stages.keys()].filter(Boolean))];
         const address = state.locations?.[key]?.address || item.place || "Адрес не указан";
         return `<section class="assignment-card">
           <div class="assignment-object">${projectImage(item)}<div><strong>${esc(item.name || "Объект")}</strong><small>${icon("pin")}${esc(address)}</small></div></div>
-          ${[...stages].map(([stage,tasks])=>`<section class="assignment-stage">
-            <h4>${esc(stage)}</h4>
-            ${tasks.map(task=>`<label class="assignment-choice">
+          ${[...order,""].filter(stage => stages.has(stage)).map(stage=>`<section class="assignment-stage">
+            <h4>${stage ? `<span>Этап ${order.indexOf(stage)+1}</span> ${esc(stage)}` : "Без этапа"}</h4>
+            ${stages.get(stage).map(task=>`<label class="assignment-choice">
               <strong>${esc(task.name)}</strong>
-              <input type="radio" name="task" required value="${esc(task.id)}" ${selected === task ? 'checked' : ''} aria-label="${esc([task.name,stage,item.name,address].join(", "))}">
+              <input type="radio" name="task" required value="${esc(task.id)}" ${selected === task ? 'checked' : ''} aria-label="${esc([task.name,stage || "Без этапа",item.name,address].join(", "))}">
               <span aria-hidden="true">${icon("check")}</span>
             </label>`).join("")}
           </section>`).join("")}

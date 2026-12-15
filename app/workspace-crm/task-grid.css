@@ -468,7 +468,9 @@ form.assignment-form {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .assignment-object strong {display:block;font-size:15px;line-height:1.25;color:var(--green)}
 .assignment-object small {display:flex;align-items:flex-start;gap:4px;font-size:12px;line-height:1.4;margin-top:4px;color:var(--muted)}
 .assignment-object .icon {width:14px;height:16px;flex:none}
-.assignment-stage h4 {margin:0;padding:6px 4px;background:var(--panel,#f3f5f4);font-size:12px;color:var(--muted);font-weight:550;border-top:1px solid var(--line)}
+.assignment-stage+.assignment-stage {margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+.assignment-stage h4 {display:flex;align-items:center;gap:8px;margin:0;padding:7px 8px;border-radius:8px;background:var(--mint);color:var(--ink);font-size:13px;font-weight:650;line-height:1.35}
+.assignment-stage h4 span {flex:none;padding:3px 7px;border-radius:5px;background:var(--button,#007943);color:white;font-size:11px;font-weight:650}
 .assignment-form .assignment-choice {position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;min-height:42px;padding:5px 2px;font-size:14px;line-height:1.35}
 .assignment-choice+.assignment-choice {border-top:1px solid var(--line)}
 .assignment-form .assignment-choice input {position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
