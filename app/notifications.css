@@ -134,10 +134,15 @@ body[data-surface="app"] #notifications-link:not([hidden]) + #workspace-saved { 
 #notifications-inbox .notification-row:has(.notice-chip.pending) .notification-copy>strong:first-child {padding-right:36px}
 #notifications-inbox .notification-row[data-unread=true] .notification-item {padding-left:16px}
 .notification-unread-dot {top:25px}
-#notifications-inbox .notice-filters [role=group] {display:flex;flex:1;min-width:0;padding:3px;border-radius:12px;background:var(--field,#f1f4f2);border:1px solid var(--rule)}
-#notifications-inbox [data-inbox-filter] {min-height:34px;flex:auto;padding:5px 4px;font-size:12px;font-weight:600;border:0;border-radius:9px;color:var(--muted);background:transparent}
-#notifications-inbox [data-inbox-filter][aria-pressed=true],
-#notifications-inbox [data-category-toggle]:is([data-active=true],[aria-expanded=true]) {background:#007b43!important;color:white!important}
-#notifications-inbox [data-category-toggle] {display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid var(--rule);border-radius:12px;background:transparent;color:var(--ink)}
-#notice-categories:not([hidden]) {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-#notifications-inbox #notice-categories button,#notifications-inbox .notice-reset {padding:6px 10px;border:1px solid var(--rule);border-radius:18px}
+#notifications-inbox .notice-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#notifications-inbox .notice-filters .modern-select-trigger {
+  min-height:40px;padding:8px;gap:3px;border:1px solid transparent;border-radius:10px;
+  font-size:clamp(12px,3.7vw,14px);font-weight:500;background:var(--tile,#f2f5f3);color:var(--ink)
+}
+#notifications-inbox .notice-filters .modern-select-trigger[aria-expanded=true] {border-color:var(--green);background:var(--mint)}
+#notifications-inbox .notice-filters .modern-select-trigger>svg {width:14px}
+[data-theme="dark"] #notifications-inbox .notice-filters .modern-select-trigger {background:var(--panel,#222929)!important;border-color:var(--rule)}
+[data-theme="dark"] #notifications-inbox .notice-filters .modern-select-trigger[aria-expanded=true] {border-color:var(--green)}
+[data-theme="dark"] body:has(#notifications-inbox) .modern-select-menu-title {color:var(--muted)}
+[data-theme="dark"] body:has(#notifications-inbox) .modern-select-list {background:transparent!important}
+[data-theme="dark"] body:has(#notifications-inbox) .modern-select-list .modern-select-option:is([aria-selected=true],[data-active=true]) {background:var(--mint)!important}

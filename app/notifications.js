@@ -1,3 +1,4 @@
+import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-team-link-2";
 import {demoRequests,storeDemo} from "./demo-specialties.js";
 import {listTeamInvitations,respondTeamInvitation} from './project-team-cloud.js?v=20261206-team-link-2';
 import {currentAuth} from './auth.js';
@@ -162,7 +163,6 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
   const roleLink=row=>demo ? '#works?notice=role&'+new URLSearchParams({
     project:row.membership?row.tender_id:demoHouse,member:row.membership||'crm-demo-person-concrete'
   }) : '#team-project/'+encodeURIComponent(row.tender_id)+'?tab=people';
-  let showCategories=false;
   let tab='all', filter='all', category='all';
   const categories={all:'Все категории',team:'Команда',bid:'Тендеры',task:'Задачи',photo:'Фотоотчёты',payment:'Оплаты',document:'Документы'};
   const categoryOf=row=>row.category || (/^(team_|specialty_)/.test(row.type)?'team':'bid');
@@ -231,21 +231,14 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
       const group=visible.filter(test);
       return group.length?`<section class="notification-group"><h2>${label}</h2><ul class="notification-list">${group.map(rowHTML).join('')}</ul></section>`:'';
     }).join('');
-    const choices=(name,options,value)=>Object.entries(options).map(([key,text])=>
-      `<button type="button" data-inbox-filter="${name}" value="${key}" data-view-key="inbox-${name}-${key}" aria-pressed="${value===key}">${text}</button>`).join('');
+    const select=(name,label,options,value)=>`<select aria-label="${label}" data-inbox-filter="${name}" data-view-key="inbox-${name}">${Object.entries(options).map(([key,text])=>`<option value="${key}" ${value===key?'selected':''}>${text}</option>`).join('')}</select>`;
     const empty=tab==='requests'?'Нет запросов для ответа':filter!=='all'||category!=='all'?'По фильтрам ничего не найдено':'Пока нет уведомлений';
     host.innerHTML=`${demo?'<small class="demo-notice">Демо · ответы видны только вам</small>':''}
       <div class="notice-tabs">
         <button data-tab-inbox="all" data-view-key="inbox-all" aria-pressed="${tab==='all'}">Все</button>
         <button data-tab-inbox="requests" data-view-key="inbox-requests" aria-pressed="${tab==='requests'}">Требуют ответа ${pending.length||''}</button>
       </div>
-      ${tab==='all'?`<div class="notice-filters">
-        <div role="group" aria-label="Прочтение">${choices('read',{all:'Все',unread:'Новые',read:'Прочитанные'},filter)}</div>
-        <button type="button" data-category-toggle aria-label="Категории" aria-expanded="${showCategories}" aria-controls="notice-categories" data-active="${category!=='all'}" data-view-key="category-toggle">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg>
-        </button></div>
-        <div id="notice-categories" role="group" aria-label="Категории" ${showCategories?'':'hidden'}>${choices('category',Object.fromEntries(Object.entries(categories).filter(([key])=>demo||['all','team','bid'].includes(key))),category)}</div>
-        ${!showCategories&&category!=='all'?`<button class="notice-reset" data-inbox-filter="category" value="all">${categories[category]} ×</button>`:''}
+      ${tab==='all'?`<div class="notice-filters">${select('read','Прочтение',{all:'Все статусы',unread:'Непрочитанные',read:'Прочитанные'},filter)}${select('category','Категория',Object.fromEntries(Object.entries(categories).filter(([key])=>demo||['all','team','bid'].includes(key))),category)}</div>
       ${items.some(row=>!row.read_at)||hasMore?`<button class="notification-mark-all" data-action="mark-all" data-view-key="notifications-mark-all" ${markingAll?'disabled':''}>${markingAll?'Отмечаем…':'Прочитать все'}</button>`:''}`:''}
       <p class="notification-status" role="status">${esc(status || (loading?'Загружаем уведомления…':''))}</p>
       ${acceptedInvite?'<a class="btn secondary" href="#works" data-view-key="team-invitation-works">Открыть мои задачи</a>':''}
@@ -254,8 +247,20 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
       <div class="notification-results" aria-busy="${loading}">${groups}
       ${loaded&&!visible.length&&!loadError&&!invitationError?`<div class="notification-empty">${bell}<h2>${empty}</h2></div>`:''}</div>
       ${hasMore&&tab==='all'?`<div class="notification-pagination"><button data-action="load-more" data-view-key="notifications-more" ${loading?'disabled':''}>Показать ещё</button></div>`:''}`;
+    enhanceSelects(host);
+    for(const select of host.querySelectorAll('[data-inbox-filter]')){
+      select.nextElementSibling.dataset.viewKey=select.dataset.viewKey;
+      select.removeAttribute('data-view-key');
+    }
     if(focused) [...host.querySelectorAll('[data-view-key]')].find(node=>node.dataset.viewKey===focused)?.focus({preventScroll:true});
   }
+  host.addEventListener('change',event=>{
+    if(event.target.dataset.inboxFilter==='read') filter=event.target.value;
+    else if(event.target.dataset.inboxFilter==='category') category=event.target.value;
+    else return;
+    status='';paint();
+  });
+
   async function load(append = false) {
     if (loading || !valid()) return;
     if(demo){
@@ -289,17 +294,6 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
   }
 
   host.addEventListener('click',event=>{
-    if(event.target.closest('[data-category-toggle]')){
-      showCategories=!showCategories;paint();return;
-    }
-    const choice=event.target.closest('[data-inbox-filter]');
-    if(choice){
-      if(choice.dataset.inboxFilter==='read')filter=choice.value;
-      else {category=choice.value;showCategories=false;}
-      status='';paint();
-      if(choice.dataset.inboxFilter==='category')host.querySelector('[data-category-toggle]')?.focus({preventScroll:true});
-      return;
-    }
     const switcher=event.target.closest('[data-tab-inbox]');
     if(switcher){tab=switcher.dataset.tabInbox;status='';paint();return;}
     const invitationButton=event.target.closest('[data-team-invitation]');

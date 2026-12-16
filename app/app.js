@@ -1,15 +1,15 @@
 import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-2';
 import {saveProjectProgress} from './project-cloud.js';
 import {searchTeamCandidates,createTeamInviteLink,inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-link-2';
-import {renderTeamTasks} from './team-tasks.js?v=20261216-inbox-links';
-import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261216-inbox-links';
+import {renderTeamTasks} from './team-tasks.js?v=20261216-inbox-picker';
+import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261216-inbox-picker';
 import {renderTeamJoin} from './team-join.js';
 import {afterTeamAuth,forgetTeamJoin} from './team-join-intent.js';
 import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profile-cloud.js';
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261216-inbox-links';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261216-inbox-picker';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-team-link-2';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-2';
@@ -805,7 +805,7 @@ async function workerScreen(page,id,params,seq){
         const rosters=await Promise.all(managerJobs.filter(job=>job.cloud).map(job=>listTeamMembers(job.id)));
         teamInvitations=rosters.flat();
         if(teamInvitations.some(i=>i.status==='accepted') || assigned.length){
-          const roles=await import('./project-team-cloud.js?v=20261216-inbox-links').then(api=>api.specialties()).catch(()=>null);
+          const roles=await import('./project-team-cloud.js?v=20261216-inbox-picker').then(api=>api.specialties()).catch(()=>null);
           if(roles){
             for(const invite of teamInvitations)invite.specialty=roles.find(r=>!r.incoming && r.membership===invite.id);
             for(const job of assigned)job.projectSkill=roles.find(r=>r.incoming && r.tender_id===job.id)?.current;
@@ -829,7 +829,7 @@ async function workerScreen(page,id,params,seq){
     };
     mountUnifiedCRM(screen,{noticeProject:!accountId && demoMode() && params.has('notice') ? 'crm-demo-'+p.id : '',teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
       onSpecialty:({membership,skill})=>managerAction(teamInvitations.find(i=>i.id===membership)?.tender_id,async()=>{
-        const api=await import('./project-team-cloud.js?v=20261216-inbox-links');
+        const api=await import('./project-team-cloud.js?v=20261216-inbox-picker');
         return api.specialties({mid:membership,skill_name:skill});
       }),
       onSearchTeam:({projectId,query})=>managerAction(projectId,()=>searchTeamCandidates({tenderId:projectId,query})),
@@ -846,7 +846,7 @@ async function workerScreen(page,id,params,seq){
       const job=assigned.find(job=>job.id===id);
       if(!job){show(null,'Доступ к объекту закрыт','<p>У вас нет действующего приглашения на этот объект.</p>'+link('works','Мои работы','btn primary'),'works');return;}
       if(params.get('tab')==='people'){
-        const api=await import('./project-team-cloud.js?v=20261216-inbox-links');
+        const api=await import('./project-team-cloud.js?v=20261216-inbox-picker');
         const role=(await api.specialties()).find(row=>row.incoming && row.tender_id===id);
         if(seq!==generation)return;
         if(!role)throw Error('Участие в команде не подтверждено.');
