@@ -143,7 +143,7 @@ function eventIcon(type) {
   return '<svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' + path + '"/></svg>';
 }
 
-export async function renderNotifications({show,esc,link,notice,isCurrent = () => true}) {
+export async function renderNotifications({show,esc,link,notice,openWorkspaceRoute,demoHouse,isCurrent = () => true}) {
   const account = currentAuth()?.user?.id;
   const demo=!account && previewMode();
   if (!account && !demo) {
@@ -292,11 +292,19 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
           if(!demo)try{localStorage.setItem(decisionKey(stored),result.status);}catch{}
         }
         invitations=invitations.map(invite=>invite.id===id?result:invite);
-        if(demo && item.invite.membership)storeDemo(result);
+        if(demo && item.invite.specialty && !result.membership && accept){
+          Object.assign(result,{membership:'crm-demo-person-concrete',tender_id:demoHouse,current:'Бетонщик',skill:'Маляр'});
+        }
+        if(demo && result.membership)storeDemo(result);
         if(demo)demoInbox().invites=invitations;
         acceptedInvite=accept&&!demo&&!item.invite.specialty;
         status=item.invite.specialty?(accept?'Смена специальности подтверждена.':'Запрос отклонён.'):accept?'Приглашение принято.':'Приглашение отклонено.';
         void refreshBadge();
+        if(accept && item.invite.specialty){
+          const target=demo ? '#works?notice=role&'+new URLSearchParams({project:result.tender_id,member:result.membership})
+            : '#team-project/'+encodeURIComponent(item.invite.tender_id)+'?tab=people';
+          openWorkspaceRoute(target,invitationButton);
+        }
       }).catch(error=>{if(valid())invitationError=error.message||'Не удалось ответить. Попробуйте ещё раз.';}).finally(()=>{invitationBusy.delete(id);paint();});return;
     }
 

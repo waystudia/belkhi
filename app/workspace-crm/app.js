@@ -1397,7 +1397,8 @@ function projectTeam(item, workers, tasks) {
     const member = person(id);
     const count = tasks.filter(task => task.assignee === id && task.status !== "done").length;
     const info = [projectRole(member,item.id), count ? taskCount(count) + " в работе" : "Нет активных задач"].filter(Boolean).join(" · ");
-    return `<button class="person-detail-row" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(member?.name || "Работник")}</strong><small>${esc(info)}</small></span></button>`;
+    const self=history.state?.noticeEntry && url.searchParams.get("member")===id && member?.demoProject===item.id;
+    return `<button class="person-detail-row${self?" role-confirmed":""}" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(member?.name || "Работник")}${self?" · Вы":""}</strong><small>${esc(info)}</small></span></button>`;
   };
   return `<section class="project-lead">
     <h3>Ответственный за объект</h3>
@@ -3037,3 +3038,6 @@ if(teamTarget && project(teamTarget) && !history.state?.crm){
   history.replaceState({crm:{view:"team",teamMode:"projects",projectFilter:teamTarget,scope}},"",location.href);
 }
 restore();
+if(history.state?.noticeEntry && url.searchParams.has("member")){
+  requestAnimationFrame(()=>detail.querySelector(".role-confirmed")?.scrollIntoView({block:"center"}));
+}

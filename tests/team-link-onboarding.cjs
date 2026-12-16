@@ -10,7 +10,7 @@ const jpeg = path.join(__dirname, '../app/media/room.jpg');
 async function run(browser, width) {
   const context = await browser.newContext({viewport:{width,height:640}, isMobile:true, hasTouch:true, serviceWorkers:'block'});
   try {
-    let identity = {}, profile, joins = 0, emailSent = 0, read = false, consumed = false;
+    let acceptedSkill=false, identity = {}, profile, joins = 0, emailSent = 0, read = false, consumed = false;
     const user = {id:ids[0], email:'onboarding@example.invalid', user_metadata:{belkhi_registration:'email-first-v1'}};
     const session = () => ({user, access_token:'fixture', refresh_token:'fixture', expires_at:Math.floor(Date.now()/1000)+3600});
     const invitation = {title,expires_at:new Date(Date.now()+86400000).toISOString()};
@@ -44,6 +44,16 @@ async function run(browser, width) {
         return respond({id:ids[1],tender_id:ids[2],tender_title:title,inviter_id:ids[3],member_id:ids[0],status:'accepted'});
       }
       if (route.endsWith('/belkhi_unread_notification_count')) return respond(consumed&&!read?1:0);
+      if (route.endsWith('/belkhi_team_assigned_projects'))return respond([{id:ids[2],title,cloud:true,teamAccess:true,plan:[],projectRevision:1}]);
+      if (route.endsWith('/belkhi_specialties')){
+        if(body.decision===true){
+          assert.equal(body.mid,ids[1]);
+          assert.equal(body.request_id,ids[3]);
+          acceptedSkill=true;
+          return respond({id:ids[3],status:'accepted'});
+        }
+        return respond([{id:acceptedSkill?null:ids[3],membership:ids[1],incoming:true,tender_id:ids[2],tender_title:title,current:acceptedSkill?'Маляр':'Бетонщик',skill:'Маляр'}]);
+      }
       if (route.endsWith('/belkhi_notifications')) {
         if (method === 'PATCH') read=true;
         return respond(consumed?[{id:ids[1],type:'team_joined',tender_id:ids[2],title:'Вы вступили в команду',body:title,created_at:new Date().toISOString(),read_at:null}]:[]);
@@ -91,6 +101,11 @@ async function run(browser, width) {
     await event.waitFor();
     assert.equal(await event.getAttribute('href'),'#team-project/'+ids[2]);
     assert.deepEqual(errors,[]);
+    await page.locator('[data-tab-inbox=requests]').tap();
+    await page.locator('[data-team-response=accept]').tap();
+    await page.locator('.employee-role').filter({hasText:'Маляр'}).waitFor({timeout:6000});
+    assert.equal(new URL(page.url()).hash,'#team-project/'+ids[2]+'?tab=people');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     // A signed-in, complete specialist must explicitly accept a freshly opened link.
     await page.goto(base+'#join/'+token);
     await page.getByRole('button',{name:'Вступить в команду',exact:true}).waitFor();

@@ -7,7 +7,9 @@ export function mountUnifiedCRM(screen, { noticeProject, jobs, people, offers, o
   const frame = screen.querySelector("iframe");
   const params=new URLSearchParams(location.hash.split("?")[1]);
   const notice=params.get("notice");
-  const entry=noticeProject && new Map([
+  const selected=params.get("project");
+  const roleTarget=notice==="role" && noticeProject && [noticeProject,noticeProject+"-finish"].includes(selected);
+  const entry=roleTarget ? [selected.slice(noticeProject.length),"","people"] : noticeProject && new Map([
     ["rebar",["","rebar"]],["floor",["-finish","floor"]],
     ["photos",["","", "photos"]],["documents",["-finish","", "documents"]]
   ]).get(notice);
@@ -101,12 +103,13 @@ export function mountUnifiedCRM(screen, { noticeProject, jobs, people, offers, o
     }
   };
   window.addEventListener("message", receive);
-  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261216-notice-links";
+  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261216-role-team";
   const teamProject=params.get("team");
   if(teamProject && jobs.some(job=>job.id===teamProject))source+="&team="+encodeURIComponent(teamProject);
   if(entry){
     const [suffix,task,tab]=entry;
     const id=noticeProject+suffix;
+    if(roleTarget)source+="&member="+encodeURIComponent(params.get("member"));
     source+="&notice=1"+(task?"#task="+encodeURIComponent(id+"/"+task):"#project="+encodeURIComponent(id)+"?tab="+tab);
   }
   frame.src=source;
