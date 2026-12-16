@@ -59,7 +59,7 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
       try {
         await (switchMode ? setStartingMode('worker') : enableWorkerProfile());
         if (location.hash !== here) return;
-        const target = switchMode ? '#market' : returnToTender ? '#worker?edit=1&tender=' + tender : '#worker';
+        const target = switchMode ? '#market' : history.state?.workspaceOrigin?.source==='#my-resume' ? '#worker?edit=1' : returnToTender ? '#worker?edit=1&tender=' + tender : '#worker';
         replaceWorkspaceRoute(target);
         await render();
         root.focus({preventScroll: true});

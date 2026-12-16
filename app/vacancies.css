@@ -1,0 +1,101 @@
+.vacancy-card,.vacancy-profile {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+  color:var(--ink);
+  overflow-wrap:anywhere;
+  text-decoration:none;
+}
+.vacancy-card {
+  padding:12px;
+  border:1px solid var(--line);
+  border-radius:12px;
+}
+.vacancy-card:is(:hover,:focus-visible,:active) {border-color:var(--green)}
+.vacancy-monogram {
+  display:grid;
+  place-items:center;
+  flex:0 0 56px;
+  height:56px;
+  background:var(--mint);
+  color:var(--green);
+  font-size:20px;
+  font-weight:750;
+  border-radius:50%;
+}
+.vacancy-info {
+  flex:1;
+  min-width:0;
+  display:grid;
+  justify-items:start;
+  font-size:13px;
+  gap:3px;
+  line-height:1.35;
+}
+.vacancy-info strong {font-size:16px;line-height:1.23}
+.vacancy-info b {font-weight:650;color:var(--green)}
+.vacancy-location {color:var(--muted);font-size:12px}
+.vacancy-location .ui-icon {vertical-align:-2px;width:14px;height:14px;margin-right:3px}
+.vacancy-badge {border-radius:20px;padding:3px 8px;margin-top:3px;background:var(--mint);color:var(--green);font-size:12px;font-weight:600}
+.vacancy-profile {padding-block:6px 16px}
+.vacancy-profile .vacancy-monogram {flex-basis:72px;height:72px;font-size:26px}
+.vacancy-profile .vacancy-info strong {font-size:19px}
+.vacancy-profile .vacancy-info b {font-size:15px}
+.vacancy-skill {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:6px 12px;
+  border-block:1px solid var(--line);
+  padding:12px 0;
+  font-size:13px;
+  overflow-wrap:anywhere;
+}
+.vacancy-view h2 {margin:16px 0 8px;font-size:16px;letter-spacing:-.25px}
+.vacancy-description {white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 18px;font-size:14px;line-height:1.5}
+.vacancy-actions,.vacancy-view form,#vacancy-form {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.vacancy-view :is(.btn,button[type=submit]),#vacancy-form button[type=submit] {
+  width:100%;
+  min-height:44px;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+.vacancy-actions p {margin:0}
+.vacancy-actions details {padding:0;border:0}
+.vacancy-actions summary {cursor:pointer;list-style:none}
+.vacancy-actions summary::-webkit-details-marker {display:none}
+.vacancy-apply:not([open]) summary span:last-child,.vacancy-apply[open] summary span:first-child {display:none}
+.vacancy-apply[open] summary.btn.primary {
+  border:1px solid var(--line);
+  color:var(--green)!important;
+  background:transparent!important;
+}
+.vacancy-actions details[open] form {margin-top:10px}
+.vacancy-actions .vacancy-close summary {color:var(--muted);text-align:center;padding:11px 0;font-weight:600}
+.vacancy-view .vacancy-error,#vacancy-form .vacancy-error {color:#b82323;font-size:13px;margin:0}
+[data-theme=dark] :is(.vacancy-view,#vacancy-form) .vacancy-error {color:#ffa99e}
+.vacancy-error:empty {display:none}
+.vacancy-view form label,#vacancy-form label {min-width:0;margin:0;display:grid;align-content:start;gap:4px}
+.vacancy-view form :is(input,textarea),#vacancy-form :is(input,textarea,.modern-select-trigger) {
+  min-width:0;
+  margin:0;
+  border:1px solid var(--line);
+  border-radius:9px;
+  padding:9px;
+  color:var(--ink);
+  font-weight:400;
+  font-size:16px;
+  background:var(--field);
+}
+#vacancy-form .modern-select-trigger {min-height:43px;gap:3px;font-size:14px}
+#vacancy-form .modern-select-trigger>svg {width:14px}
+#vacancy-form .modern-select-trigger[aria-expanded=true] {border-color:var(--green)}
+.vacancy-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+@media (max-width:359px) {
+  .vacancy-card {gap:9px;padding:10px}
+  .vacancy-info strong {font-size:15px}
+  .vacancy-profile .vacancy-monogram {flex-basis:60px;height:60px;font-size:21px}
+  #vacancy-form .modern-select-trigger {font-size:13px;padding-inline:7px}
+}

@@ -24,6 +24,10 @@ async function photos(mode,op){
   const result=op(tx.objectStore('photos'));
   return new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve(result.result);tx.onabort=()=>reject(tx.error)});
 }
+export async function resumeExamples(owner){
+  const rows=await photos('readonly',s=>s.index('owner').getAll(owner));
+  return rows.filter(r=>r.id!==owner+'/avatar').map(r=>({file:unpackFile(r.file),title:r.title}));
+}
 export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,render,showSamples,signedIn},extra='',back='',objects=''){
   const isCustomer=owner==='customer'||owner.startsWith('customer/');
   const here=location.hash;
@@ -52,8 +56,8 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   if(p.demo)for(const key of p.portfolio||[])works.push({
     id:'demo-'+key, ...demoImage(key),title:workTitles[key]||'Пример работы',sample:true
   });
-  const portrait=avatar?(avatar.url || objectURL(avatar.file)):p.demo?'media/'+encodeURIComponent(p.photo)+'.jpg':'';
-  const face=portrait?'<img alt="Аватар" src="'+esc(portrait)+'">':esc((p.name||'П').slice(0,1));
+  const portrait=avatar?(avatar.url || objectURL(avatar.file)):p.demo&&p.photo?'media/'+encodeURIComponent(p.photo)+'.jpg':'';
+  const face=portrait?'<img alt="Аватар" src="'+esc(portrait)+'">':p.portrait?'<i class="resume-portrait" data-portrait="'+esc(p.portrait)+'"></i>':esc((p.name||'П').slice(0,1));
   const avatarInput=editing?'<label class="portrait" title="Изменить фото профиля">'+face+'<span>＋</span><input type="file" aria-label="Изменить фото профиля" accept="image/png,image/jpeg,image/webp"></label>':'<div class="portrait">'+face+'</div>';
   const [path,query]=here.slice(1).split('?');
   const params=new URLSearchParams(query);
@@ -157,7 +161,7 @@ export async function portfolio(p,owner,editing,{show,esc,link,objectURL,notice,
   const account=editing?'<a class="profile-account" data-view-key="profile-account" href="#'+(signedIn?'account':'login')+'">'+
     (signedIn?'Настройки аккаунта':'Войти или создать аккаунт')+'</a>':'';
   show(null,'@'+handle,'<div class="work-profile">'+settings+(editing&&showSamples&&!signedIn?demoRoleSwitch(isCustomer?'customer':'worker'):'')+header+bio+
-    actions+shortcuts+account+extra+sections+'</div>',editing?'':back);
+    actions+shortcuts+(editing?'<a class="profile-account" href="#recruiting">Мои вакансии, резюме и отклики</a>':'')+account+extra+sections+'</div>',editing?'':back);
   const description=document.querySelector('#profile-description');
   if(description){
     const toggle=document.querySelector('.bio-toggle');

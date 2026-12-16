@@ -1,0 +1,117 @@
+/* Search result and specialist's public resume */
+.resume-card,.resume-heading {
+  display:flex;
+  align-items:center;
+  gap:clamp(10px,3vw,16px);
+  color:var(--ink);
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.resume-card {
+  width:100%;
+  padding:clamp(8px,2.4vw,14px);
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--panel,#fff);
+}
+.resume-card:is(.is-selected,[aria-current=true],:active,:hover,:focus-visible) {
+  border-color:var(--green);
+  box-shadow:inset 0 0 0 .5px var(--green);
+}
+.resume-avatar {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:clamp(70px,23vw,104px);
+  aspect-ratio:1;
+  border-radius:50%;
+  object-fit:cover;
+  background:var(--mint);
+  color:var(--green);
+  font-size:22px;
+  font-weight:700;
+}
+.portrait i.resume-portrait {width:100%;height:100%;border-radius:50%}
+.resume-portrait {
+  background-image:url('media/demo-team.png');
+  background-size:1791.43% auto;
+  background-position:3.46% var(--portrait-y);
+  background-repeat:no-repeat;
+}
+.resume-portrait[data-portrait=finish] {--portrait-y:43.4%}
+.resume-portrait[data-portrait=paint] {--portrait-y:56%}
+.resume-portrait[data-portrait=concrete] {--portrait-y:68.8%}
+.resume-portrait[data-portrait=electric] {--portrait-y:81.62%}
+.resume-summary {display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-width:0;gap:4px;line-height:1.28}
+.resume-name {display:flex;align-items:flex-start;justify-content:space-between;gap:4px}
+.resume-name strong {font-weight:700;font-size:clamp(14px,4vw,17px);letter-spacing:-.25px}
+.resume-card .resume-summary {font-size:clamp(12px,3.35vw,14px)}
+.resume-card .resume-job {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.resume-availability {
+  background:var(--field);
+  color:var(--muted);
+  padding:4px 7px;
+  border-radius:24px;
+  font-size:clamp(10px,2.9vw,12px);
+  font-weight:600;
+  white-space:nowrap;
+  justify-self:start;
+  flex:none;
+}
+.resume-availability.is-free {background:var(--mint);color:var(--green)}
+.resume-rating,.resume-location,.resume-location span,.resume-heading .resume-summary>span:has(svg) {display:flex;align-items:center;gap:4px}
+.resume-rating .ui-icon {color:#f5ab00;fill:currentColor}
+.resume-summary .ui-icon {display:inline-block;width:1.18em;height:1.18em;vertical-align:-.2em;flex:none}
+.resume-location {flex-wrap:wrap;column-gap:8px;font-size:clamp(11px,3.1vw,13px)}
+.resume-location span+span {padding-left:8px;border-left:1px solid var(--line)}
+.resume-page,#resume-editor {display:grid;gap:12px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;line-height:1.4}
+.resume-heading .resume-avatar {width:clamp(96px,33vw,152px)}
+.resume-heading h2 {font-size:clamp(18px,4.7vw,22px);margin:0;letter-spacing:-.5px}
+.resume-heading .resume-availability {margin-top:2px;font-size:13px;padding:5px 12px}
+.resume-page section,.resume-experience,#resume-editor section {border-top:1px solid var(--line);padding-top:12px}
+.resume-page h3,#resume-editor h3 {margin:0 0 8px;font-size:16px;letter-spacing:-.3px}
+.resume-experience,.resume-services>div {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.resume-experience strong {font-size:16px}
+.resume-gallery,.resume-images:not(:empty) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.resume-gallery:has(:nth-child(4)) {grid-template-columns:repeat(4,minmax(0,1fr))}
+.resume-gallery .resume-photo,.resume-images>div {display:block;position:relative;min-width:0;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--field)}
+.resume-images img,.resume-gallery img {display:block;width:100%;height:100%;object-fit:cover}
+dialog.resume-preview {width:min(94vw,680px);max-width:94vw;max-height:88dvh;margin:auto;padding:0;border:none;background:#121617}
+.resume-preview::backdrop {background:#08160fbe}
+.resume-preview img {display:block;width:100%;max-height:87dvh;object-fit:contain}
+.resume-preview form {position:absolute;top:8px;right:8px;margin:0}
+#screen .resume-preview button,#screen .resume-images button {
+  min-height:36px;width:36px;padding:0;display:grid;place-items:center;
+  background:#101a15ce;color:#fff;border:1px solid #ffffff85;border-radius:50%;font-size:22px;
+}
+.resume-services {margin:0;font-size:13px}
+.resume-services>div {padding:8px 0;border-top:1px solid var(--line)}
+.resume-services dd {margin:0;max-width:56%;text-align:right;font-weight:650}
+.resume-about {white-space:pre-line;margin:0;font-size:13px}
+.resume-contacts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.resume-contacts .btn {padding:8px;gap:8px;border:1px solid var(--muted);font-weight:500;min-height:42px}
+.resume-contacts .ui-icon {width:19px;height:19px}
+#screen .resume-page .primary {min-height:44px;font-size:15px}
+
+/* Publication is explicit. Editing the worker's account stays on the profile screen. */
+#resume-editor .resume-avatar {width:72px}
+#resume-editor .resume-heading {padding-bottom:12px;border-bottom:1px solid var(--line)}
+#resume-editor .resume-summary {font-size:13px}
+#resume-editor .resume-edit-link {color:var(--green);font-weight:600}
+#resume-editor label {margin:0;min-width:0}
+#resume-editor .resume-check {display:flex;align-items:center;gap:8px;min-height:36px}
+#resume-editor .resume-check input {height:20px;width:20px;margin:0;accent-color:var(--green)}
+#resume-editor :is(input,textarea):not([type=checkbox],[type=file]) {margin-top:4px;width:100%;min-width:0}
+#resume-editor .resume-line {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 36px;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+.resume-line label:first-child {grid-column:span 2}
+.resume-line label:last-child {grid-column:span 2}
+#resume-editor .resume-line button {padding:0;font-size:20px;min-height:40px}
+#resume-editor [hidden] {display:none}
+#resume-editor small {display:block;margin:7px 0}
+.resume-images:not(:empty) {margin:6px 0 10px}
+.resume-images button {position:absolute;top:3px;right:3px}
+.resume-portfolio {display:grid;gap:6px}
+.resume-privacy {margin:0;color:var(--muted);font-size:13px}
+#resume-editor [role=alert] {margin:0;color:var(--crm-overdue,#b32a1d)}
+#resume-editor .photo-picker {background:var(--mint);border-color:var(--green);color:var(--green)}
+#resume-editor .wide,.resume-page .wide {margin-top:0}

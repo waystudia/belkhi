@@ -28,7 +28,9 @@ const base=process.argv[2]||'http://127.0.0.1:4182/';
   await p.locator('.profile-settings').click();await p.locator('#customer-form').waitFor();
   await p.goBack();await p.locator('.work-profile').waitFor();assert.match(p.url(),/section=reviews/);
   await p.locator('.portrait input').setInputFiles(require('path').join(__dirname,'../app/media/room.jpg'));
-  await p.locator('.portrait img').waitFor();await p.reload();await p.locator('.portrait img').waitFor();
+  // The immediate image is a local preview. Only the saved avatar has a remove control.
+  await p.locator('[data-remove-avatar]').waitFor();
+  await p.reload();await p.locator('.profile-avatar-actions .portrait img').waitFor();
   await ctx.close();
  }
  assert.deepEqual(errors,[]);console.log('PASS customer shares specialist profile shell; no worker-only details; own objects, publication+edit/avatar persistence, tabs and Back, 319/390/1440 without overflow');
