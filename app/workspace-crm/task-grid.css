@@ -509,3 +509,7 @@ form.assignment-form label.assignment-due {display:grid;grid-template-columns:au
 form.assignment-form label.assignment-due input[type=date] {width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 #detail .person-profile .task-tail {min-width:max-content;flex:none}
 #detail .person-profile .task-tail .status {white-space:nowrap;max-width:none;overflow-wrap:normal}
+#detail .person-profile .task-row {border-block:1px solid var(--line)}
+#detail .person-profile .task-row + .task-row {border-top:0}
+#detail .person-profile .member-active:has(.task-row) + .completed-tasks {border-top:0}
+[data-theme=dark] #detail .person-profile :is(.member-phone-empty,.member-scope,.member-local-note,.member-task-help) {color:var(--muted);border-color:var(--line)}
