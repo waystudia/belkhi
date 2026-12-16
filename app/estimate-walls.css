@@ -1,0 +1,11 @@
+.est-walls {border:1px solid var(--line);border-radius:13px;background:var(--panel,#fff);padding:0 12px}
+#screen .est-walls>summary {display:flex;align-items:center;justify-content:space-between;min-height:44px;list-style:none}
+.est-walls>summary::-webkit-details-marker {display:none}
+.est-walls>summary::after {content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px 12px}
+.est-walls[open]>summary::after {transform:rotate(225deg);margin-block:4px 0}
+.est-walls .wall-body {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-bottom:12px}
+.est-walls .wall-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+.est-walls .wall-totals {background:var(--mint);padding:10px;border-radius:10px;font-size:12px}
+.est-walls .wall-totals b {display:block;font-size:15px}
+.est-walls .wall-error {color:var(--crm-overdue,#ba342d)}
+.est-walls .wall-error:empty,.est-walls .wall-totals[hidden] {display:none}

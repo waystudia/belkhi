@@ -9,11 +9,11 @@ import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profil
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261216-quotes';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261216-walls';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch,resumeExamples} from './portfolio.js?v=20261216-jobs';
-import {estimateRequest,agreementJobs} from './estimate-data.js?v=20261216-quotes';
-import {directoryPages,directoryTabs,renderDirectory} from './directory.js?v=20261216-quotes';
+import {estimateRequest,agreementJobs} from './estimate-data.js?v=20261216-walls';
+import {directoryPages,directoryTabs,renderDirectory} from './directory.js?v=20261216-walls';
 import {directoryWorkers} from './directory-data.js?v=20261216-jobs';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-2';
 import {crm,progress} from './crm.js?v=20261206-team-link-2';

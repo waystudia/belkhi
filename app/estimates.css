@@ -20,18 +20,13 @@
 .est-total>div,.est-pair {display:flex;justify-content:space-between;align-items:center;gap:8px}
 .est-total strong {font-size:19px}
 .est-lines,.estimate details form {display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
-.est-name {display:grid;grid-template-columns:22px minmax(0,1fr) 28px;gap:6px;align-items:center}
-#screen .est-name input[type=checkbox] {width:21px;height:21px;min-height:0;accent-color:var(--green)}
-#screen .est-name input[name=work] {font-weight:650;padding:3px;background:transparent;border:1px solid transparent}
-#screen .est-name input[name=work]:focus {border-color:var(--green)}
-#screen .est-name button {font-size:21px;border:none;background:transparent;color:var(--muted);padding:0}
 .est-row fieldset,.estimate dl {
   display:grid;min-width:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;
   padding:10px 0 0;margin:0;border:0;border-top:1px solid var(--line)
 }
 .est-row fieldset:disabled {display:none}
-.est-row:has(fieldset:disabled) {padding-block:5px}
-.est-row output {grid-column:1/-1;text-align:right;color:var(--green);font-weight:700}
+
+.est-row output {text-align:right;color:var(--green);font-weight:700}
 .est-charge {display:grid;grid-template-columns:minmax(0,1fr) auto;border-top:1px solid var(--line);gap:5px;padding:9px 0 2px}
 .est-charge small {grid-column:1/-1}
 .estimate dt {color:var(--muted)}
@@ -41,6 +36,37 @@
 .estimate [data-position] {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
 .estimate [data-position] p {grid-column:1/-1}
 .quote-link {background:none;padding:10px 0 0;border:0;border-top:1px solid var(--line);border-radius:0}
+#screen .estimate input:is([name=take],[data-merge]) {width:20px;height:20px;min-height:0;accent-color:var(--green);cursor:pointer}
+.est-presets .modern-select {min-width:0;width:100%}
+.est-combine {border-block:1px solid var(--line);padding:3px 0}
+.est-combine[open] {padding-bottom:10px}
+#screen .estimate .est-choice {grid-template-columns:24px minmax(0,1fr);align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:15px}
+.est-choice small {display:block;font-weight:400}
+.est-choice:has(:disabled) {opacity:.55}
+#screen .estimate [data-merge-info] {font-size:13px;margin:10px 0}
+.est-row {grid-template-columns:22px minmax(0,1fr);align-items:start;padding:11px}
+.est-row details {min-width:0}
+#screen .est-row summary {list-style:none;padding:0;color:inherit;display:grid;grid-template-columns:minmax(0,1fr) 16px;gap:3px 6px}
+.est-row summary::-webkit-details-marker {display:none}
+.est-row summary:after {content:"";width:8px;height:8px;border:solid var(--green);border-width:0 2px 2px 0;transform:rotate(45deg);grid-area:1/2;align-self:center}
+.est-row [open]>summary:after {transform:rotate(225deg)}
+.est-row [data-caption],.est-row .est-pair {grid-column:1/-1}
+.est-row [data-caption] {font-size:15px}
+.est-row small {font-weight:400}
+.est-row .est-pair,.est-total>div,.est-section {flex-wrap:wrap}
+.est-total>div:last-child:not(:first-child) {border-top:1px solid var(--line);padding-top:6px}
+.est-section {background:var(--mint);border-radius:8px;padding:8px}
+.est-row fieldset {margin-top:10px}
+.est-full {grid-column:1/-1}
+#screen .est-full select {min-width:0;width:100%;height:40px;padding:6px 8px;font-size:15px}
+#screen .estimate [data-remove],#screen .estimate button[name=clear] {color:var(--crm-overdue,#ba342d);background:none;border:none}
+.est-excluded [data-caption] {text-decoration:line-through;color:var(--muted)}
+.est-fact {border-top:1px solid var(--line);padding-top:9px}
+.est-fact summary {padding-bottom:0}
+.est-fact form {padding-top:8px}
+.est-fact input[type=date] {appearance:none}
+.est-block [data-position] {min-width:0}
+.est-charge strong {max-width:45vw;text-align:right}
 @media print{
   body:has(.est-document) {background:white!important;color:black!important;padding:0!important}
   body:has(.est-document) :is(header,aside,nav,.screen-heading,button,.btn,#message,.admin-entry,.estimate>:not(.est-document)) {display:none!important}
