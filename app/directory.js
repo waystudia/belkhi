@@ -1,3 +1,4 @@
+import {estimateLink,renderEstimate} from './estimates.js?v=20261216-quotes';
 import {directoryRequest} from './directory-data.js?v=20261216-jobs';
 import {resumeCard,renderResume,renderResumeEditor} from './resumes.js?v=20261216-jobs';
 import {vacancyCard,renderVacancy,renderVacancyEditor} from './vacancies.js?v=20261216-jobs';
@@ -5,7 +6,7 @@ import {icon} from './icons.js?v=20261109-2';
 import {replaceWorkspaceParams,workspaceState} from './workspace-nav.js?v=20261202-1';
 import {enhanceSelects} from './workspace-crm/modern-select.js?v=20261206-team-link-2';
 
-export const directoryPages=['specialists','resume','my-resume','vacancies','vacancy','new-vacancy','edit-vacancy','offer-job','recruiting'];
+export const directoryPages=['estimate','pricebook','specialists','resume','my-resume','vacancies','vacancy','new-vacancy','edit-vacancy','offer-job','recruiting'];
 const clean=text=>String(text||'').trim().toLowerCase().replaceAll('ё','е');
 // The account editor uses work categories, while people search by profession.
 const searchTerms=[
@@ -32,7 +33,7 @@ function searchPage(ctx,page,params){
   const {esc,screen,show,link,data}=ctx;
   const rows=(people?data.resumes:data.vacancies).filter(row=>row.published);
   const options=values=>[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru')).map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('');
-  const pending=messages(ctx).filter(m=>incoming(m,ctx)&&m.status==='pending').length;
+  const pending=messages(ctx).filter(m=>needsResponse(m,ctx)).length;
   const mine=people?'my-resume':'new-vacancy';
   const myLink=people?'Моё резюме':'Создать вакансию';
   show(null,people?'Найти мастера':'Вакансии',`
@@ -194,18 +195,25 @@ function offerPage(row,ctx){
   };
 }
 
+function needsResponse(m,ctx){
+  if(!m.quote)return incoming(m,ctx)&&m.status==='pending';
+  if(m.quote.state==='review')return ctx.me===(m.owner_id||m.sender_id);
+  return m.quote.state==='changes'&&ctx.me===(m.applicant_id||m.recipient_id);
+}
+
 function recruiting(ctx,params){
   const {esc,link,me,data,screen,show}=ctx;
   const mine=data.resumes.find(r=>r.id===me);
   const own=data.vacancies.filter(r=>r.owner_id===me);
   const all=messages(ctx);
-  const sent=params.get('box')==='sent';
+  const waiting=all.filter(m=>needsResponse(m,ctx));
+  const sent=params.has('box')?params.get('box')==='sent':waiting.length>0&&waiting.every(m=>!incoming(m,ctx));
   const items=all.filter(m=>incoming(m,ctx)!==sent);
   function card(m){
     const application=Boolean(m.vacancy_id);
     const person=application?m.applicant_name:sent?m.recipient_name:m.sender_name;
     const profile=application?m.applicant_id:m.recipient_id;
-    const state={accepted:'Принято',declined:'Отклонено',pending:sent?'Ожидает ответа':'Нужен ответ'}[m.status];
+    const state=m.quote?'Смета № '+m.quote.revision:{accepted:'Принято',declined:'Отклонено',pending:sent?'Ожидает ответа':'Нужен ответ'}[m.status];
     const phone=String(m.phone||'').replace(/[^+\d]/g,'');
     const vacancy=data.vacancies.find(v=>v.id===m.vacancy_id);
     return `<article class="dir-message">
@@ -222,10 +230,12 @@ function recruiting(ctx,params){
       ${!sent&&m.status==='pending'?`<div class="dir-pair" data-response="${esc(m.id)}">
         <button class="primary" value="accepted">Принять</button><button class="secondary" value="declined">Отклонить</button>
       </div><p role="alert"></p>`:''}
+      ${estimateLink(m,ctx)}
     </article>`;
   }
   show(null,'Мои объявления',`<section class="dir-hub">
     <div class="dir-pair">${link('my-resume',mine?'Моё резюме':'Создать резюме','btn secondary')}${link('new-vacancy','Новая вакансия','btn primary')}</div>
+    ${link('pricebook','Шаблоны смет и расценки','btn secondary')}
     ${mine?`<small>Резюме · ${mine.published?'В поиске':'Скрыто'}</small>`:''}
     ${own.length?`<h2>Мои вакансии</h2>${own.map(r=>vacancyCard(r,ctx)).join('')}`:''}
     <h2>Отклики и предложения</h2>
@@ -256,7 +266,7 @@ function recruiting(ctx,params){
 
 export async function renderDirectory(page,encodedId,params,ctx){
   const {show,esc,isCurrent}=ctx;
-  const back=page.includes('vacancy')?'vacancies':'specialists';
+  const back=page==='estimate'||page==='pricebook'?'recruiting':page.includes('vacancy')?'vacancies':'specialists';
   try{
     const id=decodeURIComponent(encodedId||'');
     if(!ctx.demo)show(null,'Поиск','<p role="status">Загружаем объявления…</p>');
@@ -264,6 +274,10 @@ export async function renderDirectory(page,encodedId,params,ctx){
     ctx.data=await ctx.save('list');
     if(!isCurrent())return;
     if(page==='specialists'||page==='vacancies')return searchPage(ctx,page,params);
+    if(page==='pricebook'||page==='estimate'){
+      if(page==='estimate'&&!id)throw Error('Выберите предложение для сметы.');
+      return await renderEstimate(ctx,page==='pricebook'?'':id,params);
+    }
     if(page==='recruiting')return recruiting(ctx,params);
     if(page==='my-resume')return renderResumeEditor(ctx);
     if(page==='new-vacancy')return renderVacancyEditor(null,ctx);

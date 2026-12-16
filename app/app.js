@@ -9,10 +9,11 @@ import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profil
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261216-inbox-picker';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261216-quotes';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch,resumeExamples} from './portfolio.js?v=20261216-jobs';
-import {directoryPages,directoryTabs,renderDirectory} from './directory.js?v=20261216-jobs';
+import {estimateRequest,agreementJobs} from './estimate-data.js?v=20261216-quotes';
+import {directoryPages,directoryTabs,renderDirectory} from './directory.js?v=20261216-quotes';
 import {directoryWorkers} from './directory-data.js?v=20261216-jobs';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-2';
 import {crm,progress} from './crm.js?v=20261206-team-link-2';
@@ -819,8 +820,24 @@ async function workerScreen(page,id,params,seq){
       if(seq!==generation||currentAuth()?.user?.id!==accountId)return;
     }
     const jobs=[...managerJobs.map(job=>({...job,canInviteTeam:Boolean(accountId&&job.cloud&&(job.winner===accountId||job.ownerAccount===accountId))})),...assigned.filter(job=>!managerJobs.some(own=>own.id===job.id))];
+    const me=viewerId(),isCurrent=()=>seq===generation && viewerId()===me;
+    let agreementError=false;
+    try{
+      const contracts=await estimateRequest({me,isCurrent,demo:!accountId},'contracts');
+      if(!isCurrent())return;
+      const agreed=agreementJobs(contracts);
+      jobs.unshift(...agreed);
+      for(const job of agreed){
+        const id=job.plan[0].tasks[0].assignee;
+        if(!serverPeople.some(p=>p.id===id))serverPeople.push({id,name:job.worker,job:'По договору',serverMember:true});
+      }
+    }catch{
+      if(!isCurrent())return;
+      agreementError=true;
+    }
     const offers=sorted.filter(t=>myBid(t,p)&&String(t.winner)!==p.id);
     show(null,'Работы','');
+    if(agreementError)notice('Не удалось загрузить договоры. Обновите «Работы».');
     screen.classList.add('unified-crm-host');
     const managerAction = async (projectId, run) => {
       if (!accountId || currentAuth()?.user?.id !== accountId) throw Error('Войдите в аккаунт заново.');
@@ -837,7 +854,7 @@ async function workerScreen(page,id,params,seq){
       onSearchTeam:({projectId,query})=>managerAction(projectId,()=>searchTeamCandidates({tenderId:projectId,query})),
       onCreateTeamLink:({projectId})=>managerAction(projectId,()=>createTeamInviteLink(projectId)),
       onInviteTeam:({projectId,handle})=>managerAction(projectId,()=>inviteTeamMember({tenderId:projectId,handle})),
-      deletedProjectIds:JSON.parse(accountStorage.getItem('belkhi-deleted-manual-projects')||'[]'),jobs:jobs.map(job=>{const thumbnail=tenderMedia(job).find(file=>file.image)?.url;const contractor=job.winner===p.id?p:job.bids?.find(b=>b.id===job.winner);return {...job,mapContractor:contractor?{id:contractor.id,name:contractor.name,phone:contractor.phone||''}:null,winningTerms:job.winner===p.id?bidById(job,job.winner)?.terms||'':'',thumbnailUrl:thumbnail?new URL(thumbnail,location.href).href:''}}),people:teamMembers(p),onPeopleChange:members=>{try{accountStorage.setItem('belkhi-team-'+p.id,JSON.stringify(members))}catch{notice('Не удалось обновить список команды. Освободите место в хранилище браузера.')}},offers:offers.map(t=>({id:t.id,name:t.kind,status:t.winner==null?'На рассмотрении':'Тендер закрыт'}))});
+      deletedProjectIds:JSON.parse(accountStorage.getItem('belkhi-deleted-manual-projects')||'[]'),jobs:jobs.map(job=>{if(job.agreement)return job;const thumbnail=tenderMedia(job).find(file=>file.image)?.url;const contractor=job.winner===p.id?p:job.bids?.find(b=>b.id===job.winner);return {...job,mapContractor:contractor?{id:contractor.id,name:contractor.name,phone:contractor.phone||''}:null,winningTerms:job.winner===p.id?bidById(job,job.winner)?.terms||'':'',thumbnailUrl:thumbnail?new URL(thumbnail,location.href).href:''}}),people:teamMembers(p),onPeopleChange:members=>{try{accountStorage.setItem('belkhi-team-'+p.id,JSON.stringify(members))}catch{notice('Не удалось обновить список команды. Освободите место в хранилище браузера.')}},offers:offers.map(t=>({id:t.id,name:t.kind,status:t.winner==null?'На рассмотрении':'Тендер закрыт'}))});
     return;
   }
   if(page==='market'){const all=await records('readonly',s=>s.getAll());if(seq===generation)market(all,p,params);return}

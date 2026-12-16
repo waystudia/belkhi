@@ -97,13 +97,20 @@ export function mountUnifiedCRM(screen, { noticeProject, jobs, people, offers, o
       const taskId = e.data.taskId;
       if (taskId !== undefined && (typeof taskId !== "string" ||
         !(job.plan || []).some(stage => (stage.tasks || []).some(task => task.id === taskId)))) return;
+      if(job.agreement){
+        const document=e.data.document;
+        const target="#estimate/"+encodeURIComponent(job.agreement)+(document?"":"?work=1"+(taskId===undefined?"":"&task="+encodeURIComponent(taskId)));
+        openWorkspaceRoute(target,frame);
+        return;
+      }
       const target = (job.teamAccess ? "#team-project/" : "#crm/") + encodeURIComponent(job.id) +
         (taskId === undefined ? "" : "?task=" + encodeURIComponent(taskId));
       openWorkspaceRoute(target, frame);
     }
   };
   window.addEventListener("message", receive);
-  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261216-role-team";
+  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261216-quotes";
+  if(jobs.some(job=>job.agreement && job.agreement===params.get("agreement")))source+="&agreement="+encodeURIComponent(params.get("agreement"));
   const teamProject=params.get("team");
   if(teamProject && jobs.some(job=>job.id===teamProject))source+="&team="+encodeURIComponent(teamProject);
   if(entry){

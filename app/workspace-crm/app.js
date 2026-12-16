@@ -51,6 +51,14 @@ function locateDemoProjects(workspace) {
   }
   return workspace;
 }
+// Agreed jobs and their documents are a projection of the current participant's
+// server response. Do not persist them in a different demo persona's workspace.
+const isAgreement=id=>typeof id==="string"&&id.startsWith("agreement-");
+function withoutAgreements(data){
+  return {...data,projects:data.projects.filter(p=>!isAgreement(p.id)),
+    tasks:data.tasks.filter(t=>!isAgreement(t.project)),documents:data.documents.filter(d=>!isAgreement(d.project)),
+    people:data.people.filter(p=>!String(p.id).startsWith("contractor-"))};
+}
 function readState() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -66,7 +74,7 @@ function readState() {
 }
 function saveState() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state));
+    localStorage.setItem(storageKey, JSON.stringify(withoutAgreements(state)));
     const people = state.people.filter(member=>!member.serverMember).map(member => ({id:member.id,name:member.name,role:member.role || member.job || ""}));
     const encodedPeople = JSON.stringify(people);
     if (parent !== window && publishedPeople !== encodedPeople) {
@@ -840,14 +848,14 @@ function teamView() {
 function documentsView() {
   const matched = state.documents.filter(documentMatches);
   const rows = matched.filter(doc => documentKind === "all" || doc.kind === documentKind);
-  const contracts = rows.filter(doc => doc.kind === "Договор");
+  const contracts = rows.filter(doc => doc.kind === "Договор" && !doc.agreement);
   const sum = contracts.reduce((total,doc)=>total + Number(doc.amount || 0),0);
   const paid = contracts.reduce((total,doc)=>total + Number(doc.paid || 0),0);
   const title = documentKind === "all" ? "Все документы" : {"Договор":"Договоры","Акт":"Акты","Смета":"Сметы"}[documentKind];
   const finance = sum > 0 ? `<details class="document-finances" aria-label="Ручной учёт оплат" ${innerWidth >= 1000 ? "open" : ""}><summary><span><strong>Учёт оплат по договорам</strong><small>Ручные записи · ${contracts.length} ${plural(contracts.length,"договор","договора","договоров")}</small></span><span class="finance-expand">Показать</span><span class="finance-collapse">Скрыть</span></summary><div class="finance-strip"><div><span>Сумма договоров</span><strong>${money(sum)}</strong></div><div><span>Записано оплат</span><strong>${money(paid)}</strong></div><div><span>Осталось получить</span><strong>${money(Math.max(0,sum-paid))}</strong></div></div><p>Ручной учёт по показанным договорам. Переводы здесь не выполняются.</p></details>` : "";
   return `<div class="segmented document-types" role="group" aria-label="Тип документа">${[["all","Все"],["Договор","Договоры"],["Акт","Акты"],["Смета","Сметы"]].map(([value,label])=>`<button type="button" data-document-kind="${value}" aria-pressed="${documentKind === value}">${label}<span>${value === "all" ? matched.length : matched.filter(doc=>doc.kind===value).length}</span></button>`).join("")}</div>${finance}
     <section class="document-ledger documents-collection" aria-label="Документы">${sectionTitle(title,'<span class="muted">'+rows.length+' '+plural(rows.length,"документ","документа","документов")+'</span>')}
-    ${rows.map(doc=>`<button type="button" class="document-row document-record" data-document="${esc(doc.id)}"><span class="document-name">${icon("file")}<span><small>${esc(doc.kind)}</small><strong>${esc(doc.name)}</strong><small>${esc(project(doc.project)?.name || "Объект не выбран")}</small><small>Дата документа: ${date(doc.date)}</small></span></span><span class="document-summary"><span class="status ${doc.status === "waiting" ? "review" : "done"}">${doc.status === "waiting" ? "Получение не подтверждено" : "Получен"}</span><small>${documentFileLabel(doc)}</small>${doc.kind === "Договор" ? '<strong>'+ (Number(doc.amount)>0 ? money(doc.amount) : 'Сумма не указана')+'</strong><small>'+ (Number(doc.amount)>0 ? 'Записано оплат: '+money(doc.paid || 0) : 'Оплаты пока не учитываются')+'</small>' : ""}<span class="document-open">Открыть документ</span></span></button>`).join("") || `<div class="document-empty"><h3>${query || projectFilter ? "Документы не найдены" : "Добавьте первый документ"}</h3><p>${query || projectFilter ? "Измените поиск или выберите другой объект." : "Сохраните договор, акт или смету вместе с файлом. У договора можно записывать полученные оплаты."}</p><button type="button" class="secondary" data-action="new-document">Добавить документ</button></div>`}</section>`;
+    ${rows.map(doc=>`<button type="button" class="document-row document-record" data-document="${esc(doc.id)}"><span class="document-name">${icon("file")}<span><small>${esc(doc.kind)}</small><strong>${esc(doc.name)}</strong><small>${esc(project(doc.project)?.name || "Объект не выбран")}</small><small>Дата документа: ${date(doc.date)}</small></span></span><span class="document-summary"><span class="status ${doc.status === "waiting" ? "review" : "done"}">${doc.status === "waiting" ? "Получение не подтверждено" : "Получен"}</span><small>${documentFileLabel(doc)}</small>${doc.agreement ? '<strong>'+money(doc.amount)+'</strong>' : doc.kind === "Договор" ? '<strong>'+ (Number(doc.amount)>0 ? money(doc.amount) : 'Сумма не указана')+'</strong><small>'+ (Number(doc.amount)>0 ? 'Записано оплат: '+money(doc.paid || 0) : 'Оплаты пока не учитываются')+'</small>' : ""}<span class="document-open">Открыть документ</span></span></button>`).join("") || `<div class="document-empty"><h3>${query || projectFilter ? "Документы не найдены" : "Добавьте первый документ"}</h3><p>${query || projectFilter ? "Измените поиск или выберите другой объект." : "Сохраните договор, акт или смету вместе с файлом. У договора можно записывать полученные оплаты."}</p><button type="button" class="secondary" data-action="new-document">Добавить документ</button></div>`}</section>`;
 }
 
 function journalView(limit = 8) {
@@ -1488,6 +1496,7 @@ function documentPanel(doc) {
     <p class="document-storage-note">Карточка, файлы и записи об оплатах хранятся только в этом браузере. Заказчик и другие устройства их не увидят.</p></div>`;
 }
 function documentFileLabel(doc) {
+  if(doc.agreement)return "Согласовано в Белхи";
   return doc.file ? "Файл прикреплён" : "Файл не прикреплён";
 }
 function syncDocumentFields(form) {
@@ -1781,6 +1790,12 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.document) {
+    const doc=state.documents.find(d=>d.id===button.dataset.document);
+    if(doc?.agreement){
+      remember(button);
+      parent.postMessage({type:"belkhi-crm-legacy",id:doc.project,document:true},location.origin);
+      return;
+    }
     openPanel("document", button.dataset.document, button);
     return;
   }
@@ -2030,7 +2045,11 @@ window.addEventListener("hashchange", event => {
 });
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey && !detail.open) {
-    state = readState();
+    const local=readState();
+    for(const key of ["projects","documents","tasks","people"]){
+      local[key].unshift(...state[key].filter(row=>key==="people"?String(row.id).startsWith("contractor-"):isAgreement(key==="projects"?row.id:row.project)));
+    }
+    state=local;
     render();
   }
 });
@@ -2072,6 +2091,7 @@ function applyWorkspaceInput(input) {
   teamInvitations=Array.isArray(input.teamInvitations)?input.teamInvitations.filter(item=>item && typeof item.id==="string" && ["pending","accepted","declined","revoked"].includes(item.status)):[];
   const saved = localStorage.getItem(storageKey);
   if (!saved) state = {version: 1, projects: [], people: [], tasks: [], documents: [], journal: []};
+  state=withoutAgreements(state);
   state.offers = Array.isArray(input.offers) ? input.offers : [];
   state.imported ||= [];
   // Employee copies are never an offline authority for access to shared work.
@@ -2111,7 +2131,7 @@ function applyWorkspaceInput(input) {
       if (existing) {existing.thumbnailUrl = safeThumbnail(item.thumbnailUrl); existing.mapContractor=item.mapContractor; existing.winningTerms=item.winningTerms||"";}
       continue;
     }
-    if (!state.imported.includes(item.id)) state.imported.push(item.id);
+    if (!item.agreement && !state.imported.includes(item.id)) state.imported.push(item.id);
     const phases = Array.isArray(item.plan) ? item.plan : [];
     const currentPhase = phases.find(stage => !stage.tasks?.length || stage.tasks.some(task => !task.done));
     const next = {
@@ -2126,7 +2146,14 @@ function applyWorkspaceInput(input) {
       projectSkill:item.projectSkill, projectRevision: item.projectRevision, canInviteTeam: item.canInviteTeam === true, teamAccess: item.teamAccess === true,
       stages: phases.map(stage => ({id: stage.id, name: stage.name}))
     };
-    if (item.cloud) {
+    if (item.agreement) {
+      next.manager=phases[0].tasks[0].assignee;
+      for(const kind of ["Договор","Смета"])state.documents.push({
+        id:item.id+"/"+kind,project:item.id,agreement:true,kind,name:kind+" № "+item.agreement.slice(0,8).toUpperCase(),
+        status:"received",date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(item.created),amount:item.budget,paid:0
+      });
+      state.projects.unshift(next);
+    } else if (item.cloud) {
       const existing = state.projects.findIndex(project => project.id === item.id);
       state.projects = state.projects.filter(project => project.id !== item.id);
       state.projects.splice(existing < 0 ? state.projects.length : existing, 0, next);
@@ -3032,6 +3059,11 @@ async function extraSubmit(form, data) {
 await initializeWorkspace();
 if(url.searchParams.has("notice") && location.hash && !history.state?.crm){
   history.replaceState({noticeEntry:true,crm:{scope,view:"projects"}},"",location.href);
+}
+const signedTarget=url.searchParams.get("agreement");
+if(signedTarget && project("agreement-"+signedTarget) && !history.state?.crm){
+  state.projects.sort((a,b)=>Number(b.id==="agreement-"+signedTarget)-Number(a.id==="agreement-"+signedTarget));
+  history.replaceState({crm:{view:"projects",scope}},"",location.href);
 }
 const teamTarget=url.searchParams.get("team");
 if(teamTarget && project(teamTarget) && !history.state?.crm){
