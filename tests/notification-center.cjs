@@ -32,6 +32,14 @@ const base=process.argv[2]||'http://127.0.0.1:4397/';
       assert.equal(await el('.notification-row').count(),8);
       assert.equal(await el('.notice-chip').count(),2);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await el('[data-inbox-filter=read]').selectOption('all');
+      const crm=page.frameLocator('#crm-workspace');
+      for(const [label,task] of [['Новая задача','Связать арматуру'],['Срок изменён','Уложить пол']]){
+        await el('.notification-item').filter({hasText:label}).tap();
+        await crm.locator('#detail[open] .task-detail').getByText(task,{exact:true}).first().waitFor();
+        await crm.locator('[data-close-panel]').first().tap();
+        await el('.notification-row').first().waitFor();
+      }
       assert.deepEqual(errors,[]);
       console.log(engine.name(),'PASS');
     } finally {await browser.close();}

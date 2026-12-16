@@ -188,7 +188,8 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
     function rowHTML(row){
       const invite=row.invite, at=new Date(row.created_at);
       const time=Number.isFinite(+at)?(at>=yesterday?todayTime:absoluteDate).format(at):'';
-      const target=row.type==="specialty_result"?"#works?team="+encodeURIComponent(row.tender_id):row.type==="specialty_request"?"":uuid.test(String(row.tender_id)) && row.type!=='team_invitation' ? '#'+(row.type==='team_joined'?'team-project/':row.type==='new_bid'?'offers/':'sent/')+row.tender_id:'';
+      const destination=demo && !invite && ({task:'rebar',date:'floor',photo:'photos',payment:'documents',document:'documents'})[row.type];
+      const target=destination?'#works?notice='+destination:row.type==="specialty_result"?"#works?team="+encodeURIComponent(row.tender_id):row.type==="specialty_request"?"":uuid.test(String(row.tender_id)) && row.type!=='team_invitation' ? '#'+(row.type==='team_joined'?'team-project/':row.type==='new_bid'?'offers/':'sent/')+row.tender_id:'';
       const tag=target?'a':'button';
       const answer=row.answer || (row.type==='bid_selected'?'accepted':row.type==='bid_declined'?'declined':'');
       const title=invite?.specialty?'Смена специальности':row.title;
@@ -317,6 +318,7 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
       // scroll/focus state before following the original link.
       void (demo?Promise.resolve():markNotificationRead(row.id)).then(()=>{
         if (currentAuth()?.user?.id !== account) return;
+        if (demo) row.read_at ||= new Date().toISOString();
         if (valid()) { row.read_at = new Date().toISOString(); mutationError = ''; paint(); }
         void syncNotificationBadge({force:true,enabled:badgeEnabled});
       }).catch(()=>{

@@ -1,10 +1,16 @@
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
-export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
+export function mountUnifiedCRM(screen, { noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
   const scope = accountKey("workspace");
   screen.innerHTML =
     '<iframe id="crm-workspace" title="Работы — объекты, задачи, команда и документы"></iframe>';
   const frame = screen.querySelector("iframe");
+  const params=new URLSearchParams(location.hash.split("?")[1]);
+  const notice=params.get("notice");
+  const entry=noticeProject && new Map([
+    ["rebar",["","rebar"]],["floor",["-finish","floor"]],
+    ["photos",["","", "photos"]],["documents",["-finish","", "documents"]]
+  ]).get(notice);
   const send = () =>
     frame.contentWindow?.postMessage(
       { type: "belkhi-crm-init", jobs, people, offers, deletedProjectIds, teamInvitations, serverPeople, authoritativeTeamProjects, canInviteTeam },
@@ -14,6 +20,11 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, 
   const receive = async (e) => {
     if (!frame.isConnected || e.source !== frame.contentWindow || e.origin !== location.origin)
       return;
+    if (entry && e.data?.type === "belkhi-notice-back") {
+      if(history.state?.workspaceOrigin?.source?.startsWith("#notifications"))history.back();
+      else location.replace("#notifications");
+      return;
+    }
     if (e.data?.type === "belkhi-crm-ready") send();
     if (e.data?.type === "belkhi-specialty") {
       const {requestId,membership,skill}=e.data;
@@ -90,9 +101,15 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, 
     }
   };
   window.addEventListener("message", receive);
-  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261216-specialty";
-  const teamProject=new URLSearchParams(location.hash.split("?")[1]).get("team");
-  if(teamProject && jobs.some(job=>job.id===teamProject))frame.src+="&team="+encodeURIComponent(teamProject);
+  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261216-notice-links";
+  const teamProject=params.get("team");
+  if(teamProject && jobs.some(job=>job.id===teamProject))source+="&team="+encodeURIComponent(teamProject);
+  if(entry){
+    const [suffix,task,tab]=entry;
+    const id=noticeProject+suffix;
+    source+="&notice=1"+(task?"#task="+encodeURIComponent(id+"/"+task):"#project="+encodeURIComponent(id)+"?tab="+tab);
+  }
+  frame.src=source;
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);

@@ -1168,6 +1168,10 @@ function openPanel(kind, id = "", trigger, tab = "") {
   paintPanel();
 }
 function closePanel() {
+  if (history.state?.noticeEntry && parent!==window) {
+    parent.postMessage({type:"belkhi-notice-back"},location.origin);
+    return;
+  }
   if (history.state?.conceptPanel) {remember();history.back();}
   else {
     const target = new URL(location.href);
@@ -3025,6 +3029,9 @@ async function extraSubmit(form, data) {
 }
 
 await initializeWorkspace();
+if(url.searchParams.has("notice") && location.hash && !history.state?.crm){
+  history.replaceState({noticeEntry:true,crm:{scope,view:"projects"}},"",location.href);
+}
 const teamTarget=url.searchParams.get("team");
 if(teamTarget && project(teamTarget) && !history.state?.crm){
   history.replaceState({crm:{view:"team",teamMode:"projects",projectFilter:teamTarget,scope}},"",location.href);
