@@ -11,7 +11,7 @@ export function mountUnifiedCRM(screen, { noticeProject, jobs, people, offers, o
   const roleTarget=notice==="role" && noticeProject && [noticeProject,noticeProject+"-finish"].includes(selected);
   const entry=roleTarget ? [selected.slice(noticeProject.length),"","people"] : noticeProject && new Map([
     ["rebar",["","rebar"]],["floor",["-finish","floor"]],
-    ["photos",["","", "photos"]],["documents",["-finish","", "documents"]]
+    ["crew",["-finish","","people"]],["photos",["","", "photos"]],["documents",["-finish","", "documents"]]
   ]).get(notice);
   const send = () =>
     frame.contentWindow?.postMessage(

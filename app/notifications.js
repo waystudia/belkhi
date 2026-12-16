@@ -159,6 +159,10 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
   let loadError = '', mutationError = '', status = '', retryAppend = false;
   const marking = new Set();
 
+  const roleLink=row=>demo ? '#works?notice=role&'+new URLSearchParams({
+    project:row.membership?row.tender_id:demoHouse,member:row.membership||'crm-demo-person-concrete'
+  }) : '#team-project/'+encodeURIComponent(row.tender_id)+'?tab=people';
+  let showCategories=false;
   let tab='all', filter='all', category='all';
   const categories={all:'Все категории',team:'Команда',bid:'Тендеры',task:'Задачи',photo:'Фотоотчёты',payment:'Оплаты',document:'Документы'};
   const categoryOf=row=>row.category || (/^(team_|specialty_)/.test(row.type)?'team':'bid');
@@ -185,11 +189,25 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
       (category==='all'||categoryOf(row)===category) && (filter==='all'||Boolean(row.read_at)===(filter==='read')));
     const now=new Date(), midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
     const yesterday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1).getTime();
+    function destination(row){
+      if(row.invite)return '';
+      if(demo){
+        if(row.membership || row.id==='demo-0')return roleLink(row);
+        if(row.type==='new_bid')return '#apply/demo-2';
+        const page={task:'rebar',date:'floor',photo:'photos',payment:'documents',document:'documents',team_invitation:'crew'}[row.type];
+        return page?'#works?notice='+page:'';
+      }
+      if(!uuid.test(String(row.tender_id)))return '';
+      const id=row.tender_id;
+      if(row.type==='specialty_result')return '#works?team='+id;
+      if(row.type==='specialty_request')return roleLink(row);
+      if(row.type==='team_invitation')return row.answer==='declined'?'':'#team-project/'+id+'?tab=people';
+      return '#'+(row.type==='team_joined'?'team-project/':row.type==='new_bid'?'offers/':'sent/')+id;
+    }
     function rowHTML(row){
       const invite=row.invite, at=new Date(row.created_at);
       const time=Number.isFinite(+at)?(at>=yesterday?todayTime:absoluteDate).format(at):'';
-      const destination=demo && !invite && ({task:'rebar',date:'floor',photo:'photos',payment:'documents',document:'documents'})[row.type];
-      const target=destination?'#works?notice='+destination:row.type==="specialty_result"?"#works?team="+encodeURIComponent(row.tender_id):row.type==="specialty_request"?"":uuid.test(String(row.tender_id)) && row.type!=='team_invitation' ? '#'+(row.type==='team_joined'?'team-project/':row.type==='new_bid'?'offers/':'sent/')+row.tender_id:'';
+      const target=destination(row);
       const tag=target?'a':'button';
       const answer=row.answer || (row.type==='bid_selected'?'accepted':row.type==='bid_declined'?'declined':'');
       const title=invite?.specialty?'Смена специальности':row.title;
@@ -213,14 +231,21 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
       const group=visible.filter(test);
       return group.length?`<section class="notification-group"><h2>${label}</h2><ul class="notification-list">${group.map(rowHTML).join('')}</ul></section>`:'';
     }).join('');
-    const select=(name,label,options,value)=>`<select aria-label="${label}" data-inbox-filter="${name}" data-view-key="inbox-${name}">${Object.entries(options).map(([key,text])=>`<option value="${key}" ${value===key?'selected':''}>${text}</option>`).join('')}</select>`;
+    const choices=(name,options,value)=>Object.entries(options).map(([key,text])=>
+      `<button type="button" data-inbox-filter="${name}" value="${key}" data-view-key="inbox-${name}-${key}" aria-pressed="${value===key}">${text}</button>`).join('');
     const empty=tab==='requests'?'Нет запросов для ответа':filter!=='all'||category!=='all'?'По фильтрам ничего не найдено':'Пока нет уведомлений';
     host.innerHTML=`${demo?'<small class="demo-notice">Демо · ответы видны только вам</small>':''}
       <div class="notice-tabs">
         <button data-tab-inbox="all" data-view-key="inbox-all" aria-pressed="${tab==='all'}">Все</button>
         <button data-tab-inbox="requests" data-view-key="inbox-requests" aria-pressed="${tab==='requests'}">Требуют ответа ${pending.length||''}</button>
       </div>
-      ${tab==='all'?`<div class="notice-filters">${select('read','Прочтение',{all:'Все статусы',unread:'Непрочитанные',read:'Прочитанные'},filter)}${select('category','Категория',Object.fromEntries(Object.entries(categories).filter(([key])=>demo||['all','team','bid'].includes(key))),category)}</div>
+      ${tab==='all'?`<div class="notice-filters">
+        <div role="group" aria-label="Прочтение">${choices('read',{all:'Все',unread:'Новые',read:'Прочитанные'},filter)}</div>
+        <button type="button" data-category-toggle aria-label="Категории" aria-expanded="${showCategories}" aria-controls="notice-categories" data-active="${category!=='all'}" data-view-key="category-toggle">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg>
+        </button></div>
+        <div id="notice-categories" role="group" aria-label="Категории" ${showCategories?'':'hidden'}>${choices('category',Object.fromEntries(Object.entries(categories).filter(([key])=>demo||['all','team','bid'].includes(key))),category)}</div>
+        ${!showCategories&&category!=='all'?`<button class="notice-reset" data-inbox-filter="category" value="all">${categories[category]} ×</button>`:''}
       ${items.some(row=>!row.read_at)||hasMore?`<button class="notification-mark-all" data-action="mark-all" data-view-key="notifications-mark-all" ${markingAll?'disabled':''}>${markingAll?'Отмечаем…':'Прочитать все'}</button>`:''}`:''}
       <p class="notification-status" role="status">${esc(status || (loading?'Загружаем уведомления…':''))}</p>
       ${acceptedInvite?'<a class="btn secondary" href="#works" data-view-key="team-invitation-works">Открыть мои задачи</a>':''}
@@ -231,13 +256,6 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
       ${hasMore&&tab==='all'?`<div class="notification-pagination"><button data-action="load-more" data-view-key="notifications-more" ${loading?'disabled':''}>Показать ещё</button></div>`:''}`;
     if(focused) [...host.querySelectorAll('[data-view-key]')].find(node=>node.dataset.viewKey===focused)?.focus({preventScroll:true});
   }
-  host.addEventListener('change',event=>{
-    if(event.target.dataset.inboxFilter==='read') filter=event.target.value;
-    else if(event.target.dataset.inboxFilter==='category') category=event.target.value;
-    else return;
-    status='';paint();
-  });
-
   async function load(append = false) {
     if (loading || !valid()) return;
     if(demo){
@@ -271,6 +289,17 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
   }
 
   host.addEventListener('click',event=>{
+    if(event.target.closest('[data-category-toggle]')){
+      showCategories=!showCategories;paint();return;
+    }
+    const choice=event.target.closest('[data-inbox-filter]');
+    if(choice){
+      if(choice.dataset.inboxFilter==='read')filter=choice.value;
+      else {category=choice.value;showCategories=false;}
+      status='';paint();
+      if(choice.dataset.inboxFilter==='category')host.querySelector('[data-category-toggle]')?.focus({preventScroll:true});
+      return;
+    }
     const switcher=event.target.closest('[data-tab-inbox]');
     if(switcher){tab=switcher.dataset.tabInbox;status='';paint();return;}
     const invitationButton=event.target.closest('[data-team-invitation]');
@@ -301,9 +330,7 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
         status=item.invite.specialty?(accept?'Смена специальности подтверждена.':'Запрос отклонён.'):accept?'Приглашение принято.':'Приглашение отклонено.';
         void refreshBadge();
         if(accept && item.invite.specialty){
-          const target=demo ? '#works?notice=role&'+new URLSearchParams({project:result.tender_id,member:result.membership})
-            : '#team-project/'+encodeURIComponent(item.invite.tender_id)+'?tab=people';
-          openWorkspaceRoute(target,invitationButton);
+          openWorkspaceRoute(roleLink(demo?result:item.invite),invitationButton);
         }
       }).catch(error=>{if(valid())invitationError=error.message||'Не удалось ответить. Попробуйте ещё раз.';}).finally(()=>{invitationBusy.delete(id);paint();});return;
     }
@@ -319,6 +346,9 @@ export async function renderNotifications({show,esc,link,notice,openWorkspaceRou
         const invitation=invitations.find(i=>'invite-'+i.id===anchor.dataset.notificationId);
         if(invitation){invitation.seen=true;paint();}
         return;
+      }
+      if(!anchor.hash && row.answer==='declined' && row.type==='team_invitation'){
+        status='Приглашение отклонено. Доступ к объекту не предоставлен.';paint();
       }
       if (row.read_at || marking.has(row.id)) return;
       marking.add(row.id);

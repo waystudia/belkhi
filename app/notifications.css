@@ -95,7 +95,6 @@ body[data-surface="app"] #notifications-link:not([hidden]) + #workspace-saved { 
 .notice-tabs {border-bottom:1px solid var(--rule)}
 .notice-tabs button {flex:1 0 auto;padding:10px 4px;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);background:transparent;font-size:14px;min-height:44px}
 .notice-tabs button[aria-pressed=true] {border-color:var(--green);font-weight:700;color:var(--ink)}
-#notifications-inbox .notice-filters select {flex:1;width:0;min-width:0;padding:6px 4px;border:1px solid var(--rule);border-radius:9px;font-size:12px;color:inherit;background:var(--panel,white);min-height:38px}
 .demo-notice {display:block;font-size:11px;color:var(--muted);text-align:center}
 #notifications-inbox .notification-mark-all {float:right;margin:0;color:var(--green);font-weight:600;font-size:12px}
 .notification-group {margin:12px 0}
@@ -133,6 +132,12 @@ body[data-surface="app"] #notifications-link:not([hidden]) + #workspace-saved { 
 #notifications-inbox .notification-mark-all {background:transparent!important;color:var(--green)!important}
 #notifications-inbox .notification-row:has(.notice-chip.pending) {border:0}
 #notifications-inbox .notification-row:has(.notice-chip.pending) .notification-copy>strong:first-child {padding-right:36px}
-#notifications-inbox .notice-filters select {height:38px}
 #notifications-inbox .notification-row[data-unread=true] .notification-item {padding-left:16px}
 .notification-unread-dot {top:25px}
+#notifications-inbox .notice-filters [role=group] {display:flex;flex:1;min-width:0;padding:3px;border-radius:12px;background:var(--field,#f1f4f2);border:1px solid var(--rule)}
+#notifications-inbox [data-inbox-filter] {min-height:34px;flex:auto;padding:5px 4px;font-size:12px;font-weight:600;border:0;border-radius:9px;color:var(--muted);background:transparent}
+#notifications-inbox [data-inbox-filter][aria-pressed=true],
+#notifications-inbox [data-category-toggle]:is([data-active=true],[aria-expanded=true]) {background:#007b43!important;color:white!important}
+#notifications-inbox [data-category-toggle] {display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid var(--rule);border-radius:12px;background:transparent;color:var(--ink)}
+#notice-categories:not([hidden]) {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#notifications-inbox #notice-categories button,#notifications-inbox .notice-reset {padding:6px 10px;border:1px solid var(--rule);border-radius:18px}
