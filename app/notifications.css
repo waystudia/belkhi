@@ -88,3 +88,51 @@ body[data-surface="app"] #notifications-link:not([hidden]) + #workspace-saved { 
 @media(max-width:359px){body[data-surface="app"] .head #switch-role{width:32px;min-width:32px}}
 
 .team-incoming-invitation{padding:14px 0;border-bottom:1px solid #d5e2d9}.team-incoming-invitation h2{font-size:16px;margin:0 0 8px}.team-incoming-invitation p{font-size:13px;line-height:1.5;color:#526359;margin:6px 0}.team-incoming-invitation .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.team-incoming-invitation .actions button{min-height:44px;flex:1;min-width:110px}
+
+#notifications-inbox {max-width:680px;margin:auto;--rule:var(--line,#dce5df)}
+#notifications-link .notification-count {background:#c84b00}
+.notice-tabs,.notice-filters {display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.notice-tabs {border-bottom:1px solid var(--rule)}
+.notice-tabs button {flex:1 0 auto;padding:10px 4px;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);background:transparent;font-size:14px;min-height:44px}
+.notice-tabs button[aria-pressed=true] {border-color:var(--green);font-weight:700;color:var(--ink)}
+#notifications-inbox .notice-filters select {flex:1;width:0;min-width:0;padding:6px 4px;border:1px solid var(--rule);border-radius:9px;font-size:12px;color:inherit;background:var(--panel,white);min-height:38px}
+.demo-notice {display:block;font-size:11px;color:var(--muted);text-align:center}
+#notifications-inbox .notification-mark-all {float:right;margin:0;color:var(--green);font-weight:600;font-size:12px}
+.notification-group {margin:12px 0}
+#notifications-inbox .notification-group h2 {line-height:36px;margin:0}
+.notification-list {margin:0;clear:both}
+.notification-row {padding:0;overflow-wrap:anywhere;border-color:var(--rule)}
+#notifications-inbox .notification-item {position:relative;display:flex;gap:8px;width:100%;padding:12px 8px;min-height:66px;text-align:left;color:inherit;border:0;background:transparent;border-radius:10px;font:inherit;align-items:flex-start;text-decoration:none}
+#notifications-inbox [data-unread=true] .notification-item,#notifications-inbox .notification-item:hover {background:var(--mint)}
+.notification-row[data-unread=true] {border:0;margin-bottom:6px}
+.notification-unread-dot {position:absolute;left:4px;top:10px;background:var(--green)}
+.notification-event {border-radius:9px;width:34px;height:34px;background:var(--mint);color:var(--green)}
+.notification-event img {width:100%;height:100%;object-fit:cover;border-radius:8px}
+.notification-copy {font-size:13px}
+.notification-copy small,.notification-status,.notification-body,.notification-time,.notification-empty p,.notification-empty>.notification-bell {color:var(--muted)}
+.notification-time {font-size:11px;margin:2px 0 0;max-width:52px;text-align:right}
+.notification-body {line-height:1.4}
+.notification-row[data-unread=false] strong {font-weight:550}
+.notice-chip {display:inline-block;margin-top:6px;padding:2px 7px;border-radius:12px;background:var(--mint);font-size:11px;font-weight:600;color:var(--green)}
+.notice-chip.pending {color:#8c4600;background:#fff4da;border:1px solid #efbc76}
+#notifications-inbox .team-incoming-invitation {border:1px solid var(--rule);border-radius:12px;margin:0 0 10px;overflow:hidden}
+#notifications-inbox .team-incoming-invitation .actions {margin:0;padding:8px;display:grid;grid-template-columns:1fr 1fr}
+#notifications-inbox .actions button {min-width:0;padding:6px 3px;font-size:13px;border-radius:8px}
+#notifications-inbox .actions .primary {background:#007842;color:white}
+#notifications-inbox .actions .secondary {color:var(--ink);background:transparent;border:1px solid var(--rule)}
+.notice-project {display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:600;color:var(--green)}
+.notice-project img {width:58px;height:42px;object-fit:cover;border-radius:6px}
+.team-incoming-invitation .notification-copy {padding-top:1px}
+.team-incoming-invitation .notification-time {position:absolute;right:8px;top:9px}
+.team-incoming-invitation .notification-copy>strong:first-child {padding-right:50px}
+[data-theme=dark] .notification-error {color:#ffa29b}
+#notifications-inbox .notice-tabs button[aria-pressed=true] {box-shadow:inset 0 -3px var(--green);border-bottom:0}
+#notifications-inbox .notice-tabs button {background:transparent!important;border:0}
+#notifications-inbox .notification-item {background:transparent!important}
+#notifications-inbox [data-unread=true] .notification-item,#notifications-inbox .notification-item:hover {background:var(--mint)!important}
+#notifications-inbox .notification-mark-all {background:transparent!important;color:var(--green)!important}
+#notifications-inbox .notification-row:has(.notice-chip.pending) {border:0}
+#notifications-inbox .notification-row:has(.notice-chip.pending) .notification-copy>strong:first-child {padding-right:36px}
+#notifications-inbox .notice-filters select {height:38px}
+#notifications-inbox .notification-row[data-unread=true] .notification-item {padding-left:16px}
+.notification-unread-dot {top:25px}

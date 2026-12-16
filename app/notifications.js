@@ -7,9 +7,35 @@ const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 let initialized = false, badgeEnabled = true, badgeAccount = '', badgeCount = null;
 let badgeSequence = 0, lastAttempt = 0, inFlight;
 
+let demoSession=()=>false, example;
+const previewMode=()=>demoSession() || location.hash==='#notifications?demo=1';
+function demoInbox(){
+  if(example)return example;
+  const events=[
+    ['team_invitation','Смена специальности','Бетонщик → Маляр','team','Дом 120 м² · Грозный','house'],
+    ['task','Новая задача','Связать арматуру · Дом 120 м²','task'],
+    ['photo','Новый фотоотчёт','Фундамент · 3 фото','photo'],
+    ['team_invitation','Приглашение в команду','Отделка квартиры','team','Отделка квартиры · Цоци-Юрт','room'],
+    ['date','Срок изменён','Уложить пол · до 18 декабря','task'],
+    ['payment','Оплата получена','25 000 ₽ · Отделка квартиры','payment'],
+    ['document','Документ подписан','Акт приёмки','document'],
+    ['new_bid','Новый отклик','Кровля · 180 м²','bid']
+  ];
+  const invites=[];
+  const rows=events.map(([type,title,body,category,project,image],index)=>{
+    const at=new Date();
+    if(index>=3){at.setDate(at.getDate()-1);at.setHours(20-index,15);}
+    else at.setMinutes(Math.max(0,at.getMinutes()-index*7));
+    const id='demo-'+index, created_at=at.toISOString();
+    if(project)invites.push({id,tender_id:id,created_at,status:'pending',tender_title:project,inviter_name:index?'СК ПрофСтрой':'СтройГрупп',specialty:!index,image:'media/'+image+'.jpg'});
+    return {id,type,title,body,category,tender_id:id,created_at,read_at:index>=3?created_at:null,image:type==='photo'?'media/site.jpg':''};
+  });
+  return example={rows,invites};
+}
+
 function canShowBadge() {
   const page = location.hash.slice(1).split(/[/?]/)[0];
-  return badgeEnabled && Boolean(currentAuth()?.user?.id) && document.body.dataset.surface === 'app'
+  return badgeEnabled && Boolean(currentAuth()?.user?.id || previewMode()) && document.body.dataset.surface === 'app'
     && !['login','start','register','admin','admin-preview','catalog'].includes(page) && !page.startsWith('signup');
 }
 
@@ -34,7 +60,8 @@ function paintBadge({failed = false} = {}) {
   else anchor.removeAttribute('aria-current');
 }
 
-export function initializeNotifications() {
+export function initializeNotifications(isDemo) {
+  if(isDemo) demoSession=isDemo;
   let anchor = document.querySelector('#notifications-link');
   if (!anchor) {
     const head = document.querySelector('.head');
@@ -80,6 +107,10 @@ export async function syncNotificationBadge({force = false, enabled = true} = {}
   }
   paintBadge();
   if (!canShowBadge() || document.hidden) return;
+  if(!account && previewMode()){
+    badgeCount=demoInbox().rows.filter(row=>!row.read_at).length;
+    paintBadge();return;
+  }
   if (!force && inFlight?.account === account) return inFlight.promise;
   if (!force && Date.now() - lastAttempt < 15000) return;
   lastAttempt = Date.now();
@@ -100,15 +131,21 @@ export async function syncNotificationBadge({force = false, enabled = true} = {}
 const absoluteDate = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
 const todayTime = new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'});
 function eventIcon(type) {
-  const path = type === 'new_bid'
+  const symbols={
+    team_invitation:'M3 7h18v13H3zM8 7V4h8v3M3 12h18M12 11v3',
+    team_joined:'M4 13l5 5L20 6',date:'M3 6h18v15H3zM7 3v5m10-5v5M3 11h18',
+    payment:'M3 5h18v14H3zM3 10h18M6 15h4',task:'M5 5h14v16H5zM9 3h6v4H9zM9 14l2 2 4-5'
+  };
+  const path = symbols[type] || (type === 'new_bid'
     ? 'M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2V11.5a9.5 9.5 0 0 1 19 0ZM7 9h10M7 13h6'
-    : type === 'bid_selected' ? 'M5 12l4 4L19 6' : 'M7 3h8l4 4v14H5V3h2Zm7 0v5h5M8 12h8M8 16h5';
+    : type === 'bid_selected' ? 'M5 12l4 4L19 6' : 'M7 3h8l4 4v14H5V3h2Zm7 0v5h5M8 12h8M8 16h5');
   return '<svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' + path + '"/></svg>';
 }
 
 export async function renderNotifications({show,esc,link,notice,isCurrent = () => true}) {
   const account = currentAuth()?.user?.id;
-  if (!account) {
+  const demo=!account && previewMode();
+  if (!account && !demo) {
     show(null,'Уведомления','<p>Войдите, чтобы видеть отклики и решения по вашим тендерам.</p>'+link('login','Войти','btn primary'),'market');
     return;
   }
@@ -121,40 +158,89 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
   let loadError = '', mutationError = '', status = '', retryAppend = false;
   const marking = new Set();
 
+  let tab='all', filter='all', category='all';
+  const categories={all:'Все категории',team:'Команда',bid:'Тендеры',task:'Задачи',photo:'Фотоотчёты',payment:'Оплаты',document:'Документы'};
+  const categoryOf=row=>row.category || (row.type.startsWith('team_')?'team':'bid');
+  const refreshBadge=()=>syncNotificationBadge({force:true,enabled:badgeEnabled});
+  function decisionKey(row) {return 'belkhi-response/'+account+'/'+row.id;}
+  function decision(row) {
+    if(row.answer || demo || row.type!=='team_invitation')return row.answer;
+    try {return localStorage.getItem(decisionKey(row));} catch {return null;}
+  }
+  function entries() {
+    const items=rows.map(row=>({...row,answer:decision(row)}));
+    for(const invite of invitations.filter(item=>item.status==='pending')){
+      const row=items.find(item=>item.type==='team_invitation' && item.tender_id===invite.tender_id);
+      if(row && (!invite.created_at || Date.parse(row.created_at)>=Date.parse(invite.created_at))) row.invite=invite;
+      else items.push({id:'invite-'+invite.id,type:'team_invitation',title:'Приглашение в команду',body:invite.tender_title,created_at:invite.created_at,invite,synthetic:true,read_at:invite.seen});
+    }
+    return items.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+  }
   function paint() {
     if (!valid()) return;
-    const focused = host.contains(document.activeElement) ? document.activeElement.closest('[data-view-key]')?.dataset.viewKey : null;
-    const now = new Date(), midnight = new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
-    const tomorrow = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime();
-    const today = row => { const at = Date.parse(row.created_at); return at >= midnight && at < tomorrow; };
-    const rowHTML = row => {
-      const target = row.type === 'team_invitation' ? '#notifications' : uuid.test(String(row.tender_id)) ? '#' + (row.type === 'team_joined' ? 'team-project/' : row.type === 'new_bid' ? 'offers/' : 'sent/') + row.tender_id : '#market';
-      const at = new Date(row.created_at), time = Number.isFinite(at.getTime()) ? (today(row) ? todayTime : absoluteDate).format(at) : '';
-      return '<li class="notification-row" data-unread="'+!row.read_at+'">'+
-        '<a class="notification-item" href="'+esc(target)+'" data-notification-id="'+esc(row.id)+'" data-view-key="notification/'+esc(row.id)+'">'+
-        '<span class="notification-event notification-event-'+esc(row.type)+'">'+eventIcon(row.type)+'</span>'+
-        '<span class="notification-copy"><strong>'+esc(row.title)+'</strong><span class="notification-body">'+esc(row.body)+'</span>'+
-        (time?'<time class="notification-time" datetime="'+esc(row.created_at)+'">'+esc(time)+'</time>':'')+'</span>'+
-        (!row.read_at?'<span class="notification-unread-dot"><span class="notification-sr-only">Непрочитано</span></span>':'')+'</a></li>';
-    };
-    const groups = [[true,'Сегодня'],[false,'Ранее']].map(([isToday,title]) => {
-      const group = rows.filter(row=>today(row)===isToday);
-      return group.length ? '<section class="notification-group" aria-labelledby="notification-group-'+(isToday?'today':'earlier')+'"><h2 id="notification-group-'+(isToday?'today':'earlier')+'">'+title+'</h2><ul class="notification-list">'+group.map(rowHTML).join('')+'</ul></section>' : '';
+    const focused=host.contains(document.activeElement)?document.activeElement.closest('[data-view-key]')?.dataset.viewKey:null;
+    const items=entries(), pending=items.filter(row=>row.invite);
+    const visible=tab==='requests'?pending:items.filter(row=>
+      (category==='all'||categoryOf(row)===category) && (filter==='all'||Boolean(row.read_at)===(filter==='read')));
+    const now=new Date(), midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+    const yesterday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1).getTime();
+    function rowHTML(row){
+      const invite=row.invite, at=new Date(row.created_at);
+      const time=Number.isFinite(+at)?(at>=yesterday?todayTime:absoluteDate).format(at):'';
+      const target=uuid.test(String(row.tender_id)) && row.type!=='team_invitation' ? '#'+(row.type==='team_joined'?'team-project/':row.type==='new_bid'?'offers/':'sent/')+row.tender_id:'';
+      const tag=target?'a':'button';
+      const answer=row.answer || (row.type==='bid_selected'?'accepted':row.type==='bid_declined'?'declined':'');
+      const title=invite?.specialty?'Смена специальности':row.title;
+      const mark=invite?(tab==='all'?'<span class="notice-chip pending">Нужен ответ</span>':''):answer?'<span class="notice-chip">'+(answer==='accepted'?'✓ Принято':'Отклонено')+'</span>':'';
+      const expanded=invite && (tab==='requests'||row.synthetic);
+      const details=expanded?`<span class="notification-body">${esc(invite.inviter_name || 'Руководитель')}</span>
+        <span class="notice-project">${invite.image?`<img alt="" src="${esc(invite.image)}">`:''}${esc(invite.tender_title)}</span>
+        ${invite.specialty?'<strong>Бетонщик → Маляр</strong><small>Только для этого объекта</small>':''}`:
+        `<span class="notification-body">${esc(row.body)}</span>`;
+      return `<li class="notification-row ${invite?'team-incoming-invitation':''}" data-unread="${!row.read_at}">
+        <${tag} ${target?'href="'+esc(target)+'"':'type="button"'} class="notification-item" data-notification-id="${esc(row.id)}" data-view-key="notification/${esc(row.id)}">
+          ${!row.read_at?'<span class="notification-unread-dot"><span class="notification-sr-only">Непрочитано</span></span>':''}
+          <span class="notification-event">${row.image?`<img alt="" src="${esc(row.image)}">`:eventIcon(row.type)}</span>
+          <span class="notification-copy"><strong>${esc(title)}</strong>${details}${mark}</span>
+          <time class="notification-time">${esc(time)}</time>
+        </${tag}>
+        ${expanded?`<div class="actions">${['accept','decline'].map(action=>`<button type="button" class="${action==='accept'?'primary':'secondary'}" data-team-invitation="${esc(invite.id)}" data-team-response="${action}" ${invitationBusy.has(invite.id)?'disabled':''}>${action==='accept'?(invite.specialty?'Подтвердить':'Принять'):'Отклонить'}</button>`).join('')}</div>`:''}
+      </li>`;
+    }
+    const groups=[['Сегодня',row=>Date.parse(row.created_at)>=midnight],['Вчера',row=>Date.parse(row.created_at)>=yesterday&&Date.parse(row.created_at)<midnight],['Ранее',row=>!(Date.parse(row.created_at)>=yesterday)]].map(([label,test])=>{
+      const group=visible.filter(test);
+      return group.length?`<section class="notification-group"><h2>${label}</h2><ul class="notification-list">${group.map(rowHTML).join('')}</ul></section>`:'';
     }).join('');
-    const invitationHTML='<section class="team-incoming-invitations" aria-label="Приглашения на объекты">'+invitations.filter(item=>item.status==='pending').map(item=>'<article class="team-incoming-invitation"><h2>Приглашение в команду</h2><p><strong>'+esc(item.inviter_name || 'Руководитель')+'</strong> приглашает вас на объект «'+esc(item.tender_title)+'».</p><p>После принятия вы увидите только назначенные вам задачи и сможете отправлять отчёты.</p><div class="actions"><button type="button" class="primary" data-team-invitation="'+esc(item.id)+'" data-team-response="accept" '+(invitationBusy.has(item.id)?'disabled':'')+'>Принять</button><button type="button" class="secondary" data-team-invitation="'+esc(item.id)+'" data-team-response="decline" '+(invitationBusy.has(item.id)?'disabled':'')+'>Отклонить</button></div></article>').join('')+(invitationError?'<p role="alert" class="notification-error">'+esc(invitationError)+'</p><button type="button" data-action="retry-load">Повторить загрузку приглашений</button>':'')+'</section>';
-    host.innerHTML = invitationHTML + '<div class="notification-toolbar"><p>Приглашения, отклики и решения по тендерам.</p>'+
-      (rows.length?'<button type="button" class="notification-mark-all" data-action="mark-all" data-view-key="notifications-mark-all" '+(markingAll?'disabled':'')+'>'+(markingAll?'Отмечаем…':'Прочитать все')+'</button>':'')+'</div>'+
-      '<p class="notification-status" role="status">'+esc(status || (loading?'Загружаем уведомления…':''))+'</p>'+(acceptedInvite?'<a class="btn secondary" href="#works" data-view-key="team-invitation-works">Открыть мои задачи</a>':'')+
-      (loadError?'<div class="notification-error" role="alert"><p>'+esc(loadError)+'</p><button type="button" data-action="retry-load" data-view-key="notifications-retry" '+(loading?'disabled':'')+'>Попробовать ещё раз</button></div>':'')+
-      (mutationError?'<p class="notification-error" role="alert">'+esc(mutationError)+'</p>':'')+
-      '<div class="notification-results" aria-busy="'+loading+'">'+groups+
-      (loaded&&!rows.length&&!invitations.some(item=>item.status==='pending')&&!loadError?'<div class="notification-empty">'+bell+'<h2>Пока нет уведомлений</h2><p>Здесь появятся приглашения в команду, отклики и решения по тендерам.</p></div>':'')+'</div>'+
-      (hasMore?'<div class="notification-pagination"><button type="button" data-action="load-more" data-view-key="notifications-more" '+(loading?'disabled':'')+'>'+(loading?'Загружаем…':'Показать ещё')+'</button></div>':'');
-    if (focused) [...host.querySelectorAll('[data-view-key]')].find(node=>node.dataset.viewKey===focused)?.focus({preventScroll:true});
+    const select=(name,label,options,value)=>`<select aria-label="${label}" data-inbox-filter="${name}" data-view-key="inbox-${name}">${Object.entries(options).map(([key,text])=>`<option value="${key}" ${value===key?'selected':''}>${text}</option>`).join('')}</select>`;
+    const empty=tab==='requests'?'Нет запросов для ответа':filter!=='all'||category!=='all'?'По фильтрам ничего не найдено':'Пока нет уведомлений';
+    host.innerHTML=`${demo?'<small class="demo-notice">Демо · ответы видны только вам</small>':''}
+      <div class="notice-tabs">
+        <button data-tab-inbox="all" data-view-key="inbox-all" aria-pressed="${tab==='all'}">Все</button>
+        <button data-tab-inbox="requests" data-view-key="inbox-requests" aria-pressed="${tab==='requests'}">Требуют ответа ${pending.length||''}</button>
+      </div>
+      ${tab==='all'?`<div class="notice-filters">${select('read','Прочтение',{all:'Все статусы',unread:'Непрочитанные',read:'Прочитанные'},filter)}${select('category','Категория',Object.fromEntries(Object.entries(categories).filter(([key])=>demo||['all','team','bid'].includes(key))),category)}</div>
+      ${items.some(row=>!row.read_at)||hasMore?`<button class="notification-mark-all" data-action="mark-all" data-view-key="notifications-mark-all" ${markingAll?'disabled':''}>${markingAll?'Отмечаем…':'Прочитать все'}</button>`:''}`:''}
+      <p class="notification-status" role="status">${esc(status || (loading?'Загружаем уведомления…':''))}</p>
+      ${acceptedInvite?'<a class="btn secondary" href="#works" data-view-key="team-invitation-works">Открыть мои задачи</a>':''}
+      ${loadError||invitationError?`<div class="notification-error" role="alert">${esc(loadError||invitationError)} <button data-action="retry-load">Повторить загрузку</button></div>`:''}
+      ${mutationError?`<p class="notification-error" role="alert">${esc(mutationError)}</p>`:''}
+      <div class="notification-results" aria-busy="${loading}">${groups}
+      ${loaded&&!visible.length&&!loadError&&!invitationError?`<div class="notification-empty">${bell}<h2>${empty}</h2></div>`:''}</div>
+      ${hasMore&&tab==='all'?`<div class="notification-pagination"><button data-action="load-more" data-view-key="notifications-more" ${loading?'disabled':''}>Показать ещё</button></div>`:''}`;
+    if(focused) [...host.querySelectorAll('[data-view-key]')].find(node=>node.dataset.viewKey===focused)?.focus({preventScroll:true});
   }
+  host.addEventListener('change',event=>{
+    if(event.target.dataset.inboxFilter==='read') filter=event.target.value;
+    else if(event.target.dataset.inboxFilter==='category') category=event.target.value;
+    else return;
+    status='';paint();
+  });
 
   async function load(append = false) {
     if (loading || !valid()) return;
+    if(demo){
+      rows=demoInbox().rows; invitations=demoInbox().invites; loaded=true; paint(); return;
+    }
     loading = true; loadError = ''; status = ''; retryAppend = append; paint();
     try {
       const [notificationResult,invitationResult]=await Promise.allSettled([listNotifications({limit:30,...(append&&cursor?{before:cursor}:{})}),append?Promise.resolve(invitations):listTeamInvitations()]);
@@ -173,27 +259,49 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
   }
 
   host.addEventListener('click',event=>{
+    const switcher=event.target.closest('[data-tab-inbox]');
+    if(switcher){tab=switcher.dataset.tabInbox;status='';paint();return;}
     const invitationButton=event.target.closest('[data-team-invitation]');
     if(invitationButton){
       const id=invitationButton.dataset.teamInvitation,accept=invitationButton.dataset.teamResponse==='accept';
       if(invitationBusy.has(id)||!invitations.some(item=>item.id===id&&item.status==='pending'))return;
       invitationBusy.add(id);invitationError='';paint();
-      void respondTeamInvitation(id,accept).then(result=>{
+      const item=entries().find(row=>row.invite?.id===id);
+      const request=demo ? Promise.resolve({...item.invite,status:accept?'accepted':'declined'}) : respondTeamInvitation(id,accept);
+      void request.then(result=>{
         if(!valid())return;
         if(!result || result.id!==id || result.status!==(accept?'accepted':'declined'))throw Error('Не удалось подтвердить ответ сервера.');
-        invitations=invitations.map(item=>item.id===id?result:item);acceptedInvite=accept;status=accept?'Приглашение принято. Назначенные вам задачи появятся в разделе «Работы».':'Приглашение отклонено.';
-        void syncNotificationBadge({force:true,enabled:badgeEnabled});
+        const stored=rows.find(row=>row.id===item.id);
+        if(stored){
+          stored.read_at ||= new Date().toISOString();
+          stored.answer=result.status;
+          if(!demo)try{localStorage.setItem(decisionKey(stored),result.status);}catch{}
+        }
+        invitations=invitations.map(invite=>invite.id===id?result:invite);
+        if(demo)demoInbox().invites=invitations;
+        acceptedInvite=accept&&!demo;
+        status=item.invite.specialty?(accept?'Демо · смена специальности подтверждена.':'Демо · запрос отклонён.'):accept?'Приглашение принято.':'Приглашение отклонено.';
+        void refreshBadge();
       }).catch(error=>{if(valid())invitationError=error.message||'Не удалось ответить. Попробуйте ещё раз.';}).finally(()=>{invitationBusy.delete(id);paint();});return;
     }
 
     const anchor = event.target.closest('[data-notification-id]');
     if (anchor) {
       const row = rows.find(item=>item.id===anchor.dataset.notificationId);
-      if (!row || row.read_at || marking.has(row.id)) return;
+      if(row && tab==='all' && entries().some(item=>item.id===row.id && item.invite)){
+        tab='requests'; status=''; paint();
+        [...host.querySelectorAll('[data-notification-id]')].find(node=>node.dataset.notificationId===row.id)?.scrollIntoView({block:'center'});
+      }
+      if(!row){
+        const invitation=invitations.find(i=>'invite-'+i.id===anchor.dataset.notificationId);
+        if(invitation){invitation.seen=true;paint();}
+        return;
+      }
+      if (row.read_at || marking.has(row.id)) return;
       marking.add(row.id);
       // Navigation stays with the shared workspace handler, which captures exact
       // scroll/focus state before following the original link.
-      void markNotificationRead(row.id).then(()=>{
+      void (demo?Promise.resolve():markNotificationRead(row.id)).then(()=>{
         if (currentAuth()?.user?.id !== account) return;
         if (valid()) { row.read_at = new Date().toISOString(); mutationError = ''; paint(); }
         void syncNotificationBadge({force:true,enabled:badgeEnabled});
@@ -209,10 +317,11 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
     else if (action === 'retry-load') void load(retryAppend);
     else if (action === 'mark-all' && !markingAll) {
       markingAll = true; mutationError = ''; status = ''; paint();
-      void markAllNotificationsRead().then(()=>{
+      void (demo?Promise.resolve():markAllNotificationsRead()).then(()=>{
         if (currentAuth()?.user?.id !== account) return;
         if (valid()) {
           const readAt = new Date().toISOString(); rows.forEach(row=>{row.read_at ||= readAt;});
+          invitations.forEach(invite=>{invite.seen=true;});
           status = 'Все уведомления отмечены прочитанными.';
         }
         void syncNotificationBadge({force:true,enabled:badgeEnabled});

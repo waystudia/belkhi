@@ -2,7 +2,7 @@ import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-2';
 import {saveProjectProgress} from './project-cloud.js';
 import {searchTeamCandidates,createTeamInviteLink,inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-link-2';
 import {renderTeamTasks} from './team-tasks.js?v=20261206-team-link-2';
-import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261206-team-link-2';
+import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261216-inbox';
 import {renderTeamJoin} from './team-join.js';
 import {afterTeamAuth,forgetTeamJoin} from './team-join-intent.js';
 import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profile-cloud.js';
@@ -34,7 +34,7 @@ initializeAccountStorage();
 let profileSyncWarning='';
 try{await syncAccountProfiles(accountStorage);}catch{profileSyncWarning='Не удалось загрузить профиль с сервера. Проверьте подключение и обновите страницу.';}
 watchSession();
-initializeNotifications();
+initializeNotifications(demoMode);
 const screen = document.querySelector('#screen');
 const dialog = document.querySelector('dialog');
 const roles = ['Создание тендера', 'Отклики', 'Профиль исполнителя', 'Мой объект'];
