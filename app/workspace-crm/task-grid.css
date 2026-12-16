@@ -513,3 +513,13 @@ form.assignment-form label.assignment-due input[type=date] {width:100%;min-width
 #detail .person-profile .task-row + .task-row {border-top:0}
 #detail .person-profile .member-active:has(.task-row) + .completed-tasks {border-top:0}
 [data-theme=dark] #detail .person-profile :is(.member-phone-empty,.member-scope,.member-local-note,.member-task-help) {color:var(--muted);border-color:var(--line)}
+
+.specialty-box {margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+.specialty-object {display:flex;align-items:center;gap:10px}
+.specialty-object img {width:60px;height:52px;border-radius:9px;object-fit:cover}
+.specialty-box small {display:block;margin-top:4px;font-size:12px;line-height:1.4}
+.specialty-box summary,.specialty-box p {margin:10px 0 0;padding:10px 0;border-top:1px solid var(--line);color:var(--green);font-weight:700;cursor:pointer}
+.specialty-form {display:grid;gap:8px;font-size:14px}
+.specialty-form label {display:flex;align-items:center;gap:10px;min-height:42px;border-bottom:1px solid var(--line)}
+.specialty-form input[type=radio] {width:20px;height:20px;min-height:0;margin:0;accent-color:var(--green)}
+.specialty-form label:has(:checked) {color:var(--green);font-weight:700}

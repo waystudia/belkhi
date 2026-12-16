@@ -1,3 +1,4 @@
+import {demoRequests,storeDemo} from "./demo-specialties.js";
 import {listTeamInvitations,respondTeamInvitation} from './project-team-cloud.js?v=20261206-team-link-2';
 import {currentAuth} from './auth.js';
 import {listNotifications, unreadNotificationCount, markNotificationRead, markAllNotificationsRead} from './notifications-api.js';
@@ -160,7 +161,7 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
 
   let tab='all', filter='all', category='all';
   const categories={all:'Все категории',team:'Команда',bid:'Тендеры',task:'Задачи',photo:'Фотоотчёты',payment:'Оплаты',document:'Документы'};
-  const categoryOf=row=>row.category || (row.type.startsWith('team_')?'team':'bid');
+  const categoryOf=row=>row.category || (/^(team_|specialty_)/.test(row.type)?'team':'bid');
   const refreshBadge=()=>syncNotificationBadge({force:true,enabled:badgeEnabled});
   function decisionKey(row) {return 'belkhi-response/'+account+'/'+row.id;}
   function decision(row) {
@@ -170,7 +171,7 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
   function entries() {
     const items=rows.map(row=>({...row,answer:decision(row)}));
     for(const invite of invitations.filter(item=>item.status==='pending')){
-      const row=items.find(item=>item.type==='team_invitation' && item.tender_id===invite.tender_id);
+      const row=items.find(item=>invite.membership?item.id===invite.id:item.type==='team_invitation' && item.tender_id===invite.tender_id);
       if(row && (!invite.created_at || Date.parse(row.created_at)>=Date.parse(invite.created_at))) row.invite=invite;
       else items.push({id:'invite-'+invite.id,type:'team_invitation',title:'Приглашение в команду',body:invite.tender_title,created_at:invite.created_at,invite,synthetic:true,read_at:invite.seen});
     }
@@ -187,7 +188,7 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
     function rowHTML(row){
       const invite=row.invite, at=new Date(row.created_at);
       const time=Number.isFinite(+at)?(at>=yesterday?todayTime:absoluteDate).format(at):'';
-      const target=uuid.test(String(row.tender_id)) && row.type!=='team_invitation' ? '#'+(row.type==='team_joined'?'team-project/':row.type==='new_bid'?'offers/':'sent/')+row.tender_id:'';
+      const target=row.type==="specialty_result"?"#works?team="+encodeURIComponent(row.tender_id):row.type==="specialty_request"?"":uuid.test(String(row.tender_id)) && row.type!=='team_invitation' ? '#'+(row.type==='team_joined'?'team-project/':row.type==='new_bid'?'offers/':'sent/')+row.tender_id:'';
       const tag=target?'a':'button';
       const answer=row.answer || (row.type==='bid_selected'?'accepted':row.type==='bid_declined'?'declined':'');
       const title=invite?.specialty?'Смена специальности':row.title;
@@ -195,13 +196,13 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
       const expanded=invite && (tab==='requests'||row.synthetic);
       const details=expanded?`<span class="notification-body">${esc(invite.inviter_name || 'Руководитель')}</span>
         <span class="notice-project">${invite.image?`<img alt="" src="${esc(invite.image)}">`:''}${esc(invite.tender_title)}</span>
-        ${invite.specialty?'<strong>Бетонщик → Маляр</strong><small>Только для этого объекта</small>':''}`:
+        ${invite.specialty?`<strong>${esc(invite.current||'Бетонщик')} → ${esc(invite.skill||'Маляр')}</strong><small>Только для этого объекта. Профиль останется без изменений.</small>`:''}`:
         `<span class="notification-body">${esc(row.body)}</span>`;
       return `<li class="notification-row ${invite?'team-incoming-invitation':''}" data-unread="${!row.read_at}">
         <${tag} ${target?'href="'+esc(target)+'"':'type="button"'} class="notification-item" data-notification-id="${esc(row.id)}" data-view-key="notification/${esc(row.id)}">
           ${!row.read_at?'<span class="notification-unread-dot"><span class="notification-sr-only">Непрочитано</span></span>':''}
           <span class="notification-event">${row.image?`<img alt="" src="${esc(row.image)}">`:eventIcon(row.type)}</span>
-          <span class="notification-copy"><strong>${esc(title)}</strong>${details}${mark}</span>
+          <span class="notification-copy"><strong>${esc(title)}</strong>${details}${mark}${row.type==='specialty_result'?'<strong>Открыть команду →</strong>':''}</span>
           <time class="notification-time">${esc(time)}</time>
         </${tag}>
         ${expanded?`<div class="actions">${['accept','decline'].map(action=>`<button type="button" class="${action==='accept'?'primary':'secondary'}" data-team-invitation="${esc(invite.id)}" data-team-response="${action}" ${invitationBusy.has(invite.id)?'disabled':''}>${action==='accept'?(invite.specialty?'Подтвердить':'Принять'):'Отклонить'}</button>`).join('')}</div>`:''}
@@ -239,13 +240,23 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
   async function load(append = false) {
     if (loading || !valid()) return;
     if(demo){
-      rows=demoInbox().rows; invitations=demoInbox().invites; loaded=true; paint(); return;
+      const history=demoRequests();
+      rows=demoInbox().rows.filter(r=>!history.length||r.id!=='demo-0');
+      invitations=demoInbox().invites.filter(r=>!history.length||(!r.membership && r.id!=='demo-0'));
+      for(const r of history){
+        rows.unshift({...r,type:'team_invitation',category:'team',title:'Смена специальности',body:r.tender_title+' · '+r.current+' → '+r.skill,answer:r.status==='pending'?null:r.status,read_at:r.status==='pending'?null:r.created_at});
+        invitations.push(r);
+      } loaded=true; paint(); return;
     }
     loading = true; loadError = ''; status = ''; retryAppend = append; paint();
     try {
-      const [notificationResult,invitationResult]=await Promise.allSettled([listNotifications({limit:30,...(append&&cursor?{before:cursor}:{})}),append?Promise.resolve(invitations):listTeamInvitations()]);
+      const [notificationResult,invitationResult,skills]=await Promise.allSettled([listNotifications({limit:30,...(append&&cursor?{before:cursor}:{})}),append?Promise.resolve(invitations):listTeamInvitations(),
+        append?[]:import('./project-team-cloud.js?v=20261216-specialty').then(api=>api.specialties())]);
       if(!valid())return;
       if(invitationResult.status==='fulfilled'){invitations=invitationResult.value || [];invitationError='';}else invitationError='Не удалось загрузить приглашения. Проверьте подключение.';
+      if(!append && skills.status==='fulfilled'){
+        invitations=[...invitations.filter(i=>!i.membership),...skills.value.filter(r=>r.incoming && r.id).map(r=>({...r,specialty:true,status:'pending'}))];
+      }else if(skills.status==='rejected')invitationError='Не удалось загрузить запросы специальности.';
       if(notificationResult.status==='rejected')throw notificationResult.reason;
       const batch=notificationResult.value;
       if (!valid()) return;
@@ -267,7 +278,9 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
       if(invitationBusy.has(id)||!invitations.some(item=>item.id===id&&item.status==='pending'))return;
       invitationBusy.add(id);invitationError='';paint();
       const item=entries().find(row=>row.invite?.id===id);
-      const request=demo ? Promise.resolve({...item.invite,status:accept?'accepted':'declined'}) : respondTeamInvitation(id,accept);
+      const request=demo ? Promise.resolve({...item.invite,status:accept?'accepted':'declined'}) : item.invite.specialty
+        ? import('./project-team-cloud.js?v=20261216-specialty').then(api=>api.specialties({mid:item.invite.membership,request_id:id,decision:accept}))
+        : respondTeamInvitation(id,accept);
       void request.then(result=>{
         if(!valid())return;
         if(!result || result.id!==id || result.status!==(accept?'accepted':'declined'))throw Error('Не удалось подтвердить ответ сервера.');
@@ -278,9 +291,10 @@ export async function renderNotifications({show,esc,link,notice,isCurrent = () =
           if(!demo)try{localStorage.setItem(decisionKey(stored),result.status);}catch{}
         }
         invitations=invitations.map(invite=>invite.id===id?result:invite);
+        if(demo && item.invite.membership)storeDemo(result);
         if(demo)demoInbox().invites=invitations;
-        acceptedInvite=accept&&!demo;
-        status=item.invite.specialty?(accept?'Демо · смена специальности подтверждена.':'Демо · запрос отклонён.'):accept?'Приглашение принято.':'Приглашение отклонено.';
+        acceptedInvite=accept&&!demo&&!item.invite.specialty;
+        status=item.invite.specialty?(accept?'Смена специальности подтверждена.':'Запрос отклонён.'):accept?'Приглашение принято.':'Приглашение отклонено.';
         void refreshBadge();
       }).catch(error=>{if(valid())invitationError=error.message||'Не удалось ответить. Попробуйте ещё раз.';}).finally(()=>{invitationBusy.delete(id);paint();});return;
     }

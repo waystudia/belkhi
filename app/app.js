@@ -2,14 +2,14 @@ import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-2';
 import {saveProjectProgress} from './project-cloud.js';
 import {searchTeamCandidates,createTeamInviteLink,inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-link-2';
 import {renderTeamTasks} from './team-tasks.js?v=20261206-team-link-2';
-import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261216-inbox';
+import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261216-specialty';
 import {renderTeamJoin} from './team-join.js';
 import {afterTeamAuth,forgetTeamJoin} from './team-join-intent.js';
 import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profile-cloud.js';
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261216-lines';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261216-specialty';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch} from './portfolio.js?v=20261206-team-link-2';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-2';
@@ -804,6 +804,13 @@ async function workerScreen(page,id,params,seq){
         assigned=await listAssignedProjects();
         const rosters=await Promise.all(managerJobs.filter(job=>job.cloud).map(job=>listTeamMembers(job.id)));
         teamInvitations=rosters.flat();
+        if(teamInvitations.some(i=>i.status==='accepted') || assigned.length){
+          const roles=await import('./project-team-cloud.js?v=20261216-specialty').then(api=>api.specialties()).catch(()=>null);
+          if(roles){
+            for(const invite of teamInvitations)invite.specialty=roles.find(r=>!r.incoming && r.membership===invite.id);
+            for(const job of assigned)job.projectSkill=roles.find(r=>r.incoming && r.tender_id===job.id)?.current;
+          }else notice('Не удалось загрузить специальности. Обновите страницу.');
+        }
         serverPeople=[...new Map(teamInvitations.filter(row=>row.status==='accepted').map(row=>[row.member_id,{id:row.member_id,name:row.member_name||row.member_handle,job:'Сотрудник команды',serverMember:true,teamMembershipId:row.id}])).values()];
         if(assigned.length&&!serverPeople.some(person=>person.id===accountId))serverPeople.push({id:accountId,name:p.name||'Вы',job:'Ваши задачи',serverMember:true});
       }catch(error){if(seq!==generation)return;show(null,'Не удалось загрузить работы','<p>'+esc(error.message)+'</p><button class="primary" data-team-load-retry>Повторить загрузку</button>');screen.querySelector('[data-team-load-retry]').onclick=()=>render();return;}
@@ -821,6 +828,10 @@ async function workerScreen(page,id,params,seq){
       return result;
     };
     mountUnifiedCRM(screen,{teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
+      onSpecialty:({membership,skill})=>managerAction(teamInvitations.find(i=>i.id===membership)?.tender_id,async()=>{
+        const api=await import('./project-team-cloud.js?v=20261216-specialty');
+        return api.specialties({mid:membership,skill_name:skill});
+      }),
       onSearchTeam:({projectId,query})=>managerAction(projectId,()=>searchTeamCandidates({tenderId:projectId,query})),
       onCreateTeamLink:({projectId})=>managerAction(projectId,()=>createTeamInviteLink(projectId)),
       onInviteTeam:({projectId,handle})=>managerAction(projectId,()=>inviteTeamMember({tenderId:projectId,handle})),

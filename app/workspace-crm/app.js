@@ -1,3 +1,4 @@
+import {demoRequests,storeDemo} from "../demo-specialties.js";
 import {drawWorkMap,releaseMap} from './work-map.js';
 import './plan-picker.js';
 import {invitationForm, bindInvitation, requestTeam} from "./team-invite.js";
@@ -427,7 +428,7 @@ function projectsView() {
       items
         .map(
           (p) => `<article class="object-card">
-      <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(p.phase)}</span>${p.demo ? "" : `<small>${p.cloud ? "Общий с заказчиком" : "Личный объект"}</small>`}</span></button>
+      <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(p.phase)}</span>${p.demo ? "" : `<small>${p.projectSkill ? esc(p.projectSkill) : p.cloud ? "Общий с заказчиком" : "Личный объект"}</small>`}</span></button>
       <span class="object-phase">${esc(p.phase)}</span>
       <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(person(p.manager)?.name || (p.cloud ? "Вы — исполнитель" : "Выбрать ответственного"))}</span></button>
       <div class="object-progress">${progressBar(p.id)}</div>
@@ -689,9 +690,69 @@ function contactNumber(member) {
   const number = String(member.phone || "").replace(/[^+0-9]/g, "");
   return /^\+?\d{10,15}$/.test(number) ? number : "";
 }
-function teamIdentity(member) {
+function projectRoles(member) {
+  if (!member) return [];
+  if (member.demoPortrait && scope==="workspace") {
+    const item=project(member.demoProject);
+    if (!item) return [];
+    const history=demoRequests().filter(r=>r.membership===member.id && r.tender_id===item.id);
+    return [{membership:member.id,tender_id:item.id,demo:true,tender_title:[item.name,item.place].filter(Boolean).join(" · "),
+      skills:[...new Set([member.role,"Маляр","Бетонщик","Каменщик"])],
+      current:history.find(r=>r.status==="accepted")?.skill || member.role,
+      skill:history.find(r=>r.status==="pending")?.skill}];
+  }
+  return teamInvitations.filter(i=>i.member_id===member.id && i.status==="accepted" && i.specialty).map(i=>i.specialty);
+}
+function projectRole(member,id) {
+  const roles=projectRoles(member);
+  return roles.find(row=>row.tender_id===id)?.current || (!id && roles.length===1 ? roles[0].current : member?.role);
+}
+function specialtyForms(member) {
+  return projectRoles(member).filter(row=>!projectFilter || row.tender_id===projectFilter).map(row=>{
+    const item=project(row.tender_id);
+    const choices=row.skills.filter(skill=>typeof skill==="string" && skill.trim() && skill.length<=100);
+    return `<section class="specialty-box">
+      <div class="specialty-object">${item?projectImage(item):""}<span><strong>${esc(item?.name||row.tender_title)}</strong>
+      ${item?.place?`<small>${esc(item.place)}</small>`:""}<small>Сейчас · ${esc(row.current)}</small></span></div>
+      ${row.skill?`<p role="status">Ожидает ответа · ${esc(row.skill)}</p>`:!choices.some(s=>s!==row.current)?'<small>В профиле нет других специальностей</small>':`
+      <details><summary>Предложить специальность</summary>
+        <form class="specialty-form" data-member="${esc(member.id)}" data-membership="${esc(row.membership)}">
+        <strong>Специальности из профиля</strong>
+        ${choices.map(s=>`<label><input type="radio" name="skill" required value="${esc(s)}" ${s===row.current?"disabled":""}>${esc(s)}${s===row.current?" · сейчас":""}</label>`).join("")}
+        <small>Только для этого объекта. Изменение вступит в силу после подтверждения сотрудником.</small>
+        <button class="primary" type="submit">Отправить запрос</button><span role="status"></span></form>
+      </details>`}
+    </section>`;
+  }).join("");
+}
+document.addEventListener("submit",async event=>{
+  const form=event.target;
+  if (!form.matches(".specialty-form")) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const row=projectRoles(person(form.dataset.member)).find(r=>r.membership===form.dataset.membership);
+  const skill=new FormData(form).get("skill");
+  const button=form.querySelector("button");
+  if (!row || button.disabled || row.skill || !row.skills.includes(skill)) return;
+  button.disabled=true;
+  try {
+    if (row.demo) {
+      storeDemo({...row,skill,id:crypto.randomUUID(),created_at:new Date().toISOString(),status:"pending",specialty:true,inviter_name:"Демо · Руководитель"});
+      sessionStorage.setItem("belkhi-demo-session","1");
+    } else {
+      const response=await requestTeam("belkhi-specialty",{membership:row.membership,skill});
+      if(!response.ok)throw Error(response.error);
+      row.skill=skill;
+    }
+    form.closest("details").outerHTML=`<p role="status">Ожидает ответа · ${esc(skill)}</p>`;
+  } catch(error) {
+    form.querySelector('[role="status"]').textContent=error.message;
+    button.disabled=false;
+  }
+},true);
+function teamIdentity(member,objectId=projectFilter) {
   return `<button class="person-identity" data-person="${esc(member.id)}">
-    ${avatar(member.id)}<span><strong>${esc(member.name)}</strong><small>${esc(member.role || member.job || "Специальность не указана")}</small></span>
+    ${avatar(member.id)}<span><strong>${esc(member.name)}</strong><small>${esc(projectRole(member,objectId) || member.job || "Специальность не указана")}</small></span>
   </button>`;
 }
 function teamAssign(member) {
@@ -724,7 +785,7 @@ function crewProjects(rows) {
     ${item ? `<button class="day-object" data-project="${esc(item.id)}">${projectImage(item)}
       <span><strong>${esc(item.name)}</strong>${item.place ? `<small>${icon("map")}${esc(item.place)}</small>` : ""}</span>${icon("arrow")}</button>`
       : "<h3>Без объекта</h3>"}
-    ${members.map(({member,counts}) => `<div class="crew-line">${teamIdentity(member)}
+    ${members.map(({member,counts}) => `<div class="crew-line">${teamIdentity(member,item?.id)}
       <span>${counts.get(item?.id) ? taskCount(counts.get(item.id)) : "Без задач"}</span></div>`).join("")}
   </section>`).join("");
 }
@@ -1331,7 +1392,7 @@ function projectTeam(item, workers, tasks) {
   const row = id => {
     const member = person(id);
     const count = tasks.filter(task => task.assignee === id && task.status !== "done").length;
-    const info = [member?.role, count ? taskCount(count) + " в работе" : "Нет активных задач"].filter(Boolean).join(" · ");
+    const info = [projectRole(member,item.id), count ? taskCount(count) + " в работе" : "Нет активных задач"].filter(Boolean).join(" · ");
     return `<button class="person-detail-row" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(member?.name || "Работник")}</strong><small>${esc(info)}</small></span></button>`;
   };
   return `<section class="project-lead">
@@ -2057,7 +2118,7 @@ function applyWorkspaceInput(input) {
       due: validDue(item.due),
       phase: item.cloud ? currentPhase?.name || (phases.length ? "План выполнен" : "План ещё не создан") : phases.find(x => x.tasks?.some(t => !t.done))?.name || "Подготовка",
       budget: Number(item.cloud ? item.bids?.find(bid => bid.id === item.winner)?.price || item.budget : item.budget) || 0, legacy: true, cloud: !!item.cloud, demo: !!item.demo,
-      projectRevision: item.projectRevision, canInviteTeam: item.canInviteTeam === true, teamAccess: item.teamAccess === true,
+      projectSkill:item.projectSkill, projectRevision: item.projectRevision, canInviteTeam: item.canInviteTeam === true, teamAccess: item.teamAccess === true,
       stages: phases.map(stage => ({id: stage.id, name: stage.name}))
     };
     if (item.cloud) {
@@ -2353,7 +2414,7 @@ function extendPanel(route, id, body) {
     const active = tasks.filter(task => task.status !== "done"), done = tasks.filter(task => task.status === "done");
     const scope = projectFilter ? "Задачи объекта «" + project(projectFilter)?.name + "»" : "Задачи на всех объектах";
     const phone = contactNumber(m);
-    return panelHeader(m.name) + `<div class="detail-body person-profile"><div class="member-intro">${avatar(id)}<div><strong>${esc(m.role || "Специальность не указана")}</strong><small>${m.serverMember ? "Сотрудник с принятым приглашением" : m.demoPortrait ? "Демо · профиль специалиста" : "Локальная запись"}</small></div>${m.serverMember || m.demoPortrait ? "" : `<button class="text-button" data-edit-person="${esc(id)}">Изменить</button>`}</div>${phone ? '<a class="secondary phone-action" href="tel:' + esc(phone) + '">Позвонить · ' + esc(m.phone) + '</a>' : '<p class="member-phone-empty">' + (m.phone ? 'Телефон нужно уточнить. Проверьте данные работника.' : m.serverMember || m.demoPortrait ? 'Телефон не указан.' : 'Телефон не добавлен. Его можно указать в данных работника.') + '</p>'}<p class="member-scope">${esc(scope)} · активных: ${active.length}</p><div class="member-main-actions"><button class="primary" data-action="new-task" data-assignee="${esc(id)}">Создать задачу</button><button class="secondary" data-assign="${esc(id)}">Назначить существующую</button></div><section class="member-active"><h3>Незавершённые задачи</h3><p class="member-task-help">Откройте задачу, чтобы посмотреть условия или записать результат.</p>${active.map(task => taskRow(task)).join("") || empty("Незавершённых задач нет. Создайте новую или назначьте существующую.")}</section><details class="completed-tasks"><summary>Выполненные задачи (${done.length})</summary>${done.map(task => taskRow(task)).join("") || '<p class="form-note">Завершённых задач пока нет.</p>'}</details><p class="member-local-note">${m.serverMember ? "Сотрудник видит только назначенные ему задачи тех объектов, на которые он принял приглашение." : "Это запись для назначения задач. Для доступа к аккаунту пригласите сотрудника по нику на общий объект."}</p></div>`;
+    return panelHeader(m.name) + `<div class="detail-body person-profile"><div class="member-intro">${avatar(id)}<div><strong>${esc(m.role || "Специальность не указана")}</strong><small>${m.serverMember ? "Сотрудник с принятым приглашением" : m.demoPortrait ? "Демо · профиль специалиста" : "Локальная запись"}</small></div>${m.serverMember || m.demoPortrait ? "" : `<button class="text-button" data-edit-person="${esc(id)}">Изменить</button>`}</div>${phone ? '<a class="secondary phone-action" href="tel:' + esc(phone) + '">Позвонить · ' + esc(m.phone) + '</a>' : '<p class="member-phone-empty">' + (m.phone ? 'Телефон нужно уточнить. Проверьте данные работника.' : m.serverMember || m.demoPortrait ? 'Телефон не указан.' : 'Телефон не добавлен. Его можно указать в данных работника.') + '</p>'}${specialtyForms(m)}<p class="member-scope">${esc(scope)} · активных: ${active.length}</p><div class="member-main-actions"><button class="primary" data-action="new-task" data-assignee="${esc(id)}">Создать задачу</button><button class="secondary" data-assign="${esc(id)}">Назначить существующую</button></div><section class="member-active"><h3>Незавершённые задачи</h3><p class="member-task-help">Откройте задачу, чтобы посмотреть условия или записать результат.</p>${active.map(task => taskRow(task)).join("") || empty("Незавершённых задач нет. Создайте новую или назначьте существующую.")}</section><details class="completed-tasks"><summary>Выполненные задачи (${done.length})</summary>${done.map(task => taskRow(task)).join("") || '<p class="form-note">Завершённых задач пока нет.</p>'}</details><p class="member-local-note">${m.serverMember ? "Сотрудник видит только назначенные ему задачи тех объектов, на которые он принял приглашение." : "Это запись для назначения задач. Для доступа к аккаунту пригласите сотрудника по нику на общий объект."}</p></div>`;
   }
   if (route === "task") {
     const t = state.tasks.find((t) => t.id === id);
@@ -2964,4 +3025,8 @@ async function extraSubmit(form, data) {
 }
 
 await initializeWorkspace();
+const teamTarget=url.searchParams.get("team");
+if(teamTarget && project(teamTarget) && !history.state?.crm){
+  history.replaceState({crm:{view:"team",teamMode:"projects",projectFilter:teamTarget,scope}},"",location.href);
+}
 restore();

@@ -1,6 +1,6 @@
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
-export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
+export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
   const scope = accountKey("workspace");
   screen.innerHTML =
     '<iframe id="crm-workspace" title="Работы — объекты, задачи, команда и документы"></iframe>';
@@ -15,6 +15,15 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, 
     if (!frame.isConnected || e.source !== frame.contentWindow || e.origin !== location.origin)
       return;
     if (e.data?.type === "belkhi-crm-ready") send();
+    if (e.data?.type === "belkhi-specialty") {
+      const {requestId,membership,skill}=e.data;
+      const reply=result=>frame.contentWindow?.postMessage({type:"belkhi-specialty-result",requestId,...result},location.origin);
+      try {
+        const result=await onSpecialty({membership,skill});
+        reply({ok:result.status==="pending"});
+      } catch(error){ reply({ok:false,error:error.message}); }
+      return;
+    }
     if (e.data?.type === "belkhi-team-search" || e.data?.type === "belkhi-team-link") {
       const {type, projectId, requestId, query} = e.data;
       if (typeof requestId !== "string" || !requestId || requestId.length > 120) return;
@@ -81,7 +90,9 @@ export function mountUnifiedCRM(screen, { jobs, people, offers, onPeopleChange, 
     }
   };
   window.addEventListener("message", receive);
-  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261216-lines";
+  frame.src = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261216-specialty";
+  const teamProject=new URLSearchParams(location.hash.split("?")[1]).get("team");
+  if(teamProject && jobs.some(job=>job.id===teamProject))frame.src+="&team="+encodeURIComponent(teamProject);
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);

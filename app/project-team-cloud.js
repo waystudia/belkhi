@@ -85,3 +85,7 @@ export async function joinTeamInviteLink(token) {
  if (result.status !== 'accepted') fail('Не удалось подтвердить вступление в команду.');
  return result;
 }
+
+export function specialties(params={}) {
+ return call('belkhi_specialties',params);
+}
