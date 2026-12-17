@@ -1,6 +1,6 @@
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
-export function mountUnifiedCRM(screen, { noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
+export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
   const scope = accountKey("workspace");
   screen.innerHTML =
     '<iframe id="crm-workspace" title="Работы — объекты, задачи, команда и документы"></iframe>';
@@ -109,7 +109,8 @@ export function mountUnifiedCRM(screen, { noticeProject, jobs, people, offers, o
     }
   };
   window.addEventListener("message", receive);
-  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261216-quotes";
+  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261217-roles";
+  if(crewDemo)source+="&crew="+(params.get("crew")==="1" && !entry ? "open" : "available");
   if(jobs.some(job=>job.agreement && job.agreement===params.get("agreement")))source+="&agreement="+encodeURIComponent(params.get("agreement"));
   const teamProject=params.get("team");
   if(teamProject && jobs.some(job=>job.id===teamProject))source+="&team="+encodeURIComponent(teamProject);

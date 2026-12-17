@@ -1,3 +1,4 @@
+import {createCrewPreview} from "./crew-roles.js";
 import {demoRequests,storeDemo} from "../demo-specialties.js";
 import {drawWorkMap,releaseMap} from './work-map.js';
 import './plan-picker.js';
@@ -225,6 +226,8 @@ const nav = [
   ["team", "Команда", "people"],
   ["documents", "Документы", "file"],
 ];
+const crewPreview = scope === "workspace" && url.searchParams.has("crew")
+  ? createCrewPreview({root,nav,icon,restoreCRM:restore}) : null;
 function plural(count, one, few, many) {
   const end = count % 10;
   const lastTwo = count % 100;
@@ -695,8 +698,18 @@ function invitePersonPanel() {
   return panelHeader("Пригласить сотрудника") + '<div class="detail-body">' + invitationForm(options(projects, projectFilter)) + '</div>';
 }
 function contactNumber(member) {
-  const number = String(member.phone || "").replace(/[^+0-9]/g, "");
+  const number = String(member?.phone || "").replace(/[\s()-]/g, "");
   return /^\+?\d{10,15}$/.test(number) ? number : "";
+}
+function contactLinks(member, profile = false) {
+  const phone = contactNumber(member);
+  if (!phone) return "";
+  const name = esc(member.name);
+  return `<div class="crew-links crew-numbers">
+    ${profile ? `<span>${esc(member.phone)}</span>` : ""}
+    <a href="tel:${phone}"${profile ? ' class="phone-action"' : ''} title="Позвонить" aria-label="Позвонить: ${name}">${icon("phone")}${profile ? "Позвонить" : ""}</a>
+    <a href="sms:${phone}" title="Написать SMS" aria-label="Написать SMS: ${name}">${icon("message")}${profile ? "Написать SMS" : ""}</a>
+  </div>`;
 }
 function projectRoles(member) {
   if (!member) return [];
@@ -767,16 +780,12 @@ function teamAssign(member) {
   return `<button class="secondary" data-assign="${esc(member.id)}">Назначить задачу</button>`;
 }
 function employeeCard({member, projects, count}) {
-  const phone = contactNumber(member);
   return `<article class="person-row${member.demoPortrait ? " demo-worker" : ""}">
     ${teamIdentity(member)}
-    ${phone ? `<div class="crew-links">
-      <a href="tel:${phone}" aria-label="Позвонить: ${esc(member.name)}">${icon("phone")}</a>
-      <a href="sms:${phone}" aria-label="Написать SMS: ${esc(member.name)}">${icon("message")}</a>
-    </div>` : member.demoPortrait ? `<div class="crew-links">
+    ${contactLinks(member) || (member.demoPortrait ? `<div class="crew-links">
       <button disabled aria-disabled="true" aria-label="Звонок недоступен в демо">${icon("phone")}</button>
       <button disabled aria-disabled="true" aria-label="SMS недоступно в демо">${icon("message")}</button>
-    </div>` : ""}
+    </div>` : "")}
     <div class="person-tasks">${projects.map(item => `<button data-project="${esc(item.id)}">${icon("home")}${esc(item.name)}</button>`).join("")}</div>
     <div class="person-load"><span class="team-task-count${count ? "" : " idle"}">${count ? taskCount(count) : "Без задач"}</span>${teamAssign(member)}</div>
   </article>`;
@@ -929,6 +938,7 @@ function currentContent() {
   ]();
 }
 function render() {
+  if (crewPreview && history.state?.crewDemo && location.hash === "#crew-demo") return;
   const storageNote = state.projects.some(item => item.cloud) ? "План и отчёты общих объектов обновляются с сервера при открытии раздела. Нажмите на объект или задачу, чтобы продолжить работу с общим прогрессом. Локальные объекты, команда и документы хранятся в этом браузере." : "Данные сохраняются в этом браузере. Облачная синхронизация не подключена.";
   document.title = "Работы · Белхи";
   document.body.dataset.variant = "1";
@@ -947,6 +957,7 @@ function render() {
   if (view === "projects") projectFilter = "";
   root.innerHTML =
     '<div class="crm-shell"><header class="crm-heading"><h1>Работы</h1>' +
+    (crewPreview ? '<button data-show-crew>'+icon("people")+'Роли · Демо</button>' : '') +
     '</header><nav class="crm-nav" aria-label="Разделы CRM">' +
     nav
       .map(
@@ -1096,6 +1107,7 @@ function focusSavedItem(selector) {
   if (item.matches("button,a,input")) item.focus({preventScroll:true});
 }
 function restore() {
+  if (crewPreview?.restore()) return;
   if (skipDeletedNavigation()) return;
   let v = history.state?.crm;
   if (!v) { try { v = JSON.parse(sessionStorage.getItem(storageKey + "/navigation")); } catch {} }
@@ -1406,7 +1418,9 @@ function projectTeam(item, workers, tasks) {
     const count = tasks.filter(task => task.assignee === id && task.status !== "done").length;
     const info = [projectRole(member,item.id), count ? taskCount(count) + " в работе" : "Нет активных задач"].filter(Boolean).join(" · ");
     const self=history.state?.noticeEntry && url.searchParams.get("member")===id && member?.demoProject===item.id;
-    return `<button class="person-detail-row${self?" role-confirmed":""}" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(member?.name || "Работник")}${self?" · Вы":""}</strong><small>${esc(info)}</small></span></button>`;
+    const identity = `<button class="person-detail-row${self?" role-confirmed":""}" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(member?.name || "Работник")}${self?" · Вы":""}</strong><small>${esc(info)}</small></span></button>`;
+    const links = self ? "" : contactLinks(member);
+    return links ? `<div class="project-member-contacts">${identity}${links}</div>` : identity;
   };
   return `<section class="project-lead">
     <h3>Ответственный за объект</h3>
@@ -1523,6 +1537,7 @@ function measureProject() {
 }
 const projectSize = new ResizeObserver(measureProject);
 function paintPanel() {
+  if (crewPreview && history.state?.crewDemo && location.hash === "#crew-demo") return;
   projectSize.disconnect();
   releaseMap();
   revokeAttachmentURLs();
@@ -1693,6 +1708,11 @@ document.addEventListener("click", (event) => {
   if (event.target.id === "plan-date") {try {event.target.showPicker?.();} catch {} return;}
   const button = event.target.closest("button");
   if (!button) return;
+  if (crewPreview && button.hasAttribute("data-show-crew")) {
+    remember(button);
+    crewPreview.enter(true);
+    return;
+  }
   if (button.hasAttribute("data-close-panel")) {
     closePanel();
     return;
@@ -1895,6 +1915,7 @@ function appendPlanTasks(projectId,plan) {
 document.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
+  if (form.closest(".cr-preview,.crew-contact-sheet")) return;
   if (form.id === "project-deadline") {
     saveProjectDeadline(form, validDue(form.elements.due.value));
     return;
@@ -2445,8 +2466,7 @@ function extendPanel(route, id, body) {
     const tasks = state.tasks.filter(task => task.assignee === id && (!projectFilter || task.project === projectFilter));
     const active = tasks.filter(task => task.status !== "done"), done = tasks.filter(task => task.status === "done");
     const scope = projectFilter ? "Задачи объекта «" + project(projectFilter)?.name + "»" : "Задачи на всех объектах";
-    const phone = contactNumber(m);
-    return panelHeader(m.name) + `<div class="detail-body person-profile"><div class="member-intro">${avatar(id)}<div><strong>${esc(m.role || "Специальность не указана")}</strong><small>${m.serverMember ? "Сотрудник с принятым приглашением" : m.demoPortrait ? "Демо · профиль специалиста" : "Локальная запись"}</small></div>${m.serverMember || m.demoPortrait ? "" : `<button class="text-button" data-edit-person="${esc(id)}">Изменить</button>`}</div>${phone ? '<a class="secondary phone-action" href="tel:' + esc(phone) + '">Позвонить · ' + esc(m.phone) + '</a>' : '<p class="member-phone-empty">' + (m.phone ? 'Телефон нужно уточнить. Проверьте данные работника.' : m.serverMember || m.demoPortrait ? 'Телефон не указан.' : 'Телефон не добавлен. Его можно указать в данных работника.') + '</p>'}${specialtyForms(m)}<p class="member-scope">${esc(scope)} · активных: ${active.length}</p><div class="member-main-actions"><button class="primary" data-action="new-task" data-assignee="${esc(id)}">Создать задачу</button><button class="secondary" data-assign="${esc(id)}">Назначить существующую</button></div><section class="member-active"><h3>Незавершённые задачи</h3><p class="member-task-help">Откройте задачу, чтобы посмотреть условия или записать результат.</p>${active.map(task => taskRow(task)).join("") || empty("Незавершённых задач нет. Создайте новую или назначьте существующую.")}</section><details class="completed-tasks"><summary>Выполненные задачи (${done.length})</summary>${done.map(task => taskRow(task)).join("") || '<p class="form-note">Завершённых задач пока нет.</p>'}</details><p class="member-local-note">${m.serverMember ? "Сотрудник видит только назначенные ему задачи тех объектов, на которые он принял приглашение." : "Это запись для назначения задач. Для доступа к аккаунту пригласите сотрудника по нику на общий объект."}</p></div>`;
+    return panelHeader(m.name) + `<div class="detail-body person-profile"><div class="member-intro">${avatar(id)}<div><strong>${esc(m.role || "Специальность не указана")}</strong><small>${m.serverMember ? "Сотрудник с принятым приглашением" : m.demoPortrait ? "Демо · профиль специалиста" : "Локальная запись"}</small></div>${m.serverMember || m.demoPortrait ? "" : `<button class="text-button" data-edit-person="${esc(id)}">Изменить</button>`}</div>${contactLinks(m, true) || '<p class="member-phone-empty">' + (m.phone ? 'Телефон нужно уточнить. Проверьте данные работника.' : m.serverMember || m.demoPortrait ? 'Телефон не указан.' : 'Телефон не добавлен. Его можно указать в данных работника.') + '</p>'}${specialtyForms(m)}<p class="member-scope">${esc(scope)} · активных: ${active.length}</p><div class="member-main-actions"><button class="primary" data-action="new-task" data-assignee="${esc(id)}">Создать задачу</button><button class="secondary" data-assign="${esc(id)}">Назначить существующую</button></div><section class="member-active"><h3>Незавершённые задачи</h3><p class="member-task-help">Откройте задачу, чтобы посмотреть условия или записать результат.</p>${active.map(task => taskRow(task)).join("") || empty("Незавершённых задач нет. Создайте новую или назначьте существующую.")}</section><details class="completed-tasks"><summary>Выполненные задачи (${done.length})</summary>${done.map(task => taskRow(task)).join("") || '<p class="form-note">Завершённых задач пока нет.</p>'}</details><p class="member-local-note">${m.serverMember ? "Сотрудник видит только назначенные ему задачи тех объектов, на которые он принял приглашение." : "Это запись для назначения задач. Для доступа к аккаунту пригласите сотрудника по нику на общий объект."}</p></div>`;
   }
   if (route === "task") {
     const t = state.tasks.find((t) => t.id === id);
@@ -3069,7 +3089,8 @@ const teamTarget=url.searchParams.get("team");
 if(teamTarget && project(teamTarget) && !history.state?.crm){
   history.replaceState({crm:{view:"team",teamMode:"projects",projectFilter:teamTarget,scope}},"",location.href);
 }
-restore();
+if (crewPreview && url.searchParams.get("crew")==="open" && !history.state && !location.hash) crewPreview.enter(false);
+else restore();
 if(history.state?.noticeEntry && url.searchParams.has("member")){
   requestAnimationFrame(()=>detail.querySelector(".role-confirmed")?.scrollIntoView({block:"center"}));
 }

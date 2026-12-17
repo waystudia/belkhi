@@ -9,7 +9,7 @@ import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profil
 import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261216-walls';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261217-roles';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch,resumeExamples} from './portfolio.js?v=20261216-jobs';
 import {estimateRequest,agreementJobs} from './estimate-data.js?v=20261216-walls';
@@ -846,7 +846,7 @@ async function workerScreen(page,id,params,seq){
       if (currentAuth()?.user?.id !== accountId) throw Error('Аккаунт изменился. Откройте «Работы» снова.');
       return result;
     };
-    mountUnifiedCRM(screen,{noticeProject:!accountId && demoMode() && params.has('notice') ? 'crm-demo-'+p.id : '',teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
+    mountUnifiedCRM(screen,{crewDemo:!accountId && demoMode(),noticeProject:!accountId && demoMode() && params.has('notice') ? 'crm-demo-'+p.id : '',teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
       onSpecialty:({membership,skill})=>managerAction(teamInvitations.find(i=>i.id===membership)?.tender_id,async()=>{
         const api=await import('./project-team-cloud.js?v=20261216-inbox-picker');
         return api.specialties({mid:membership,skill_name:skill});

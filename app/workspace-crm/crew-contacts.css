@@ -1,0 +1,152 @@
+.crew-contacts {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+  align-items: center;
+}
+.crew-contacts button.cc-icon,
+.crew-contact-sheet button.cc-icon {
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  background: var(--mint);
+  color: var(--green);
+  border: none;
+  border-radius: 12px;
+}
+.crew-contacts button svg,
+.crew-contact-sheet button svg {
+  width: 20px;
+  height: 20px;
+}
+.crew-contacts button:active,
+.crew-contact-sheet button:active { filter: brightness(.9); }
+.crew-contacts .cc-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 9px;
+  height: 9px;
+  background: #d54b11;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--page, white);
+}
+dialog.crew-contact-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  padding: 14px 14px max(16px, env(safe-area-inset-bottom));
+  width: min(100%, 450px);
+  height: auto;
+  max-width: 100%;
+  max-height: 95dvh;
+  border: none;
+  border-radius: 20px 20px 0 0;
+  background: var(--page, white);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.crew-contact-sheet::backdrop { background: #0d211d75; }
+.crew-contact-sheet .cc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.crew-contact-sheet .cc-head > div,
+.crew-contact-sheet .cc-head > strong { flex: 1; min-width: 0; }
+.crew-contact-sheet .avatar {
+  background: var(--mint);
+  color: var(--green);
+  width: 36px;
+  height: 36px;
+  flex: none;
+  font-size: 13px;
+}
+.crew-contact-sheet small,
+.crew-contact-sheet .cc-hint {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.crew-contact-sheet button.cc-close { color: var(--ink); background: var(--field); }
+.crew-contact-sheet .cc-log {
+  min-height: 110px;
+  max-height: 42dvh;
+  padding: 10px 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.crew-contact-sheet .cc-log p { text-align: center; margin: 25px 0; color: var(--muted); }
+.crew-contact-sheet .cc-bubble {
+  margin: 5px 0;
+  padding: 9px 12px;
+  width: fit-content;
+  max-width: 85%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--field);
+  border-radius: 14px 14px 14px 3px;
+}
+.crew-contact-sheet .cc-mine {
+  margin-left: auto;
+  background: var(--mint);
+  border-radius: 14px 14px 3px 14px;
+}
+.crew-contact-sheet .cc-bubble small { font-size: 11px; text-align: right; }
+.crew-contact-sheet form { display: flex; align-items: end; gap: 7px; }
+.crew-contact-sheet textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  min-height: 44px;
+  max-height: 115px;
+  font-size: 16px;
+  line-height: 22px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  resize: none;
+}
+.crew-contact-sheet form button.cc-icon {
+  background: var(--button, var(--green));
+  color: white;
+  width: 44px;
+  height: 44px;
+}
+.crew-contact-sheet .cc-hint { font-size: 11px; margin-top: 9px; text-align: center; }
+.crew-contact-sheet .cc-call { text-align: center; }
+.crew-contact-sheet .cc-call .cc-head { text-align: left; }
+.crew-contact-sheet .cc-call .avatar { margin: 16px auto 8px; width: 76px; height: 76px; font-size: 23px; }
+.crew-contact-sheet .cc-call h2 { font-size: 20px; }
+.crew-contact-sheet .cc-call p { margin: 8px 0 16px; }
+.crew-contact-sheet .cc-call > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+  min-height: 44px;
+  font-weight: 600;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  background: var(--button, var(--green));
+}
+.crew-contact-sheet .cc-call > .cc-write { background: var(--mint); color: var(--green); }
+.crew-contact-sheet .cc-call > .cc-stop { background: #b93332; }
+@media (min-width: 540px) {
+  dialog.crew-contact-sheet { inset: 0; margin: auto; border-radius: 20px; }
+}
+@media (max-width: 350px) {
+  .crew-contacts { gap: 3px; }
+  .crew-contact-sheet .cc-head { gap: 6px; }
+  .crew-contact-sheet .cc-head small { font-size: 11px; }
+}

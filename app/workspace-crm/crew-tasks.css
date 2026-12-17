@@ -1,0 +1,88 @@
+.crew-task-heading {
+  margin: 16px 2px 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.crew-task {
+  margin: 10px 0;
+  background: var(--panel, white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 2px 6px #16372904;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.crew-task .crew-task-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+.crew-task h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.crew-task p, .crew-task small { color: var(--muted); font-size: 12px; }
+.crew-task p { margin: 7px 0; }
+.crew-task b { color: var(--green); }
+.crew-task progress { display: block; width: 100%; height: 6px; margin: 3px 0 0; }
+.crew-task .crew-status {
+  flex: none;
+  padding: 4px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--green);
+  background: var(--mint);
+  border-radius: 7px;
+}
+.crew-task .crew-status.doing {
+  color: var(--crm-doing, #17658a);
+  background: var(--crm-doing-bg, #e7f2f8);
+}
+.crew-task .crew-status.review, .crew-task .crew-feedback {
+  color: var(--amber);
+  background: var(--amber-light);
+}
+.crew-task .crew-feedback {
+  padding: 9px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin-top: 8px;
+}
+.crew-task .crew-feedback.ok { color: var(--green); background: var(--mint); }
+.crew-task button {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  min-height: 42px;
+  padding: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--button, #007945);
+  color: white;
+}
+.crew-task button.crew-alt {
+  color: var(--green);
+  background: var(--mint);
+  border-color: var(--line);
+}
+.crew-task button:active { opacity: .8; }
+.crew-task label { display: block; margin-top: 10px; font-size: 13px; font-weight: 600; }
+.crew-task :is(input, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 10px;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--page, white);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  resize: vertical;
+}

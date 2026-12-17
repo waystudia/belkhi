@@ -1,0 +1,56 @@
+.project-member-contacts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.project-member-contacts .person-detail-row {
+  border: none;
+}
+.project-lead .project-member-contacts {
+  border: none;
+}
+.project-lead .crew-numbers a {
+  background: var(--field);
+}
+.crew-numbers {
+  gap: 4px;
+}
+.crew-numbers a {
+  width: 40px;
+  height: 40px;
+  background: var(--mint, #edf7f1);
+  border-radius: 12px;
+  text-decoration: none;
+}
+.crew-numbers a:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.person-profile .crew-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.person-profile .crew-numbers span {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.person-profile .crew-numbers a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  min-height: 42px;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--green);
+}
+:root:not([data-theme="dark"]) .person-profile .crew-numbers a {
+  color: #006538;
+}
