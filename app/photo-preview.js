@@ -2,7 +2,7 @@
 // Tender attachments, profile publications and task editing own their previews.
 const previews = new Map();
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const ownPreview = input => input.matches('#tw-upload, .portrait input, .photo-picker input, #task-form [name="upload"]');
+const ownPreview = input => input.matches('#tw-upload, .cr-files input, .portrait input, .photo-picker input, #task-form [name="upload"]');
 
 function release(entry) {
   for (const url of entry.urls) URL.revokeObjectURL(url);

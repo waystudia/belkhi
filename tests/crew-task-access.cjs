@@ -105,9 +105,11 @@ async function check(engine, width) {
     await back();
     await tap('[data-crew-task=trim] h3');
     await tap('[data-crew-edit]');
-    await tap('.modern-select-trigger');
+    await tap('[name=owner] + .modern-select-trigger');
     await frame.getByRole('option',{name:/Муса Абаев/}).tap();
-    await el('[name=stage]').fill('Плинтусы "А"');
+    await tap('[name=stage] + .modern-select-trigger');
+    await frame.getByRole('option',{name:/Свой этап/}).tap();
+    await el('[name=customStage]').fill('Плинтусы "А"');
     await tap('[data-crew-save]');
     await el('[data-crew-edit]').waitFor();
     assert.match(await el(detail).innerText(),/Муса Абаев/);

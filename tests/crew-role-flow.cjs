@@ -44,8 +44,9 @@ async function test(engine, width) {
     await shot('director');
     await tap('[data-new-crew-task]');
     await el('[name=title]').fill('Проверить розетки');
-    await el('[name=stage]').fill('Монтаж');
-    await tap('.modern-select-trigger');
+    await tap('[name=stage] + .modern-select-trigger');
+    await frame.getByRole('option',{name:'Монтаж',exact:true}).tap();
+    await tap('[name=owner] + .modern-select-trigger');
     await frame.getByRole('option',{name:/Муса Абаев/}).tap();
     await tap('[data-crew-save]');
     const card = '[data-crew-task^="task-"]';
@@ -100,8 +101,9 @@ async function test(engine, width) {
     await tap(card+' [data-accept]');
     await tap('[data-new-crew-task]');
     await el('[name=title]').fill('Осмотреть стены');
-    await el('[name=stage]').fill('Отделка');
-    await tap('.modern-select-trigger');
+    await tap('[name=stage] + .modern-select-trigger');
+    await frame.getByRole('option',{name:'Отделка',exact:true}).tap();
+    await tap('[name=owner] + .modern-select-trigger');
     await frame.getByRole('option',{name:/Руслан Алиев/}).tap();
     await tap('[data-crew-save]');
     await el(card).first().waitFor();

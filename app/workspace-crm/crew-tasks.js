@@ -1,3 +1,4 @@
+import {safePhotos, gallery, bindGallery, photoField, bindPhotos} from './crew-photos.js';
 import {enhanceSelects} from './modern-select.js?v=20261215-crew';
 import {people,avatar} from './crew-people.js';
 
@@ -23,6 +24,9 @@ function deadline(task) {
   return date + (task.time ? ' до '+task.time : '');
 }
 
+const units = ['шт.', 'м²', 'м', 'м³', 'кг', 'т', 'л', 'ч'];
+const methods = {check:'Галочка',photo:'Фотоотчёт',...Object.fromEntries(units.map(u=>[u,'Количество · '+u]))};
+const stepFor = unit => unit === 'шт.' ? 1 : 0.01;
 const canEdit = role => role === 0 || role === 1;
 const canView = (role, task) => canEdit(role) || role === task.owner;
 function settings(data) {
@@ -32,7 +36,12 @@ function settings(data) {
       (data.due && (!/^\d{4}-\d{2}-\d{2}$/.test(data.due) || !Number.isFinite(Date.parse(data.due)))) ||
       (data.time && (!data.due || !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.time)))) return null;
   const {title,stage,owner,description,due,time} = data;
-  return {title,stage,owner,description,due,time};
+  const method = data.method ?? (data.plan ? 'м²' : 'check');
+  if (!Object.hasOwn(methods,method)) return null;
+  const plan = units.includes(method) ? data.plan : null;
+  if (units.includes(method) && (!Number.isFinite(plan) || plan <= 0 || plan > 1e9 ||
+      (method==='шт.' ? !Number.isInteger(plan) : round(plan)!==plan))) return null;
+  return {title,stage,owner,description,due,time,method,plan,photos:safePhotos(data.photos)};
 }
 const esc = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"','&quot;');
 const round = value => Math.round(value * 100) / 100;
@@ -44,8 +53,10 @@ function load() {
   const reports = {}, edits = {};
   const added = Array.isArray(saved?.added) ? [...new Set(saved.added)]
     .filter(id => typeof id === 'string' && /^task-[a-f0-9-]{36}$/.test(id) && settings(saved.edits?.[id])) : [];
-  for (const { id, plan = 1, initial = 0 } of [...defaults,...added.map(id=>({id}))]) {
-    const edit = settings(saved?.edits?.[id]);
+  for (const { id, plan:basePlan, initial = 0 } of [...defaults,...added.map(id=>({id}))]) {
+    const savedEdit = saved?.edits?.[id];
+    const edit = savedEdit && settings({plan:basePlan,...savedEdit});
+    const plan = edit?.plan || basePlan || 1;
     if (edit) edits[id] = edit;
     const row = saved?.[id];
     reports[id] = row && Number.isFinite(row.done) && row.done >= initial && row.done <= plan &&
@@ -64,6 +75,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
   function taskList() {
     return [...added.map(id=>({id})),...defaults].map(base => {
       const t = {...base, due:day(base.tomorrow ? 1 : 0), time:base.time || '', description:'', ...edits[base.id]};
+      t.method ??= t.plan ? 'м²' : 'check';
       t.reviewer = t.owner === 1 ? 0 : 1;
       t.tomorrow = t.due > day();
       return t;
@@ -115,7 +127,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
     const tone = complete ? 'done' : ['sent', 'back'].includes(state) ? 'review' :
       planned ? 'planned' : 'doing';
     const first = people[reviewer].name.split(' ')[0];
-    const quantity = plan ? ' ' + display(amount || 0) + ' м²' : '';
+    const quantity = plan ? ' ' + display(amount || 0) + ' ' + task.method : '';
     let message = '';
     if (state === 'sent') {
       message = (waiting(task, role) ? people[owner].name.split(' ')[0] + ' сдал' : 'Отчёт отправлен ' + people[reviewer].to) +
@@ -144,6 +156,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
       ${full ? `<p class="cr-task-project">${icon('home')} Дом 120 м² · Грозный</p>
         <dl class="cr-task-info">
           <div><dt>Этап</dt><dd>${esc(stage)}</dd></div>
+          <div><dt>Сдача</dt><dd>${methods[task.method]}</dd></div>
           <div><dt>Срок</dt><dd>${deadline(task)}</dd></div>
           <div><dt>Исполнитель</dt><dd>${avatar(owner)}${people[owner].name}${role===owner?' · Вы':''}</dd></div>
           <div><dt>Проверяет</dt><dd>${avatar(reviewer)}${people[reviewer].name}</dd></div>
@@ -152,9 +165,11 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
         : `<p>${owner === role ? esc(stage) : people[owner].name} · ${deadline(task)}</p>`}
       ${previous ? '<small>'+(canView(role,previous) ? 'По плану после «'+esc(previous.title)+'»' : 'По плану после предыдущего этапа')+'</small>' : ''}
       ${id === 'screed' && !full ? '<small>Поставил Заур Ахмадов</small>' : ''}
-      ${plan ? `<div class="crew-task-line"><span>Принято ${display(done)} из ${plan} м²</span>
+      ${plan ? `<div class="crew-task-line"><span>Принято ${display(done)} из ${display(plan)} ${task.method}</span>
         <b>${Math.floor(done / plan * 100)}%</b></div>
-        <progress aria-label="Принято, м²" max="${plan}" value="${done}"></progress>` : ''}
+        <progress aria-label="Принято, ${task.method}" max="${plan}" value="${done}"></progress>` : ''}
+      ${full ? gallery(task.photos,'Фото к задаче') : ''}
+      ${full || waiting(task,role) ? gallery(reports[id].photos,'Фотоотчёт') : ''}
       ${message ? `<div class="crew-feedback ${state}">${message}</div>` : ''}
       ${actions ? `<div class="crew-controls">${actions}</div>` : ''}
     </section>`;
@@ -215,6 +230,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
     for (const container of root.querySelectorAll('[data-crew-task]')) {
       const task = taskFor(role,container.dataset.crewTask);
       if (!task) continue;
+      bindGallery(container);
       const opener = container.querySelector('.cr-task-open');
       if (opener) opener.onclick = () => onOpen(task.id);
       const controls = container.querySelector('.crew-controls');
@@ -229,12 +245,14 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
         form.innerHTML = revise
           ? `<label>Что исправить<textarea name="remark" rows="2" required maxlength="160"></textarea></label>
              <button>Отправить ${people[owner].to}</button>`
-          : `${plan ? `<label>Сколько уложили сейчас, м²<input type="number" inputmode="decimal" step="0.01"
-                min="0.01" name="qty" value="${redo ? row.amount : max}" max="${max}" required></label>` : ''}
+          : `${plan ? `<label>Выполнено сейчас, ${task.method}<input type="number" inputmode="${task.method==='шт.'?'numeric':'decimal'}" step="${stepFor(task.method)}"
+                min="${stepFor(task.method)}" name="qty" value="${redo ? row.amount : max}" max="${max}" required></label>` : ''}
              <label>Комментарий<textarea name="memo" rows="2" maxlength="160" placeholder="По желанию">${redo ? esc(row.memo) : ''}</textarea></label>
+             ${photoField(task.method==='photo')}
              <button>Отправить ${people[reviewer].to}</button>`;
         form.insertAdjacentHTML('beforeend', '<button type="button" class="crew-alt">Отмена</button>');
         container.append(form);
+        const getPhotos = !revise && bindPhotos(form,redo ? row.photos : [],task.method==='photo');
         form.querySelector('.crew-alt').onclick = () => {
           form.remove();
           controls.hidden = false;
@@ -259,8 +277,10 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
             if (!canReport(task,role)) return;
             const amount = plan ? round(form.elements.qty.valueAsNumber) : 1;
             if (!Number.isFinite(amount) || amount <= 0 || amount > max) return;
+            const photos = getPhotos();
+            if (!photos) return;
             pinDeadline(task);
-            Object.assign(row, { amount, early: task.due > day(), memo: form.elements.memo.value.trim(), reply: '', state: 'sent' });
+            Object.assign(row, { amount, photos, early: task.due > day(), memo: form.elements.memo.value.trim(), reply: '', state: 'sent' });
           }
           save();
         };
@@ -289,20 +309,35 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
 
   function editForm(task) {
     const locked = Boolean(reports[task.id]?.state);
+    const fixed = locked || reports[task.id]?.done > 0;
+    const stages = new Set([...taskList().map(t=>t.stage),'Подготовка','Фундамент','Стены','Кровля','Сантехника','Монтаж','Отделка']);
     return `<form class="cr-task-edit">
       <div class="cr-task-context">${icon('home')} Дом 120 м² · Грозный</div>
       <label>Название<input name="title" value="${esc(task.title)}" maxlength="100" required></label>
-      <label>Этап<input name="stage" value="${esc(task.stage)}" maxlength="70" required></label>
+      <label>Этап<select name="stage" required>
+        <option value="">Выберите этап</option>
+        ${[...stages].map(stage=>`<option value="${esc(stage)}" ${stage===task.stage?'selected':''}>${esc(stage)}</option>`).join('')}
+        <option value="__custom">+ Свой этап</option>
+      </select></label>
+      <label hidden>Название этапа<input name="customStage" maxlength="70"></label>
       <label>Исполнитель<select name="owner" required ${locked?'disabled':''}>
         ${task.id==='new'?'<option value="">Выберите исполнителя</option>':''}
         ${people.slice(1).map((person,i)=>`<option value="${i+1}" ${task.owner===i+1?'selected':''}>${person.name} · ${person.job}</option>`).join('')}
       </select></label>
       ${locked ? '<small>По задаче уже есть отчёт. Исполнитель закреплён.</small>' : ''}
+      <div class="cr-method">
+        <label>Как сдавать<select name="method" ${fixed?'disabled':''}>
+          ${Object.entries(methods).map(([v,label])=>`<option value="${v}" ${task.method===v?'selected':''}>${label}</option>`).join('')}
+        </select></label>
+        <label hidden>План<input type="number" name="plan" max="1000000000" value="${task.plan||''}" ${fixed?'readonly':''}></label>
+      </div>
+      ${fixed ? '<small>Способ сдачи закреплён по первому отчёту.</small>' : ''}
       <div class="cr-task-date">
         <label>Срок<input type="date" name="due" max="9999-12-31" value="${task.due}"></label>
         <label>Время<input type="time" name="time" value="${task.time}"></label>
       </div>
       <label>Описание<textarea name="description" rows="3" maxlength="600" placeholder="Что нужно сделать">${esc(task.description)}</textarea></label>
+      ${photoField(false)}
       <button class="primary" data-crew-save>${task.id==='new'?'Создать задачу':'Сохранить'}</button>
     </form>`;
   }
@@ -334,21 +369,40 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
     const form = root.querySelector('.cr-task-edit');
     enhanceSelects(form);
     const fields = form.elements;
+    const getPhotos = bindPhotos(form,task.photos);
+    function syncFields() {
+      const custom = fields.stage.value==='__custom';
+      fields.customStage.closest('label').hidden = !custom;
+      fields.customStage.required = custom;
+      fields.customStage.disabled = !custom;
+      const unit = fields.method.value;
+      const numeric = units.includes(unit);
+      fields.plan.closest('label').hidden = !numeric;
+      fields.plan.disabled = !numeric;
+      fields.plan.required = numeric;
+      fields.plan.min = fields.plan.step = String(stepFor(unit));
+      fields.plan.inputMode = unit==='шт.'?'numeric':'decimal';
+    }
+    fields.stage.onchange = fields.method.onchange = syncFields;
+    syncFields();
     fields.due.onchange = () => {if (!fields.due.value) fields.time.value = ''};
     form.oninput = () => {
-      for (const field of [fields.title,fields.stage,fields.due]) field.setCustomValidity('');
+      for (const field of [fields.title,fields.customStage,fields.due]) field.setCustomValidity('');
     };
     form.onsubmit = event => {
       event.preventDefault();
       event.stopPropagation();
       if (!form.isConnected || !canEdit(role)) return;
-      for (const field of [fields.title,fields.stage]) {
-        if (!field.value.trim()) field.setCustomValidity('Заполните поле.');
+      for (const field of [fields.title,fields.customStage]) {
+        if (!field.disabled && !field.value.trim()) field.setCustomValidity('Заполните поле.');
       }
       if (fields.time.value && !fields.due.value) fields.due.setCustomValidity('Выберите дату или уберите время.');
       if (!form.reportValidity()) return;
+      const photos = getPhotos();
+      if (!photos) return;
       const values = settings({
-        title:fields.title.value.trim(), stage:fields.stage.value.trim(),
+        photos,method:fields.method.value,plan:fields.plan.valueAsNumber,
+        title:fields.title.value.trim(), stage:fields.customStage.disabled ? fields.stage.value : fields.customStage.value.trim(),
         owner:reports[id]?.state ? task.owner : Number(fields.owner.value),
         due:fields.due.value, time:fields.time.value, description:fields.description.value.trim()
       });
