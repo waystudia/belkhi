@@ -16,7 +16,10 @@ async function exercise(engine, width){
     const f=page.frameLocator("#crm-workspace");
     const find=sel=>f.locator(sel);
     const tap=sel=>find(sel).tap();
-    const role=i=>tap('[data-cr-role="'+i+'"]');
+    const role = async i => {
+      await tap('[data-switch-role]');
+      await tap('[data-cr-role="'+i+'"]');
+    };
     const tab=i=>tap('.crm-nav [data-cr-tab="'+i+'"]');
     const chat=i=>tap('[data-peer="'+i+'"]');
     const text=()=>find(".cr-inner").innerText();
@@ -37,7 +40,7 @@ async function exercise(engine, width){
     }
     await tap("[data-view=team]");
     await find("#workspace-search").fill("Иса");
-    await tap("[data-show-crew]");
+    await tap("[data-show-crew]");await tap('[data-cr-role="0"]');
     await find(".cr-preview").waitFor();
     assert.equal(await find(".crm-nav button").count(),5);
     await check("overview");
@@ -67,7 +70,8 @@ async function exercise(engine, width){
     assert.match(await find(".cc-log").innerText(),/ворот/);
     await page.evaluate(()=>history.back());
     await find(".crew-contact-sheet").waitFor({state:"hidden"});
-    await find('[data-cr-role="1"][aria-pressed=true]').waitFor();
+    await find('[data-switch-role]').waitFor();
+    assert.match(await find('[data-switch-role]').innerText(),/Иса Исаев/);
     await chat(3);assert.doesNotMatch(await find(".cc-log").innerText(),/ворот/);
     await send("Муса, свет подключили?");await close();
     await role(3);await chat(1);assert.match(await find(".cc-log").innerText(),/свет/);await close();
@@ -83,15 +87,16 @@ async function exercise(engine, width){
     await tap(floor+"form button:first-of-type");await role(2);
     assert.match(await text(),/Проверь стык/);
     await tap(floor+"[data-report]");await tap(floor+"form button:first-of-type");await role(1);await tap(floor+"[data-accept]");
-    await role(2);assert.match(await text(),/45 из 60/);
+    await role(2);await tab(2);assert.match(await text(),/45 из 60/);
     await page.locator("#theme-toggle").tap();
     await tab(3);await role(1);await check("dark");
-    assert(await find(".cr-picker [aria-pressed=true]").evaluate(btn=>
-      getComputedStyle(btn).color===getComputedStyle(btn.querySelector("small")).color));
+    await tap('[data-switch-role]');
+    assert.equal(await find('.cr-picker [aria-pressed=true]').getAttribute('data-cr-role'),'1');
+    await tap('[data-close-picker]');
     await tap("[data-exit-crew]");
     await find('[data-view="team"][aria-current="page"]').waitFor();
     assert.equal(await find("#workspace-search").inputValue(),"Иса");
-    await tap("[data-show-crew]");await role(2);assert.match(await text(),/45 из 60/);
+    await tap("[data-show-crew]");await tap('[data-cr-role="0"]');await role(2);await tab(2);assert.match(await text(),/45 из 60/);
     await page.evaluate(()=>history.back());
     await find("#workspace-search").waitFor();
     assert.equal(await find("#workspace-search").inputValue(),"Иса");

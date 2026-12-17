@@ -97,7 +97,7 @@
 }
 .cr-task-open::after { content:""; position:absolute; inset:0; border-radius:14px; cursor:pointer; }
 .cr-task-open:focus-visible::after { outline:2px solid var(--green); }
-.crew-task :is(.crew-controls,form) { position:relative; }
+.crew-task :is(.crew-controls button,form) { position:relative; }
 .cr-task-page { background:var(--page,#f4f6f7); min-height:100dvh; color:var(--ink); }
 .cr-task-page header {
   display:flex; align-items:center; gap:6px; position:sticky; top:0; z-index:5;
@@ -139,3 +139,10 @@
   .cr-task-edit textarea { height:64px; }
   .cr-task-edit { margin-top:6px; }
 }
+.cr-inner .cr-create,.cr-task-context {display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0;width:100%;font-size:14px}
+.cr-inner .cr-create {min-height:42px}
+.cr-task-context {justify-content:start;color:var(--muted);font-size:13px;margin:0}
+.cr-inner .day-plan {margin:8px 0}
+
+.cr-inner .crew-controls:has([data-start]):not([hidden]) {display:flex;gap:6px}
+.cr-inner .crew-controls:has([data-start]) button {flex:1;padding:6px 2px;font-size:13px}

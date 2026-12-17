@@ -1,4 +1,4 @@
-import {createCrewPreview} from "./crew-roles.js?v=20261217-edit";
+import {createCrewPreview} from "./crew-roles.js?v=20261217-access";
 import {demoRequests,storeDemo} from "../demo-specialties.js";
 import {drawWorkMap,releaseMap} from './work-map.js';
 import './plan-picker.js';
@@ -227,7 +227,7 @@ const nav = [
   ["documents", "Документы", "file"],
 ];
 const crewPreview = scope === "workspace" && url.searchParams.has("crew")
-  ? createCrewPreview({root,nav,icon,restoreCRM:restore}) : null;
+  ? createCrewPreview({root,nav,icon,calendar,restoreCRM:restore}) : null;
 function plural(count, one, few, many) {
   const end = count % 10;
   const lastTwo = count % 100;
@@ -450,7 +450,7 @@ function projectsView() {
         .join("") || (state.projects.length ? empty("Объектов по этому запросу нет. Измените поиск или выберите «Все объекты».") : empty('Добавьте объект — затем создайте этапы и задачи. <button class="text-button" data-action="new-project">Создать первый объект</button>'))
     }</section>${attention()}${attentionTrigger()}</div>`;
 }
-function weekStrip(tasks) {
+function weekStrip(tasks, day) {
   const counts = new Map();
   for (const {due} of tasks) {
     if (due) counts.set(due, (counts.get(due) || 0) + 1);
@@ -642,6 +642,10 @@ function projectTaskGroups(tasks, mode) {
       </button>`).join("")}</section>`;
   }).join("");
 }
+function calendar(filtered, day) {
+  return `<div class="date-line"><label class="plan-date-control">${icon("calendar")}<span class="plan-date-display" aria-hidden="true">${fullDate(day)} ${day.slice(0,4)}</span><input id="plan-date" type="date" value="${day}" aria-label="Дата плана"></label>${day !== crmToday() ? `<button class="text-button" data-date="${crmToday()}">Сегодня</button>` : ""}</div>
+      ${weekStrip(filtered,day)}`;
+}
 function dayView() {
   const today = crmToday();
   const filtered = activeTasks();
@@ -654,10 +658,9 @@ function dayView() {
   const undated = pending.filter(t => !validDue(t.due));
   return `<div class="day-layout"><section class="day-plan">
     <section class="day-card day-calendar">
-      <div class="date-line"><label class="plan-date-control">${icon("calendar")}<span class="plan-date-display" aria-hidden="true">${fullDate(day)} ${day.slice(0,4)}</span><input id="plan-date" type="date" value="${day}" aria-label="Дата плана"></label>${day !== today ? `<button class="text-button" data-date="${today}">Сегодня</button>` : ""}</div>
-      ${weekStrip(filtered)}
+      ${calendar(filtered,day)}
       ${tasks.length ? `<div class="day-total" role="status"><b style="--done:${percent}%">${percent}%</b>Выполнено ${done} из ${tasks.length}</div>` :
-        `<div class="day-empty" role="status">${icon("calendar")}${query || projectFilter ? "По фильтру на этот день задач нет" : "На " + fullDate(day) + " задач нет"}</div>${create}`}
+        `<div class="day-empty" role="status">${query || projectFilter ? "По фильтру на этот день задач нет" : "На " + fullDate(day) + " задач нет"}</div>${create}`}
     </section>
     ${projectTaskGroups(tasks, "day")}
     ${tasks.length ? create : ""}
@@ -1710,7 +1713,7 @@ document.addEventListener("click", (event) => {
   if (!button) return;
   if (crewPreview && button.hasAttribute("data-show-crew")) {
     remember(button);
-    crewPreview.enter();
+    crewPreview.choose(nav.findIndex(([key]) => key === view));
     return;
   }
   if (button.hasAttribute("data-close-panel")) {
@@ -3089,8 +3092,7 @@ const teamTarget=url.searchParams.get("team");
 if(teamTarget && project(teamTarget) && !history.state?.crm){
   history.replaceState({crm:{view:"team",teamMode:"projects",projectFilter:teamTarget,scope}},"",location.href);
 }
-if (crewPreview && url.searchParams.get("crew")==="open" && !history.state && !location.hash) crewPreview.enter();
-else restore();
+if (history.state || location.hash || !crewPreview?.resume(url.searchParams)) restore();
 if(history.state?.noticeEntry && url.searchParams.has("member")){
   requestAnimationFrame(()=>detail.querySelector(".role-confirmed")?.scrollIntoView({block:"center"}));
 }

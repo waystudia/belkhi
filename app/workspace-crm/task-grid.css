@@ -212,10 +212,10 @@ body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-opti
 .day-plan .day-inline-create {width:100%;min-height:44px;font-size:14px;border-radius:10px}
 body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-options summary {position:absolute;top:0;right:0}
 body:is([data-section=day],[data-section=tasks],[data-section=team]) .scope-options summary i {position:absolute;right:5px;top:5px;border-radius:50%;width:7px;height:7px;background:var(--green)}
-#work-content .day-calendar .week-strip [aria-pressed=true] {
+:is(#work-content,.cr-inner) .day-calendar .week-strip [aria-pressed=true] {
   background:#007841!important;border-color:#007841!important;color:white!important;
 }
-#work-content .day-calendar .week-strip [aria-pressed=true] :is(span,small) {color:white!important}
+:is(#work-content,.cr-inner) .day-calendar .week-strip [aria-pressed=true] :is(span,small) {color:white!important}
 
 .day-calendar .week-strip [aria-current=date] {outline:1px solid var(--green);outline-offset:-1px}
 .day-empty {display:grid;justify-items:center;gap:8px;padding:12px 0 16px;font-size:13px}
@@ -531,3 +531,12 @@ form.assignment-form label.assignment-due input[type=date] {width:100%;min-width
   background: var(--mint);
 }
 .project-workspace .role-confirmed small {color:var(--green);font-size:13px;font-weight:700}
+
+/* Keep the day picker compact without shrinking the touch targets. */
+.day-plan .day-card.day-calendar {padding:6px 10px 9px}
+.day-plan .day-calendar .date-line {margin:0;justify-content:space-between}
+.day-calendar .date-line .plan-date-control {min-height:36px}
+.day-plan .day-calendar .week-strip {padding-top:2px;margin-bottom:4px}
+.day-plan .day-calendar .week-strip:has(.week-count) {padding-top:12px}
+.day-calendar .day-empty {display:block;text-align:center;padding:5px 0 9px;color:var(--muted);font-size:12px}
+.day-plan .day-calendar .day-inline-create {align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;font-size:13px}

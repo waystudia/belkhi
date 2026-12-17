@@ -111,7 +111,7 @@ export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs,
     }
   };
   window.addEventListener("message", receive);
-  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261217-edit";
+  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261217-access";
   if(crewDemo)source+="&crew="+(params.get("crew")==="1" && !entry ? "open" : "available");
   if(jobs.some(job=>job.agreement && job.agreement===params.get("agreement")))source+="&agreement="+encodeURIComponent(params.get("agreement"));
   const teamProject=params.get("team");

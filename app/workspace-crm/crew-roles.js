@@ -1,14 +1,58 @@
 import {createContacts} from './crew-contacts.js';
-import {createTasks} from './crew-tasks.js?v=20261217-edit';
+import {createTasks} from './crew-tasks.js?v=20261217-access';
 
 import {people,avatar} from './crew-people.js';
 
 // This view uses fictional participants only. Never change the signed-in
 // identity, the regular CRM snapshot, or the server permissions for a preview.
-export function createCrewPreview({root, nav, icon, restoreCRM}) {
+export function createCrewPreview({root, nav, icon, calendar, restoreCRM}) {
   let role = 0, tab = 0;
+  const sessionKey = 'belkhi-crew-view';
+  function rememberRole(active) {
+    try {
+      if (active) sessionStorage.setItem(sessionKey, JSON.stringify({role,tab}));
+      else sessionStorage.removeItem(sessionKey);
+    } catch {}
+  }
+  function resume(params) {
+    if (['notice','agreement','team'].some(key => params.has(key))) return false;
+    let previous;
+    try { previous = JSON.parse(sessionStorage.getItem(sessionKey)); } catch {}
+    if (Number.isInteger(previous?.role) && people[previous.role]) enter(previous.role,previous.tab);
+    else if (params.get('crew') === 'open') enter(0,0);
+    else return false;
+    return true;
+  }
+  function choose(initialTab) {
+    const active = history.state?.crewDemo;
+    const sheet = document.createElement('dialog');
+    sheet.className = 'cr-picker';
+    sheet.setAttribute('aria-labelledby','cr-picker-title');
+    const actions = ['Управляет объектом и задачами, проверяет бригадира',
+      'Ставит задачи бригаде, принимает работы и сдаёт свои',
+      'Выполняет и сдаёт свои задачи', 'Выполняет и сдаёт свои задачи'];
+    sheet.innerHTML = `<header><h2 id="cr-picker-title">Выберите роль</h2>
+      <button aria-label="Закрыть" data-close-picker>${icon('close')}</button></header>
+      ${people.map((p,i)=>{
+        const count = contacts.unread(i) + tasks.pending(i);
+        return `<button data-cr-role="${i}" aria-pressed="${!!active && role===i}">
+          ${avatar(i)}<span><strong>${p.name}</strong><b>${p.role}${i>=2?' · '+p.job:''}</b>
+          <small>${actions[i]}</small></span>
+          ${count ? '<span class="cr-count">'+count+'</span>' : active && role===i ? icon('check') : icon('arrow')}
+        </button>`;
+      }).join('')}`;
+    document.body.append(sheet);
+    sheet.onclose = () => sheet.remove();
+    sheet.querySelector('[data-close-picker]').onclick = () => sheet.close();
+    sheet.querySelectorAll('[data-cr-role]').forEach((btn,i) => btn.onclick = () => {
+      sheet.close();
+      if (!active) enter(i,initialTab);
+      else if (i !== role) select(i, contacts.unread(i) ? 3 : tasks.pending(i) ? 0 : tab);
+    });
+    sheet.showModal();
+  }
   const tasks = createTasks({
-    icon, onChange: draw,
+    icon, calendar, onChange: draw,
     onOpen(id, editing = false) {
       const current = {...history.state, scroll:scrollY, focusTask:id};
       history.replaceState(current,'');
@@ -68,16 +112,13 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
   }
 
   function indicators() {
-    root.querySelectorAll('[data-cr-role]').forEach((btn, i) => {
-      const messages = contacts.unread(i), reports = tasks.pending(i);
-      btn.querySelector('.cr-count').textContent = messages + reports || '';
-      btn.setAttribute('aria-description', `${people[i].job}. Новых сообщений — ${messages}. Отчётов на проверке — ${reports}.`);
-    });
+    const count = contacts.unread(role) + tasks.pending(role);
+    root.querySelector('.cr-count').textContent = count || '';
     root.querySelector('.cr-inbox').hidden = !contacts.unread(role);
   }
 
   function refreshContacts() {
-    if (!root.querySelector('.cr-picker')) return;
+    if (!root.querySelector('[data-switch-role]')) return;
     indicators();
     root.querySelectorAll('[data-cr-person]').forEach(el => {
       el.innerHTML = contacts.buttons(role, Number(el.dataset.crPerson));
@@ -94,6 +135,7 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
   }
 
   function draw() {
+    rememberRole(true);
     document.body.dataset.section = 'crew-preview';
     const {crewTask,editing} = history.state || {};
     if (crewTask && tasks.show(root,role,crewTask,editing)) return;
@@ -104,21 +146,17 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
           ${icon(symbol)}<span>${label}</span>${i===3?'<i class="cr-inbox" hidden></i>':''}</button>`).join('')}
       </nav>
       <main class="crm-content"><div class="cr-inner">
-        <div class="cr-picker">
-          <div class="cr-label"><b>Демо</b> · ${people[role].name} · ${role<2 ? people[role].role : people[role].job}</div>
-          <div role="group" aria-label="Посмотреть глазами участника">
-            ${people.map((person,i)=>`<button data-cr-role="${i}" aria-pressed="${role===i}">${person.name.split(' ')[0]}<small>${person.role}</small><span class="cr-count"></span></button>`).join('')}
-          </div>
-        </div>
+        <button data-switch-role aria-label="Сменить роль, сейчас ${people[role].name}, ${people[role].role}">
+          ${avatar(role)}<span>${people[role].name}<small>${people[role].role}${role>=2?' · '+people[role].job:''}</small></span>
+          <span class="cr-count"></span><b>Сменить роль</b>
+        </button>
         ${tab===0 ? overview() : tab===3 ? team() : tab===4 ? documents() : ''}
         ${tasks.render(role,tab)}
-        <div class="cr-foot">Демо · Данные в этом браузере <button data-cr-reset>Сбросить</button></div>
+        <div class="cr-foot">Демо · Данные в этом браузере ${role===0?'<button data-cr-reset>Сбросить</button>':''}</div>
       </div></main></div>`;
     indicators();
     root.querySelectorAll('[data-cr-tab]').forEach(btn => btn.onclick = () => select(role, Number(btn.dataset.crTab)));
-    root.querySelectorAll('[data-cr-role]').forEach((btn,i) => btn.onclick = () => {
-      if (i !== role) select(i, contacts.unread(i) ? 3 : tasks.pending(i) ? 0 : tab);
-    });
+    root.querySelector('[data-switch-role]').onclick = () => choose(tab);
     root.querySelector('[data-exit-crew]').onclick = () => {
       if (history.state?.crewOrigin) history.back();
       else {
@@ -126,7 +164,7 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
         restoreCRM();
       }
     };
-    root.querySelector('[data-cr-reset]').onclick = () => {
+    if (role===0) root.querySelector('[data-cr-reset]').onclick = () => {
       if (!confirm('Удалить переписку и сбросить задачи и отчёты в демо ролей? Данные обычной CRM сохранятся.')) return;
       tasks.reset();
       contacts.destroy({reset:true});
@@ -136,10 +174,10 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
     contacts.bind(root,role);
   }
 
-  function enter() {
+  function enter(selected,section) {
     // Even a direct preview needs its own entry. WebKit may otherwise restore
     // the frame's initial URL instead of the task list after a page reload.
-    history.pushState({crewDemo:true, crewOrigin:true, role:0, tab:0, scroll:0}, '', '#crew-demo');
+    history.pushState({crewDemo:true, crewOrigin:true, role:selected, tab:Number.isInteger(section) && nav[section] ? section : 0, scroll:0}, '', '#crew-demo');
     restore();
   }
 
@@ -147,13 +185,27 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
     const s = history.state;
     const visible = root.querySelector('.cr-preview');
     if (!s?.crewDemo || location.hash !== '#crew-demo') {
-      if (visible) contacts.destroy();
+      if (visible) { contacts.destroy(); rememberRole(false); }
       return false;
+    }
+    if (!Number.isInteger(s.role) || !people[s.role]) {
+      rememberRole(false);
+      history.replaceState(null,'',location.pathname+location.search);
+      return false;
+    }
+    // Forward can still point at an earlier participant's task or conversation.
+    // Stay in the current role until the user explicitly switches again.
+    if (visible && s.role !== role && (s.crewTask || s.contact)) {
+      history.replaceState({crewDemo:true,crewOrigin:true,role,tab,scroll:0},'');
+      contacts.destroy();
+      draw();
+      window.scrollTo(0,0);
+      return true;
     }
     const contact = s.contact;
     if (visible && !contact) contacts.destroy();
     if (s.crewTask || visible?.matches('.cr-task-page') || !visible || s.role !== role || s.tab !== tab) {
-      role = Number.isInteger(s.role) && people[s.role] ? s.role : 0;
+      role = s.role;
       tab = Number.isInteger(s.tab) && nav[s.tab] ? s.tab : 0;
       draw();
     } else refreshContacts();
@@ -165,5 +217,5 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
     if (contact) contacts.open(role,contact.peer,contact.kind);
     return true;
   }
-  return {enter, restore};
+  return {choose, resume, restore};
 }

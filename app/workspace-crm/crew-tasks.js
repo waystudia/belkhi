@@ -42,7 +42,9 @@ function load() {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
   const reports = {}, edits = {};
-  for (const { id, plan = 1, initial = 0 } of defaults) {
+  const added = Array.isArray(saved?.added) ? [...new Set(saved.added)]
+    .filter(id => typeof id === 'string' && /^task-[a-f0-9-]{36}$/.test(id) && settings(saved.edits?.[id])) : [];
+  for (const { id, plan = 1, initial = 0 } of [...defaults,...added.map(id=>({id}))]) {
     const edit = settings(saved?.edits?.[id]);
     if (edit) edits[id] = edit;
     const row = saved?.[id];
@@ -51,15 +53,16 @@ function load() {
       ['sent', 'back', 'ok'].includes(row.state) &&
       (row.state === 'ok' || row.amount <= round(plan - row.done)) &&
       typeof row.memo === 'string' && typeof row.reply === 'string'
-      ? row : { done: initial };
+      ? row : { done: initial, started: row?.started === true };
   }
-  return {reports,edits};
+  return {reports,edits,added};
 }
 
-export function createTasks({ onChange, onOpen, icon }) {
-  let {reports, edits} = load();
+export function createTasks({ onChange, onOpen, icon, calendar }) {
+  let {reports, edits, added} = load();
+  const selectedDay = () => history.state?.planDay || day();
   function taskList() {
-    return defaults.map(base => {
+    return [...added.map(id=>({id})),...defaults].map(base => {
       const t = {...base, due:day(base.tomorrow ? 1 : 0), time:base.time || '', description:'', ...edits[base.id]};
       t.reviewer = t.owner === 1 ? 0 : 1;
       t.tomorrow = t.due > day();
@@ -72,28 +75,40 @@ export function createTasks({ onChange, onOpen, icon }) {
   const pending = role => taskList().filter(task => waiting(task, role)).length;
   function reset() {
     try { localStorage.removeItem(key); } catch {}
+    added = [];
     edits = {};
     reports = Object.fromEntries(defaults.map(task => [task.id, { done: task.initial || 0 }]));
     temporary = false;
   }
   function save(redraw = true) {
     try {
-      localStorage.setItem(key, JSON.stringify({...reports,edits}));
+      localStorage.setItem(key, JSON.stringify({...reports,edits,added}));
       temporary = false;
     } catch { temporary = true; }
     if (redraw) onChange();
+  }
+
+  function blockedBy(task) {
+    if (!task.after) return null;
+    const previous = taskList().find(t=>t.id===task.after);
+    return previous && reports[previous.id].done < previous.plan ? previous : null;
+  }
+
+  function canReport(task, role) {
+    const row = reports[task.id];
+    return role === task.owner && row.state !== 'sent' && row.done < (task.plan || 1) && !blockedBy(task);
   }
 
   function card(task, role, full = false) {
     const { id, title, owner, reviewer, plan, stage, description } = task;
     const { done, state, memo, amount, reply } = reports[id];
     const complete = done === (plan || 1);
-    const prerequisite = taskList().find(t=>t.id===task.after);
-    const blocked = prerequisite && reports[prerequisite.id].done < prerequisite.plan;
+    const blocked = blockedBy(task);
+    const planned = !reports[id].started && !done && (task.tomorrow || added.includes(id) || Boolean(edits[id]));
     const status = complete ? 'Принято' : state === 'sent' ? 'На проверке' :
-      state === 'back' ? 'Доработка' : task.tomorrow ? 'По плану' : 'В работе';
+      state === 'back' ? 'Доработка' : planned ? 'По плану' : 'В работе';
     const tone = complete ? 'done' : ['sent', 'back'].includes(state) ? 'review' :
-      task.tomorrow ? 'planned' : 'doing';
+      planned ? 'planned' : 'doing';
     const first = people[reviewer].name.split(' ')[0];
     const quantity = plan ? ' ' + display(amount || 0) + ' м²' : '';
     let message = '';
@@ -109,8 +124,11 @@ export function createTasks({ onChange, onOpen, icon }) {
     if (waiting(task, role)) {
       actions = `<button type="button" data-accept>Принять${quantity || ' работу'}</button>
         <button type="button" class="crew-alt" data-revise>Вернуть с замечанием</button>`;
-    } else if (role === owner && !blocked && !complete && state !== 'sent') {
-      actions = `<button type="button" data-report>${state === 'back' ? 'Исправить отчёт' : 'Сдать работу ' + people[reviewer].to}</button>`;
+    } else if (canReport(task,role)) {
+      const start = planned && !state;
+      const submit = state === 'back' ? 'Исправить отчёт' : start && !full ? 'Сдать работу' : 'Сдать работу ' + people[reviewer].to;
+      actions = `${start ? '<button type="button" data-start>Взять в работу</button>' : ''}
+        <button type="button" data-report class="${start ? 'crew-alt' : ''}">${submit}</button>`;
     }
     return `<section class="crew-task" data-crew-task="${id}">
       <div class="crew-task-line">
@@ -126,7 +144,7 @@ export function createTasks({ onChange, onOpen, icon }) {
         </dl>
         ${description ? `<div class="cr-task-description">${esc(description)}</div>` : ''}`
         : `<p>${owner === role ? esc(stage) : people[owner].name} · ${deadline(task)}</p>`}
-      ${blocked ? '<small>После задачи «'+esc(prerequisite.title)+'»</small>' : ''}
+      ${blocked ? '<small>'+(canView(role,blocked) ? 'После задачи «'+esc(blocked.title)+'»' : 'После завершения предыдущего этапа')+'</small>' : ''}
       ${id === 'screed' && !full ? '<small>Поставил Заур Ахмадов</small>' : ''}
       ${plan ? `<div class="crew-task-line"><span>Принято ${display(done)} из ${plan} м²</span>
         <b>${Math.floor(done / plan * 100)}%</b></div>
@@ -141,21 +159,49 @@ export function createTasks({ onChange, onOpen, icon }) {
     const group = (title, items) => items.length
       ? `<h2 class="crew-task-heading">${title}</h2>` + items.map(t => card(t, role)).join('')
       : '';
-    const visible = taskList().filter(t => canView(role,t) &&
-      (tab !== 1 || t.due === day() || waiting(t, role)));
+    const allowed = taskList().filter(t => canView(role,t));
+    const visible = allowed.filter(t => tab !== 1 || t.due === selectedDay());
     const others = visible.filter(t => t.owner !== role && !waiting(t, role));
     let html = tab === 1 || tab === 2 ? '<h2 class="crew-task-heading">Дом 120 м² · Грозный</h2>' : '';
+    if (tab === 1) html += `<section class="day-plan"><section class="day-card day-calendar">
+      ${calendar(allowed,selectedDay())}
+      ${visible.length ? '' : '<div class="day-empty" role="status">На этот день задач нет</div>'}
+    </section></section>`;
+    if (canEdit(role) && tab !== 3) html += `<button class="primary cr-create" data-new-crew-task>${icon('plus')} Добавить задачу</button>`;
     if (temporary) html += '<p role="status">Браузер не смог сохранить отчёт. Он виден до перезагрузки.</p>';
     html += group('Ждёт вашей проверки', visible.filter(t => waiting(t, role)));
     if (tab !== 3 && role !== 0) {
-      html += group(tab === 1 ? 'Мой план на сегодня' : 'Мои задачи', visible.filter(t => t.owner === role));
-      if (!visible.length) html += '<section class="crew-task">На сегодня задач нет</section>';
+      html += group(tab === 1 ? 'Мой план на день' : 'Мои задачи', visible.filter(t => t.owner === role));
+      if (!visible.length && tab !== 1) html += '<section class="crew-task">У вас пока нет задач</section>';
     }
     return html + group(role === 0 ? (tab === 3 ? 'Контроль по объекту' : 'Задачи на объекте')
       : (tab === 3 ? 'Задачи бригады' : 'Моя бригада'), others);
   }
 
   function bind(root, role) {
+    const create = root.querySelector('[data-new-crew-task]');
+    if (create && canEdit(role)) create.onclick = () => onOpen('new',true);
+    const picker = root.querySelector('.day-calendar');
+    if (picker) {
+      function setDate(date) {
+        if (!date || date.length!==10) return;
+        history.replaceState({...history.state,planDay:date},'');
+        onChange();
+      }
+      const input = picker.querySelector('input');
+      input.onchange = event => { event.stopPropagation(); setDate(input.value); };
+      picker.onclick = event => {
+        event.stopPropagation();
+        const button = event.target.closest('button');
+        if (button?.dataset.date) setDate(button.dataset.date);
+        if (button?.dataset.day) {
+          const next = new Date(selectedDay()+'T12:00Z');
+          next.setUTCDate(next.getUTCDate()+Number(button.dataset.day));
+          setDate(next.toISOString().slice(0,10));
+        }
+        if (event.target===input) { try {input.showPicker?.();} catch {} }
+      };
+    }
     for (const container of root.querySelectorAll('[data-crew-task]')) {
       const task = taskFor(role,container.dataset.crewTask);
       if (!task) continue;
@@ -200,7 +246,7 @@ export function createTasks({ onChange, onOpen, icon }) {
             row.reply = input.value.trim();
             row.state = 'back';
           } else {
-            if (owner !== role || row.state === 'sent') return;
+            if (!canReport(task,role)) return;
             const amount = plan ? round(form.elements.qty.valueAsNumber) : 1;
             if (!Number.isFinite(amount) || amount <= 0 || amount > max) return;
             Object.assign(row, { amount, memo: form.elements.memo.value.trim(), reply: '', state: 'sent' });
@@ -218,17 +264,25 @@ export function createTasks({ onChange, onOpen, icon }) {
           save();
         };
       } else if (owner === role) {
+        const start = controls.querySelector('[data-start]');
+        if (start) start.onclick = () => {
+          if (!container.isConnected || !canReport(task,role)) return;
+          row.started = true;
+          save();
+        };
         controls.querySelector('[data-report]').onclick = () => openForm(false);
       }
     }
   }
 
   function editForm(task) {
-    const locked = Boolean(reports[task.id].state);
+    const locked = Boolean(reports[task.id]?.state);
     return `<form class="cr-task-edit">
+      <div class="cr-task-context">${icon('home')} Дом 120 м² · Грозный</div>
       <label>Название<input name="title" value="${esc(task.title)}" maxlength="100" required></label>
       <label>Этап<input name="stage" value="${esc(task.stage)}" maxlength="70" required></label>
-      <label>Исполнитель<select name="owner" ${locked?'disabled':''}>
+      <label>Исполнитель<select name="owner" required ${locked?'disabled':''}>
+        ${task.id==='new'?'<option value="">Выберите исполнителя</option>':''}
         ${people.slice(1).map((person,i)=>`<option value="${i+1}" ${task.owner===i+1?'selected':''}>${person.name} · ${person.job}</option>`).join('')}
       </select></label>
       ${locked ? '<small>По задаче уже есть отчёт. Исполнитель закреплён.</small>' : ''}
@@ -237,17 +291,18 @@ export function createTasks({ onChange, onOpen, icon }) {
         <label>Время<input type="time" name="time" value="${task.time}"></label>
       </div>
       <label>Описание<textarea name="description" rows="3" maxlength="600" placeholder="Что нужно сделать">${esc(task.description)}</textarea></label>
-      <button class="primary" data-crew-save>Сохранить</button>
+      <button class="primary" data-crew-save>${task.id==='new'?'Создать задачу':'Сохранить'}</button>
     </form>`;
   }
 
   function show(root, role, id, editing) {
-    const task = taskFor(role,id);
+    const creating = id === 'new' && canEdit(role) && editing;
+    const task = creating ? {id,title:'',stage:'',description:'',time:'',due:history.state.tab===1 ? selectedDay() : day()} : taskFor(role,id);
     if (!task) return false;
     const edit = editing && canEdit(role);
     root.innerHTML = `<div class="cr-preview cr-task-page">
       <header><button type="button" aria-label="Назад" data-task-back>${icon('back')}</button>
-      <h2>${edit?'Изменить задачу':'Задача'}</h2>
+      <h2>${creating?'Новая задача':edit?'Изменить задачу':'Задача'}</h2>
       ${canEdit(role) && !edit ? '<button data-crew-edit type="button">Изменить</button>' : ''}</header>
       <main>
         ${edit ? editForm(task) : card(task,role,true)}
@@ -255,7 +310,7 @@ export function createTasks({ onChange, onOpen, icon }) {
       </main>
     </div>`;
     const back = () => {
-      if (history.state?.crewDemo && history.state.crewTask === id) history.back();
+      if (history.state?.crewDemo && history.state.crewTask === task.id) history.back();
     };
     root.querySelector('[data-task-back]').onclick = back;
     if (!edit) {
@@ -282,10 +337,18 @@ export function createTasks({ onChange, onOpen, icon }) {
       if (!form.reportValidity()) return;
       const values = settings({
         title:fields.title.value.trim(), stage:fields.stage.value.trim(),
-        owner:reports[id].state ? task.owner : Number(fields.owner.value),
+        owner:reports[id]?.state ? task.owner : Number(fields.owner.value),
         due:fields.due.value, time:fields.time.value, description:fields.description.value.trim()
       });
       if (!values) return;
+      if (creating) {
+        form.querySelector('[data-crew-save]').disabled = true;
+        id = 'task-'+crypto.randomUUID();
+        added.unshift(id);
+        reports[id] = {done:0};
+      } else if (task.owner !== values.owner) {
+        reports[id].started = false;
+      }
       edits[id] = values;
       save(false);
       back();

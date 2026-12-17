@@ -15,7 +15,10 @@ async function check(engine, width) {
     const el = s => frame.locator(s);
     const tap = s => el(s).tap();
     const card = '[data-crew-task="sockets"]';
-    const role = i => tap('[data-cr-role="'+i+'"]');
+    const role = async i => {
+      await tap('[data-switch-role]');
+      await tap('[data-cr-role="'+i+'"]');
+    };
     const detail = '.cr-task-page';
     const back = () => tap('[data-task-back]');
     const browserBack = () => page.evaluate(()=>history.back());
