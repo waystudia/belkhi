@@ -1,22 +1,50 @@
-import {people} from './crew-people.js';
+import {enhanceSelects} from './modern-select.js?v=20261215-crew';
+import {people,avatar} from './crew-people.js';
 
 // The role preview never reads or writes real CRM projects, people or reports.
 const key = 'belkhi-crew-tasks-v1';
-const tasks = [
-  { id: 'screed', title: 'Проверить стяжку', owner: 1, reviewer: 0, due: 'сегодня до 12:00' },
-  { id: 'floor', title: 'Уложить пол', owner: 2, reviewer: 1, due: 'сегодня до 18:00', plan: 60, initial: 30 },
-  { id: 'sockets', title: 'Установить розетки', owner: 3, reviewer: 1, due: 'завтра', tomorrow: true },
-  { id: 'trim', title: 'Установить плинтусы', owner: 2, reviewer: 1, due: 'завтра', tomorrow: true, after: 'floor' },
+const defaults = [
+  { id: 'screed', title: 'Проверить стяжку', stage: 'Черновая отделка', owner: 1, time: '12:00' },
+  { id: 'floor', title: 'Уложить пол', stage: 'Чистовая отделка', owner: 2, time: '18:00', plan: 60, initial: 30 },
+  { id: 'sockets', title: 'Установить розетки', stage: 'Электромонтаж', owner: 3, tomorrow: true },
+  { id: 'trim', title: 'Установить плинтусы', stage: 'Чистовая отделка', owner: 2, tomorrow: true, after: 'floor' },
 ];
-const esc = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+function day(offset = 0) {
+  const d = new Date();
+  d.setDate(d.getDate()+offset);
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+
+function deadline(task) {
+  if (!task.due) return 'Без срока';
+  const date = task.due === day() ? 'сегодня' : task.due === day(1) ? 'завтра'
+    : new Date(task.due+'T12:00').toLocaleDateString('ru-RU',{day:'numeric', month:'short', year:'numeric'});
+  return date + (task.time ? ' до '+task.time : '');
+}
+
+const canEdit = role => role === 0 || role === 1;
+const canView = (role, task) => canEdit(role) || role === task.owner;
+function settings(data) {
+  if (!data || ![1,2,3].includes(data.owner) || typeof data.title !== 'string' || !data.title.trim() ||
+      typeof data.stage !== 'string' || !data.stage.trim() || typeof data.description !== 'string' ||
+      typeof data.due !== 'string' || typeof data.time !== 'string' ||
+      (data.due && (!/^\d{4}-\d{2}-\d{2}$/.test(data.due) || !Number.isFinite(Date.parse(data.due)))) ||
+      (data.time && (!data.due || !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.time)))) return null;
+  const {title,stage,owner,description,due,time} = data;
+  return {title,stage,owner,description,due,time};
+}
+const esc = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"','&quot;');
 const round = value => Math.round(value * 100) / 100;
 const display = value => value.toLocaleString('ru-RU');
 
 function load() {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
-  const reports = {};
-  for (const { id, plan = 1, initial = 0 } of tasks) {
+  const reports = {}, edits = {};
+  for (const { id, plan = 1, initial = 0 } of defaults) {
+    const edit = settings(saved?.edits?.[id]);
+    if (edit) edits[id] = edit;
     const row = saved?.[id];
     reports[id] = row && Number.isFinite(row.done) && row.done >= initial && row.done <= plan &&
       Number.isFinite(row.amount) && row.amount > 0 && row.amount <= plan &&
@@ -25,32 +53,43 @@ function load() {
       typeof row.memo === 'string' && typeof row.reply === 'string'
       ? row : { done: initial };
   }
-  return reports;
+  return {reports,edits};
 }
 
-export function createTasks({ onChange }) {
-  let reports = load();
+export function createTasks({ onChange, onOpen, icon }) {
+  let {reports, edits} = load();
+  function taskList() {
+    return defaults.map(base => {
+      const t = {...base, due:day(base.tomorrow ? 1 : 0), time:base.time || '', description:'', ...edits[base.id]};
+      t.reviewer = t.owner === 1 ? 0 : 1;
+      t.tomorrow = t.due > day();
+      return t;
+    });
+  }
+  const taskFor = (role,id) => taskList().find(t=>t.id===id && canView(role,t));
   let temporary = false;
   const waiting = (task, role) => task.reviewer === role && reports[task.id].state === 'sent';
-  const pending = role => tasks.filter(task => waiting(task, role)).length;
+  const pending = role => taskList().filter(task => waiting(task, role)).length;
   function reset() {
     try { localStorage.removeItem(key); } catch {}
-    reports = Object.fromEntries(tasks.map(task => [task.id, { done: task.initial || 0 }]));
+    edits = {};
+    reports = Object.fromEntries(defaults.map(task => [task.id, { done: task.initial || 0 }]));
     temporary = false;
   }
-  function save() {
+  function save(redraw = true) {
     try {
-      localStorage.setItem(key, JSON.stringify(reports));
+      localStorage.setItem(key, JSON.stringify({...reports,edits}));
       temporary = false;
     } catch { temporary = true; }
-    onChange();
+    if (redraw) onChange();
   }
 
-  function card(task, role) {
-    const { id, title, owner, reviewer, due, plan } = task;
+  function card(task, role, full = false) {
+    const { id, title, owner, reviewer, plan, stage, description } = task;
     const { done, state, memo, amount, reply } = reports[id];
     const complete = done === (plan || 1);
-    const blocked = task.after && reports[task.after].done < 60;
+    const prerequisite = taskList().find(t=>t.id===task.after);
+    const blocked = prerequisite && reports[prerequisite.id].done < prerequisite.plan;
     const status = complete ? 'Принято' : state === 'sent' ? 'На проверке' :
       state === 'back' ? 'Доработка' : task.tomorrow ? 'По плану' : 'В работе';
     const tone = complete ? 'done' : ['sent', 'back'].includes(state) ? 'review' :
@@ -74,10 +113,21 @@ export function createTasks({ onChange }) {
       actions = `<button type="button" data-report>${state === 'back' ? 'Исправить отчёт' : 'Сдать работу ' + people[reviewer].to}</button>`;
     }
     return `<section class="crew-task" data-crew-task="${id}">
-      <div class="crew-task-line"><h3>${title}</h3><span class="crew-status ${tone}">${status}</span></div>
-      <p>${owner === role && id === 'floor' ? 'Чистовая отделка' : people[owner].name} · ${due}</p>
-      ${blocked ? '<small>После укладки пола</small>' : ''}
-      ${id === 'screed' ? '<small>Поставил Заур Ахмадов</small>' : ''}
+      <div class="crew-task-line">
+        <h3>${full ? esc(title) : `<button class="cr-task-open" type="button">${esc(title)}</button>`}</h3>
+        <span class="crew-status ${tone}">${status}</span>${full ? '' : icon('arrow')}
+      </div>
+      ${full ? `<p class="cr-task-project">${icon('home')} Дом 120 м² · Грозный</p>
+        <dl class="cr-task-info">
+          <div><dt>Этап</dt><dd>${esc(stage)}</dd></div>
+          <div><dt>Срок</dt><dd>${deadline(task)}</dd></div>
+          <div><dt>Исполнитель</dt><dd>${avatar(owner)}${people[owner].name}${role===owner?' · Вы':''}</dd></div>
+          <div><dt>Проверяет</dt><dd>${avatar(reviewer)}${people[reviewer].name}</dd></div>
+        </dl>
+        ${description ? `<div class="cr-task-description">${esc(description)}</div>` : ''}`
+        : `<p>${owner === role ? esc(stage) : people[owner].name} · ${deadline(task)}</p>`}
+      ${blocked ? '<small>После задачи «'+esc(prerequisite.title)+'»</small>' : ''}
+      ${id === 'screed' && !full ? '<small>Поставил Заур Ахмадов</small>' : ''}
       ${plan ? `<div class="crew-task-line"><span>Принято ${display(done)} из ${plan} м²</span>
         <b>${Math.floor(done / plan * 100)}%</b></div>
         <progress aria-label="Принято, м²" max="${plan}" value="${done}"></progress>` : ''}
@@ -91,8 +141,8 @@ export function createTasks({ onChange }) {
     const group = (title, items) => items.length
       ? `<h2 class="crew-task-heading">${title}</h2>` + items.map(t => card(t, role)).join('')
       : '';
-    const visible = tasks.filter(t => (role < 2 || t.owner === role) &&
-      (tab !== 1 || !t.tomorrow || waiting(t, role)));
+    const visible = taskList().filter(t => canView(role,t) &&
+      (tab !== 1 || t.due === day() || waiting(t, role)));
     const others = visible.filter(t => t.owner !== role && !waiting(t, role));
     let html = tab === 1 || tab === 2 ? '<h2 class="crew-task-heading">Дом 120 м² · Грозный</h2>' : '';
     if (temporary) html += '<p role="status">Браузер не смог сохранить отчёт. Он виден до перезагрузки.</p>';
@@ -107,9 +157,12 @@ export function createTasks({ onChange }) {
 
   function bind(root, role) {
     for (const container of root.querySelectorAll('[data-crew-task]')) {
-      const task = tasks.find(t => t.id === container.dataset.crewTask);
+      const task = taskFor(role,container.dataset.crewTask);
+      if (!task) continue;
+      const opener = container.querySelector('.cr-task-open');
+      if (opener) opener.onclick = () => onOpen(task.id);
       const controls = container.querySelector('.crew-controls');
-      if (!controls || !task) continue;
+      if (!controls) continue;
       const { id, owner, reviewer, plan } = task;
       const row = reports[id];
       function openForm(revise) {
@@ -170,5 +223,75 @@ export function createTasks({ onChange }) {
     }
   }
 
-  return { render, bind, pending, reset };
+  function editForm(task) {
+    const locked = Boolean(reports[task.id].state);
+    return `<form class="cr-task-edit">
+      <label>Название<input name="title" value="${esc(task.title)}" maxlength="100" required></label>
+      <label>Этап<input name="stage" value="${esc(task.stage)}" maxlength="70" required></label>
+      <label>Исполнитель<select name="owner" ${locked?'disabled':''}>
+        ${people.slice(1).map((person,i)=>`<option value="${i+1}" ${task.owner===i+1?'selected':''}>${person.name} · ${person.job}</option>`).join('')}
+      </select></label>
+      ${locked ? '<small>По задаче уже есть отчёт. Исполнитель закреплён.</small>' : ''}
+      <div class="cr-task-date">
+        <label>Срок<input type="date" name="due" max="9999-12-31" value="${task.due}"></label>
+        <label>Время<input type="time" name="time" value="${task.time}"></label>
+      </div>
+      <label>Описание<textarea name="description" rows="3" maxlength="600" placeholder="Что нужно сделать">${esc(task.description)}</textarea></label>
+      <button class="primary" data-crew-save>Сохранить</button>
+    </form>`;
+  }
+
+  function show(root, role, id, editing) {
+    const task = taskFor(role,id);
+    if (!task) return false;
+    const edit = editing && canEdit(role);
+    root.innerHTML = `<div class="cr-preview cr-task-page">
+      <header><button type="button" aria-label="Назад" data-task-back>${icon('back')}</button>
+      <h2>${edit?'Изменить задачу':'Задача'}</h2>
+      ${canEdit(role) && !edit ? '<button data-crew-edit type="button">Изменить</button>' : ''}</header>
+      <main>
+        ${edit ? editForm(task) : card(task,role,true)}
+        <p class="cr-task-note" role="status">${temporary?'Изменения видны до перезагрузки.':'Демо · '+people[role].name+' · '+people[role].role}</p>
+      </main>
+    </div>`;
+    const back = () => {
+      if (history.state?.crewDemo && history.state.crewTask === id) history.back();
+    };
+    root.querySelector('[data-task-back]').onclick = back;
+    if (!edit) {
+      const change = root.querySelector('[data-crew-edit]');
+      if (change) change.onclick = () => onOpen(id,true);
+      bind(root,role);
+      return true;
+    }
+    const form = root.querySelector('.cr-task-edit');
+    enhanceSelects(form);
+    const fields = form.elements;
+    fields.due.onchange = () => {if (!fields.due.value) fields.time.value = ''};
+    form.oninput = () => {
+      for (const field of [fields.title,fields.stage,fields.due]) field.setCustomValidity('');
+    };
+    form.onsubmit = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!form.isConnected || !canEdit(role)) return;
+      for (const field of [fields.title,fields.stage]) {
+        if (!field.value.trim()) field.setCustomValidity('Заполните поле.');
+      }
+      if (fields.time.value && !fields.due.value) fields.due.setCustomValidity('Выберите дату или уберите время.');
+      if (!form.reportValidity()) return;
+      const values = settings({
+        title:fields.title.value.trim(), stage:fields.stage.value.trim(),
+        owner:reports[id].state ? task.owner : Number(fields.owner.value),
+        due:fields.due.value, time:fields.time.value, description:fields.description.value.trim()
+      });
+      if (!values) return;
+      edits[id] = values;
+      save(false);
+      back();
+    };
+    return true;
+  }
+
+  return { render, bind, pending, reset, show };
 }

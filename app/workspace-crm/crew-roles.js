@@ -1,5 +1,5 @@
 import {createContacts} from './crew-contacts.js';
-import {createTasks} from './crew-tasks.js';
+import {createTasks} from './crew-tasks.js?v=20261217-edit';
 
 import {people,avatar} from './crew-people.js';
 
@@ -7,7 +7,15 @@ import {people,avatar} from './crew-people.js';
 // identity, the regular CRM snapshot, or the server permissions for a preview.
 export function createCrewPreview({root, nav, icon, restoreCRM}) {
   let role = 0, tab = 0;
-  const tasks = createTasks({onChange: draw});
+  const tasks = createTasks({
+    icon, onChange: draw,
+    onOpen(id, editing = false) {
+      const current = {...history.state, scroll:scrollY, focusTask:id};
+      history.replaceState(current,'');
+      history.pushState({...current, crewTask:id, editing, scroll:0},'');
+      restore();
+    }
+  });
   const contacts = createContacts({
     onChange: refreshContacts,
     onOpen(peer, kind) {
@@ -69,7 +77,7 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
   }
 
   function refreshContacts() {
-    if (!root.querySelector('.cr-preview')) return;
+    if (!root.querySelector('.cr-picker')) return;
     indicators();
     root.querySelectorAll('[data-cr-person]').forEach(el => {
       el.innerHTML = contacts.buttons(role, Number(el.dataset.crPerson));
@@ -80,13 +88,15 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
   function select(nextRole, nextTab) {
     role = nextRole;
     tab = nextTab;
-    history.replaceState({...history.state, role, tab, scroll: 0}, '');
+    history.replaceState({...history.state, role, tab, scroll: 0, focusTask:null}, '');
     draw();
     window.scrollTo(0,0);
   }
 
   function draw() {
     document.body.dataset.section = 'crew-preview';
+    const {crewTask,editing} = history.state || {};
+    if (crewTask && tasks.show(root,role,crewTask,editing)) return;
     root.innerHTML = `<div class="crm-shell cr-preview">
       <header class="crm-heading"><h1>Работы</h1><button data-exit-crew>${icon('back')} К моим работам</button></header>
       <nav class="crm-nav" aria-label="Разделы CRM">
@@ -117,7 +127,7 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
       }
     };
     root.querySelector('[data-cr-reset]').onclick = () => {
-      if (!confirm('Удалить переписку и сбросить отчёты в демо ролей? Данные обычной CRM сохранятся.')) return;
+      if (!confirm('Удалить переписку и сбросить задачи и отчёты в демо ролей? Данные обычной CRM сохранятся.')) return;
       tasks.reset();
       contacts.destroy({reset:true});
       select(0,0);
@@ -126,10 +136,10 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
     contacts.bind(root,role);
   }
 
-  function enter(fromCRM) {
-    const state = {crewDemo:true, crewOrigin:fromCRM, role:0, tab:0, scroll:0};
-    if (fromCRM) history.pushState(state, '', '#crew-demo');
-    else history.replaceState(state, '', '#crew-demo');
+  function enter() {
+    // Even a direct preview needs its own entry. WebKit may otherwise restore
+    // the frame's initial URL instead of the task list after a page reload.
+    history.pushState({crewDemo:true, crewOrigin:true, role:0, tab:0, scroll:0}, '', '#crew-demo');
     restore();
   }
 
@@ -142,12 +152,16 @@ export function createCrewPreview({root, nav, icon, restoreCRM}) {
     }
     const contact = s.contact;
     if (visible && !contact) contacts.destroy();
-    if (!visible || s.role !== role || s.tab !== tab) {
+    if (s.crewTask || visible?.matches('.cr-task-page') || !visible || s.role !== role || s.tab !== tab) {
       role = Number.isInteger(s.role) && people[s.role] ? s.role : 0;
       tab = Number.isInteger(s.tab) && nav[s.tab] ? s.tab : 0;
       draw();
     } else refreshContacts();
     window.scrollTo(0,s.scroll || 0);
+    if (s.focusTask && !s.editing) {
+      const selector = s.crewTask ? '[data-crew-edit]' : '[data-crew-task="'+CSS.escape(s.focusTask)+'"] .cr-task-open';
+      root.querySelector(selector)?.focus({preventScroll:true});
+    }
     if (contact) contacts.open(role,contact.peer,contact.kind);
     return true;
   }

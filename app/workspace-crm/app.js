@@ -1,4 +1,4 @@
-import {createCrewPreview} from "./crew-roles.js";
+import {createCrewPreview} from "./crew-roles.js?v=20261217-edit";
 import {demoRequests,storeDemo} from "../demo-specialties.js";
 import {drawWorkMap,releaseMap} from './work-map.js';
 import './plan-picker.js';
@@ -1710,7 +1710,7 @@ document.addEventListener("click", (event) => {
   if (!button) return;
   if (crewPreview && button.hasAttribute("data-show-crew")) {
     remember(button);
-    crewPreview.enter(true);
+    crewPreview.enter();
     return;
   }
   if (button.hasAttribute("data-close-panel")) {
@@ -3089,7 +3089,7 @@ const teamTarget=url.searchParams.get("team");
 if(teamTarget && project(teamTarget) && !history.state?.crm){
   history.replaceState({crm:{view:"team",teamMode:"projects",projectFilter:teamTarget,scope}},"",location.href);
 }
-if (crewPreview && url.searchParams.get("crew")==="open" && !history.state && !location.hash) crewPreview.enter(false);
+if (crewPreview && url.searchParams.get("crew")==="open" && !history.state && !location.hash) crewPreview.enter();
 else restore();
 if(history.state?.noticeEntry && url.searchParams.has("member")){
   requestAnimationFrame(()=>detail.querySelector(".role-confirmed")?.scrollIntoView({block:"center"}));

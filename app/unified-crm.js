@@ -2,9 +2,11 @@ import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
 export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
   const scope = accountKey("workspace");
-  screen.innerHTML =
-    '<iframe id="crm-workspace" title="Работы — объекты, задачи, команда и документы"></iframe>';
-  const frame = screen.querySelector("iframe");
+  // Mount with the final URL so WebKit cannot restore an empty frame on Back.
+  const frame = document.createElement("iframe");
+  frame.id = "crm-workspace";
+  frame.name = "crm-workspace";
+  frame.title = "Работы — объекты, задачи, команда и документы";
   const params=new URLSearchParams(location.hash.split("?")[1]);
   const notice=params.get("notice");
   const selected=params.get("project");
@@ -109,7 +111,7 @@ export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs,
     }
   };
   window.addEventListener("message", receive);
-  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261217-roles";
+  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261217-edit";
   if(crewDemo)source+="&crew="+(params.get("crew")==="1" && !entry ? "open" : "available");
   if(jobs.some(job=>job.agreement && job.agreement===params.get("agreement")))source+="&agreement="+encodeURIComponent(params.get("agreement"));
   const teamProject=params.get("team");
@@ -121,6 +123,7 @@ export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs,
     source+="&notice=1"+(task?"#task="+encodeURIComponent(id+"/"+task):"#project="+encodeURIComponent(id)+"?tab="+tab);
   }
   frame.src=source;
+  screen.replaceChildren(frame);
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);
