@@ -51,6 +51,24 @@ async function test(engine, width) {
     const card = '[data-crew-task^="task-"]';
     await el(card).waitFor();
     await role(2);
+    const trim = '[data-crew-task="trim"]';
+    const floor = '[data-crew-task="floor"]';
+    await tab(1);
+    assert.equal(await el(trim+' [data-report]').innerText(),'Сдать досрочно');
+    await tab(0);
+    assert.match(await el(floor).innerText(),/30 из 60/);
+    await el(trim).evaluate(node=>node.scrollIntoView({block:'center'}));
+    await shot('trim');
+    await tap(trim+' [data-report]');
+    await tap(trim+' form button:first-of-type');
+    assert.match(await el(trim).innerText(),/Сдано досрочно/);
+    assert.equal(await el(trim+' [data-report]').count(),0);
+    await role(1);
+    await tap(trim+' [data-accept]');
+    await role(2);
+    assert.match(await el(trim).innerText(),/Принято/);
+    assert.match(await el(floor).innerText(),/30 из 60/);
+    assert.equal(await el(trim+' [data-report]').count(),0);
     for(let i=0;i<5;i++){
       await tab(i);
       assert.equal(await el(card+', [data-new-crew-task], [data-cr-reset], [data-accept], [data-revise], [data-crew-edit]').count(),0);

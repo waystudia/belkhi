@@ -88,7 +88,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
     if (redraw) onChange();
   }
 
-  function blockedBy(task) {
+  function unfinishedPredecessor(task) {
     if (!task.after) return null;
     const previous = taskList().find(t=>t.id===task.after);
     return previous && reports[previous.id].done < previous.plan ? previous : null;
@@ -96,7 +96,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
 
   function canReport(task, role) {
     const row = reports[task.id];
-    return role === task.owner && row.state !== 'sent' && row.done < (task.plan || 1) && !blockedBy(task);
+    return role === task.owner && row.state !== 'sent' && row.done < (task.plan || 1);
   }
 
   // Demo dates are relative until work starts. Keep the agreed deadline afterwards.
@@ -108,7 +108,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
     const { id, title, owner, reviewer, plan, stage, description } = task;
     const { done, state, memo, amount, reply } = reports[id];
     const complete = done === (plan || 1);
-    const blocked = blockedBy(task);
+    const previous = unfinishedPredecessor(task);
     const planned = !reports[id].started && !done && (task.tomorrow || added.includes(id) || Boolean(edits[id]));
     const status = complete ? 'Принято' : state === 'sent' ? 'На проверке' :
       state === 'back' ? 'Доработка' : planned ? 'По плану' : 'В работе';
@@ -150,7 +150,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
         </dl>
         ${description ? `<div class="cr-task-description">${esc(description)}</div>` : ''}`
         : `<p>${owner === role ? esc(stage) : people[owner].name} · ${deadline(task)}</p>`}
-      ${blocked ? '<small>'+(canView(role,blocked) ? 'После задачи «'+esc(blocked.title)+'»' : 'После завершения предыдущего этапа')+'</small>' : ''}
+      ${previous ? '<small>'+(canView(role,previous) ? 'По плану после «'+esc(previous.title)+'»' : 'По плану после предыдущего этапа')+'</small>' : ''}
       ${id === 'screed' && !full ? '<small>Поставил Заур Ахмадов</small>' : ''}
       ${plan ? `<div class="crew-task-line"><span>Принято ${display(done)} из ${plan} м²</span>
         <b>${Math.floor(done / plan * 100)}%</b></div>

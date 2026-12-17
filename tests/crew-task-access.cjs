@@ -117,7 +117,7 @@ async function check(engine, width) {
     await role(3);
     await tap('[data-crew-task=trim] h3');
     assert.match(await el(detail).innerText(),/Плинтусы "А"/);
-    assert.equal(await el('[data-report]').count(),0,'prerequisite has not been met');
+    assert.equal(await el('[data-report]').innerText(),'Сдать досрочно');
     assert.deepEqual(errors,[]);
     console.log(engine,width,'PASS');
   } finally {await browser.close()}

@@ -1,5 +1,5 @@
 import {createContacts} from './crew-contacts.js';
-import {createTasks} from './crew-tasks.js?v=20261217-early';
+import {createTasks} from './crew-tasks.js?v=20261217-trim';
 
 import {people,avatar} from './crew-people.js';
 
