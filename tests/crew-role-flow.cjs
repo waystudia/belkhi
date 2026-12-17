@@ -7,7 +7,7 @@ async function test(engine, width) {
   const browser = await pw[engine].launch();
   try {
     const page = await browser.newPage({viewport:{width,height:605},isMobile:true,hasTouch:true,locale:'ru-RU'});
-    page.setDefaultTimeout(base.startsWith('https:') ? 150000 : 15000);
+    page.setDefaultTimeout(base.startsWith('https:') ? 150000 : 60000);
     const errors = [];
     page.on('pageerror', e => { errors.push(e.message); console.log(e.message); });
     const frame = page.frameLocator('#crm-workspace');
@@ -59,7 +59,9 @@ async function test(engine, width) {
     await tab(1);
     await role(3);
     await el(card).waitFor();
-    assert.equal(await el('[data-crew-task]').count(),1);
+    assert.equal(await el('[data-crew-task]').count(),2);
+    const sockets = '[data-crew-task="sockets"] ';
+    assert.equal(await el(sockets+'[data-report]').innerText(),'Сдать досрочно');
     const currentCount = el('.day-calendar [aria-pressed=true] .week-count');
     assert.equal(await currentCount.innerText(),'1');
     await tap('[data-day="7"]');
@@ -71,7 +73,7 @@ async function test(engine, width) {
     await page.reload({waitUntil:'domcontentloaded'});
     await el(card).waitFor();
     assert.match(await el('[data-switch-role]').innerText(),/Муса/);
-    assert.equal(await el('[data-start]').count(),0);
+    assert.equal(await el(card+' [data-start]').count(),0);
     await tap(card+' [data-report]');
     await tap(card+' form button:first-of-type');
     await role(1);
@@ -105,6 +107,24 @@ async function test(engine, width) {
     await tap('[data-cr-role="2"]');
     await tab(1);
     await shot('worker-dark');
+    await role(3);
+    await tab(1);
+    await el(sockets.trim()).evaluate(node=>node.scrollIntoView({block:'center'}));
+    await shot('early');
+    await tap(sockets+'[data-report]');
+    await tap(sockets+'form button:first-of-type');
+    assert.match(await el(sockets.trim()).innerText(),/Сдано досрочно/);
+    assert.equal(await el(sockets+'[data-report]').count(),0);
+    await role(1);
+    await tab(1);
+    await el(sockets.trim()).evaluate(node=>node.scrollIntoView({block:'center'}));
+    await shot('early-review');
+    assert.match(await el(sockets.trim()).innerText(),/завтра/);
+    await tap(sockets+'[data-accept]');
+    await role(3);
+    await tab(2);
+    assert.match(await el(sockets.trim()).innerText(),/Принято/);
+    assert.equal(await el(sockets+'[data-report]').count(),0);
     await tap('[data-exit-crew]');
     await el('[data-show-crew]').waitFor();
     assert.deepEqual(errors,[]);

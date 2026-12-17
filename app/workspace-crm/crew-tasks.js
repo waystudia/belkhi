@@ -99,6 +99,11 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
     return role === task.owner && row.state !== 'sent' && row.done < (task.plan || 1) && !blockedBy(task);
   }
 
+  // Demo dates are relative until work starts. Keep the agreed deadline afterwards.
+  function pinDeadline(task) {
+    if (!edits[task.id]) edits[task.id] = settings(task);
+  }
+
   function card(task, role, full = false) {
     const { id, title, owner, reviewer, plan, stage, description } = task;
     const { done, state, memo, amount, reply } = reports[id];
@@ -120,13 +125,14 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
     } else if (state === 'ok') {
       message = first + ' принял' + (plan ? ' ещё' + quantity : ' работу');
     }
+    if (message && state !== 'back' && reports[id].early) message += '<br>Сдано досрочно';
     let actions = '';
     if (waiting(task, role)) {
       actions = `<button type="button" data-accept>Принять${quantity || ' работу'}</button>
         <button type="button" class="crew-alt" data-revise>Вернуть с замечанием</button>`;
     } else if (canReport(task,role)) {
       const start = planned && !state;
-      const submit = state === 'back' ? 'Исправить отчёт' : start && !full ? 'Сдать работу' : 'Сдать работу ' + people[reviewer].to;
+      const submit = state === 'back' ? 'Исправить отчёт' : task.tomorrow ? 'Сдать досрочно' : start && !full ? 'Сдать работу' : 'Сдать работу ' + people[reviewer].to;
       actions = `${start ? '<button type="button" data-start>Взять в работу</button>' : ''}
         <button type="button" data-report class="${start ? 'crew-alt' : ''}">${submit}</button>`;
     }
@@ -160,6 +166,8 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
       ? `<h2 class="crew-task-heading">${title}</h2>` + items.map(t => card(t, role)).join('')
       : '';
     const allowed = taskList().filter(t => canView(role,t));
+    const todayView = tab === 1 && selectedDay() === day();
+    const future = todayView ? allowed.filter(t => t.due > day()).sort((a,b) => a.due.localeCompare(b.due)) : [];
     const visible = allowed.filter(t => tab !== 1 || t.due === selectedDay());
     const others = visible.filter(t => t.owner !== role && !waiting(t, role));
     let html = tab === 1 || tab === 2 ? '<h2 class="crew-task-heading">Дом 120 м² · Грозный</h2>' : '';
@@ -169,11 +177,13 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
     </section></section>`;
     if (canEdit(role) && tab !== 3) html += `<button class="primary cr-create" data-new-crew-task>${icon('plus')} Добавить задачу</button>`;
     if (temporary) html += '<p role="status">Браузер не смог сохранить отчёт. Он виден до перезагрузки.</p>';
-    html += group('Ждёт вашей проверки', visible.filter(t => waiting(t, role)));
+    html += group('Ждёт вашей проверки', [...visible,...future].filter(t => waiting(t, role)));
     if (tab !== 3 && role !== 0) {
       html += group(tab === 1 ? 'Мой план на день' : 'Мои задачи', visible.filter(t => t.owner === role));
       if (!visible.length && tab !== 1) html += '<section class="crew-task">У вас пока нет задач</section>';
     }
+    html += group('Можно сдать досрочно', future.filter(t => canReport(t,role)));
+    html += group('На проверке', future.filter(t => t.owner === role && reports[t.id].state === 'sent'));
     return html + group(role === 0 ? (tab === 3 ? 'Контроль по объекту' : 'Задачи на объекте')
       : (tab === 3 ? 'Задачи бригады' : 'Моя бригада'), others);
   }
@@ -249,7 +259,8 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
             if (!canReport(task,role)) return;
             const amount = plan ? round(form.elements.qty.valueAsNumber) : 1;
             if (!Number.isFinite(amount) || amount <= 0 || amount > max) return;
-            Object.assign(row, { amount, memo: form.elements.memo.value.trim(), reply: '', state: 'sent' });
+            pinDeadline(task);
+            Object.assign(row, { amount, early: task.due > day(), memo: form.elements.memo.value.trim(), reply: '', state: 'sent' });
           }
           save();
         };
@@ -267,6 +278,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
         const start = controls.querySelector('[data-start]');
         if (start) start.onclick = () => {
           if (!container.isConnected || !canReport(task,role)) return;
+          pinDeadline(task);
           row.started = true;
           save();
         };
