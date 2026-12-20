@@ -44,7 +44,7 @@ function selectedOffer(t,esc) {
    </dl>
   </section>`;
 }
-const eventKinds={
+export const eventKinds={
  payment:'Оплата записана',document:'Документ добавлен',receipt:'Получение документа подтверждено',
  published:'Тендер опубликован',bid:'Получен отклик',bid_changed:'Отклик обновлён',
  selected:'Исполнитель выбран',assign:'Назначен исполнитель задачи',create:'Создана задача',foreman:'Изменено назначение бригадира',
@@ -54,7 +54,7 @@ const eventKinds={
  estimate_review:'Смета передана на согласование',estimate_changes:'Запрошены изменения сметы',
  estimate_approved:'Смета согласована',extra:'Запрошена доплата'
 };
-const eventActors={customer:'Заказчик',specialist:'Специалист',winner:'Исполнитель',foreman:'Бригадир',member:'Участник команды'};
+export const eventActors={customer:'Заказчик',specialist:'Специалист',winner:'Исполнитель',foreman:'Бригадир',member:'Участник команды'};
 const expenseKinds={materials:'Материалы',delivery:'Доставка',other:'Прочие расходы',extra:'Доплата'};
 const expenseStates={recorded:'Учтено',pending:'На согласовании',approved:'Согласовано',rejected:'Отклонено'};
 function projectProgress(d,esc) {

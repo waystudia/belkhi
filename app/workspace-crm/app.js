@@ -454,6 +454,7 @@ function projectsView() {
         .includes(query.toLocaleLowerCase("ru")),
   );
   return `<div class="objects-layout"><section class="object-list" aria-label="Объекты">
+    ${new URLSearchParams(location.search).has('example') && !projectFilter && 'фундамент дома 120 м² грозный'.includes(query.toLocaleLowerCase('ru'))?'<button class="secondary" data-saved-example>Фундамент дома 120 м² · Смотреть пример</button>':''}
     <div class="object-table-head"><span>Объект</span><span>Этап</span><span>Ответственный</span><span>Прогресс</span><span>Срок</span></div>
     ${
       items
@@ -1736,6 +1737,7 @@ document.addEventListener("click", (event) => {
   if (event.target.id === "plan-date") {try {event.target.showPicker?.();} catch {} return;}
   const button = event.target.closest("button");
   if (!button) return;
+  if(button.hasAttribute('data-saved-example')){parent.postMessage({type:'saved-example'},location.origin);return;}
   if (crewPreview && button.hasAttribute("data-show-crew")) {
     remember(button);
     crewPreview.choose(nav.findIndex(([key]) => key === view));

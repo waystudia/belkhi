@@ -7,10 +7,11 @@ import {initializeNotifications,syncNotificationBadge,renderNotifications} from 
 import {renderTeamJoin} from './team-join.js';
 import {afterTeamAuth,forgetTeamJoin} from './team-join-intent.js';
 import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profile-cloud.js';
-import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261220-deal';
+import {sampleCustomer,sampleWorkers,samplePeople,exampleHTML} from './example.js';
+import {eventKinds,eventActors,adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261221-sample';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261220-deal';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261221-sample';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch,resumeExamples} from './portfolio.js?v=20261216-jobs';
 import {estimateRequest,agreementJobs,bidPlan,approvedPlan} from './estimate-data.js?v=20261220-tender';
@@ -77,12 +78,16 @@ function ownsTender(t){
   return !t.demo&&!t.owner&&!t.parentId&&(Boolean(currentAuth())||!t.localDemo);
 }
 function bidCount(t){return t.cloud&&!ownsTender(t)?'Только заказчику':bids(t).length;}
+function currentSample(){
+  if(!currentAuth()&&demoMode())return samplePeople.find(p=>viewerId().split(':')[1]===p.id);
+}
 function demoSelector(){
   if(currentAuth()||!demoMode())return '';
   return '<label class="demo-persona">Тестовый пользователь<select id="demo-persona" aria-label="Тестовый пользователь">'+
     '<option value="local" '+(!accountStorage.getItem('belkhi-demo-specialist')&&activeProfile()==='worker'?'selected':'')+'>Мой профиль специалиста</option>'+
-    '<optgroup label="Заказчики">'+demoCustomers.map(p=>'<option value="customer:'+p.id+'" '+(viewerId()==='demo-customer:'+p.id?'selected':'')+'>'+esc(p.name)+' · '+esc(p.city)+'</option>').join('')+'</optgroup>'+
-    '<optgroup label="Специалисты">'+[...demoSpecialists,...directoryWorkers].map(p=>'<option value="worker:'+p.id+'" '+(viewerId()==='demo-worker:'+p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</optgroup></select></label>';
+    '<optgroup label="Заказчики">'+[sampleCustomer,...demoCustomers].map(p=>'<option value="customer:'+p.id+'" '+(viewerId()==='demo-customer:'+p.id?'selected':'')+'>'+esc(p.name)+' · '+esc(p.city)+'</option>').join('')+'</optgroup>'+
+    '<optgroup label="Специалисты">'+[...sampleWorkers,...demoSpecialists,...directoryWorkers].map(p=>'<option value="worker:'+p.id+'" '+(viewerId()==='demo-worker:'+p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</optgroup></select></label>'+
+    (currentSample()&&route().page!=='example'?link('example/'+currentSample().id,'Фундамент дома 120 м² · Смотреть пример','btn secondary'):'');
 }
 function bids(t) {
   if(t.cloud)return t.bids||[];
@@ -147,7 +152,7 @@ function projectCrew(t,p){
   return '<h3>Работники на объекте</h3><form id="staff-form"><div class="chips">'+team.map(m=>'<label><input type="checkbox" name="member" value="'+m.id+'" '+((t.staff||[]).includes(m.id)?'checked':'')+'> '+esc(m.name)+' · '+esc(m.job)+'</label>').join('')+'</div>'+(team.length?'<button class="wide secondary">Сохранить состав</button>':'<p>Добавьте первого работника в команду.</p>')+'</form>'+link('crew','Моя команда','back');
 }
 function customerDetails(){
-  const fixture=!currentAuth()&&demoMode()?demoCustomers.find(p=>p.id===(accountStorage.getItem('belkhi-demo-customer')||'maria')):null;
+  const fixture=!currentAuth()&&demoMode()?[sampleCustomer,...demoCustomers].find(p=>p.id===(accountStorage.getItem('belkhi-demo-customer')||'maria')):null;
   const p=fixture||JSON.parse(accountStorage.getItem('belkhi-customer-profile')||'null') || {name: currentAuth()?.user?.user_metadata?.display_name};
   const username=currentIdentity()?.username;
   return {p,username,savedHandle:username||accountStorage.getItem('belkhi-public-handle/customer')};
@@ -351,7 +356,7 @@ function portfolioOwner(){
 }
 function myProfile(){
   if(!currentAuth()&&demoMode()&&activeProfile()==='customer')return null;
-  const fixture=!currentAuth()&&demoMode()?[...demoSpecialists,...directoryWorkers].find(p=>p.id===accountStorage.getItem('belkhi-demo-specialist')):null;
+  const fixture=!currentAuth()&&demoMode()?[...sampleWorkers,...demoSpecialists,...directoryWorkers].find(p=>p.id===accountStorage.getItem('belkhi-demo-specialist')):null;
   const p=fixture||JSON.parse(accountStorage.getItem(profileKey)||'null');
   return p && {...p,id:currentAuth()?.user.id||p.id,type:workerType(p.type),handle:currentIdentity()?.username||p.handle,teamSize:teamMembers(p).length+1};
 }
@@ -855,7 +860,7 @@ async function workerScreen(page,id,params,seq){
       if (currentAuth()?.user?.id !== accountId) throw Error('Аккаунт изменился. Откройте «Работы» снова.');
       return result;
     };
-    mountUnifiedCRM(screen,{crewDemo:!accountId && demoMode(),noticeProject:!accountId && demoMode() && params.has('notice') ? 'crm-demo-'+p.id : '',teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
+    mountUnifiedCRM(screen,{exampleId:currentSample()?.id,crewDemo:!accountId && demoMode(),noticeProject:!accountId && demoMode() && params.has('notice') ? 'crm-demo-'+p.id : '',teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
       onSpecialty:({membership,skill})=>managerAction(teamInvitations.find(i=>i.id===membership)?.tender_id,async()=>{
         const api=await import('./project-team-cloud.js?v=20261216-inbox-picker');
         return api.specialties({mid:membership,skill_name:skill});
@@ -1169,6 +1174,16 @@ async function render(){
     if(auth && page==='login'){location.replace('#'+accountDestination());return}
     if(auth && !isAccountPage && accountDestination()==='start'){location.replace('#start');return}
     if(isAccountPage){accountScreen(page,accountUI,authError);return}
+    if(page==='example'){
+      if(auth||!samplePeople.some(p=>p.id===id)){location.replace('#market');return}
+      const response=await fetch('example/foundation.json');
+      if(!response.ok)throw new Error('Не удалось загрузить пример объекта');
+      const data=await response.json();
+      if(seq!==generation)return;
+      selectPersona(id===sampleCustomer.id?'customer':'worker',id);
+      show(null,'Объекты · Демо',demoSelector()+exampleHTML(data,id,{esc,money,eventKinds,eventActors}),'market');
+      return;
+    }
     if(!seeded)seeded=seed(records).catch(()=>{seeded=null});
     if(['market','apply','list','offers','profile','project','sent','works','crm','customer'].includes(page))await seeded;
     if(auth&&['market','apply','list','offers','profile','project','sent','works','crm','customer'].includes(page))await syncTenders(records);
@@ -1260,13 +1275,17 @@ async function render(){
 document.addEventListener('change',async event=>{
   if(event.target.id!=='demo-persona'||currentAuth()||!demoMode())return;
   const [role,id]=event.target.value.split(':');
+  if(samplePeople.some(p=>p.id===id)){location.hash='example/'+id;return}
+  selectPersona(role,id);
+  if(['market','recruiting'].includes(route().page))await render();else location.hash=role==='customer'?'list':'worker';
+});
+function selectPersona(role,id){
   if(role==='customer'){
     accountStorage.setItem('belkhi-demo-role','customer');accountStorage.setItem('belkhi-demo-customer',id);
   }else{
     accountStorage.setItem('belkhi-demo-role','worker');accountStorage.setItem('belkhi-demo-specialist',id||'');
   }
-  if(['market','recruiting'].includes(route().page))await render();else location.hash=role==='customer'?'list':'worker';
-});
+}
 document.addEventListener('click',async e=>{
   const a=e.target.closest('a,button');if(!a)return;
   if(a.dataset.demoRole&&!currentAuth()&&demoMode()){accountStorage.setItem('belkhi-demo-role',a.dataset.demoRole==='customer'?'customer':'worker');location.hash=activeProfile();return;}

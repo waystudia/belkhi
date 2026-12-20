@@ -1,7 +1,7 @@
 import {installFilesBridge} from "./deal-files.js";
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
-export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
+export function mountUnifiedCRM(screen, { exampleId, crewDemo = false, noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
   const scope = accountKey("workspace");
   // Mount with the final URL so WebKit cannot restore an empty frame on Back.
   const frame = document.createElement("iframe");
@@ -25,6 +25,7 @@ export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs,
   const receive = async (e) => {
     if (!frame.isConnected || e.source !== frame.contentWindow || e.origin !== location.origin)
       return;
+    if(exampleId && e.data?.type==='saved-example'){location.hash='example/'+exampleId;return}
     if (entry && e.data?.type === "belkhi-notice-back") {
       if(history.state?.workspaceOrigin?.source?.startsWith("#notifications"))history.back();
       else location.replace("#notifications");
@@ -112,7 +113,8 @@ export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs,
     }
   };
   window.addEventListener("message", receive);
-  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261220-deal";
+  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261221-sample";
+  if(exampleId)source+="&example=1";
   if(crewDemo)source+="&crew="+(params.get("crew")==="1" && !entry ? "open" : "available");
   if(jobs.some(job=>job.agreement && job.agreement===params.get("agreement")))source+="&agreement="+encodeURIComponent(params.get("agreement"));
   const teamProject=params.get("team");
