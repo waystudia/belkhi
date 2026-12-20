@@ -42,6 +42,16 @@ function fixtureState() {
   const tenders = tenderDetails.map((details, index) => ({
     id: tenderId(index + 1), owner_id: owners[index], created_at: iso(9 - index * 2),
     status: index === 1 ? 'in_progress' : 'open', bid_count: 3,
+    ...(index===1?{
+      deal:{name:'Бригада «Пример»',price:420000,period:'6 недель',selected_at:iso(5),approved_extra:5000,
+        contract:{total:410000,approved:iso(4),due:'2026-12-30',
+          items:[{name:'Покраска стен',qty:200,unit:'м²',cost:150000},{name:'Укладка пола',qty:100,unit:'м²',cost:260000}]},
+        stages:[{name:'Подготовка',done:2,total:2},{name:'Чистовая отделка',done:1,total:4}],
+        expenses:[{kind:'extra',state:'approved',amount:5000,at:iso(2)},{kind:'materials',state:'recorded',amount:21500,at:iso(3)}]},
+      events:[{kind:'published',at:iso(7),actor:'customer'},...Array.from({length:3},()=>({kind:'bid',at:iso(6),actor:'specialist'})),
+        {kind:'selected',at:iso(5),actor:'customer'},{kind:'estimate',at:iso(4),actor:'customer'},
+        {kind:'expense',at:iso(3),actor:'winner'},{kind:'approved',at:iso(2),actor:'customer'}]
+    }:{}),
     details: {...copy(details), kind: kinds[index], district: districts[index], budget: budgets[index],
       period: periods[index], photo: photos[index]},
     files: index === 1 ? [] : [{name: index === 3 ? 'Схема основания.pdf' : 'Проект работ.pdf',

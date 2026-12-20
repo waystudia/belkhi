@@ -67,7 +67,8 @@ body[data-surface="app"] #notifications-link:not([hidden]) + #workspace-saved { 
 #notifications-inbox .notification-empty h2 { margin: 18px 0 8px; font-size: 18px; letter-spacing: -.3px; line-height: 1.35; }
 .notification-empty p { max-width: 34ch; margin: 0 auto; color: #53625a; font-size: 14px; line-height: 1.6; }
 @media(max-width:359px) {
-  body[data-surface="app"] .head:has(#notifications-link:not([hidden])) { gap: 4px; padding-inline: 12px; }
+  body[data-surface="app"] .head:has(#notifications-link:not([hidden])) { gap: 2px; padding-inline: 8px; }
+  body[data-surface="app"] .head:has(#notifications-link:not([hidden])) #install-app { padding-inline: 7px; }
   body[data-surface="app"] .head:has(#notifications-link:not([hidden])) .brand { gap: 5px; font-size: 21px; }
   body[data-surface="app"] .head:has(#notifications-link:not([hidden])) .brand svg { width: 25px; height: 25px; }
   #notifications-link { width: 36px; }

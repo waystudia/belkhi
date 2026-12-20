@@ -1,22 +1,23 @@
 import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-2';
 import {saveProjectProgress} from './project-cloud.js';
 import {searchTeamCandidates,createTeamInviteLink,inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-link-2';
-import {renderTeamTasks} from './team-tasks.js?v=20261216-inbox-picker';
+import {attachDeal,dealLabels,readDeal,crew} from './deal.js';
+import {renderTeamTasks} from './team-tasks.js?v=20261220-deal';
 import {initializeNotifications,syncNotificationBadge,renderNotifications} from './notifications.js?v=20261216-inbox-picker';
 import {renderTeamJoin} from './team-join.js';
 import {afterTeamAuth,forgetTeamJoin} from './team-join-intent.js';
 import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profile-cloud.js';
-import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261202-1';
+import {adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261220-deal';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261220-owner';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261220-deal';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch,resumeExamples} from './portfolio.js?v=20261216-jobs';
-import {estimateRequest,agreementJobs} from './estimate-data.js?v=20261216-walls';
-import {directoryPages,directoryTabs,renderDirectory} from './directory.js?v=20261216-walls';
+import {estimateRequest,agreementJobs,bidPlan,approvedPlan} from './estimate-data.js?v=20261220-tender';
+import {directoryPages,directoryTabs,renderDirectory} from './directory.js?v=20261220-deal';
 import {directoryWorkers} from './directory-data.js?v=20261216-jobs';
 import {mountTenderWizard,tenderParameters} from './tender-wizard.js?v=20261206-team-link-2';
-import {crm,progress} from './crm.js?v=20261206-team-link-2';
+import {crm,progress} from './crm.js?v=20261220-deal';
 import {catalog} from './catalog.js';
 import {seed} from './demo.js';
 import {api, accountDestination, currentAuth, currentIdentity, isOwner, registrationStep, restoreAuth, watchSession} from './auth.js';
@@ -156,7 +157,9 @@ async function customerProfile(seq){
   const all=await records('readonly',store=>store.getAll());
   if(seq!==generation)return;
   const own=all.filter(t=>!t.manual&&ownsTender(t)&&!t.parentId).sort((a,b)=>b.created-a.created);
-  const objects=own.length?own.map(t=>tenderRow({...t,kind:t.title||t.kind},(t.winner==null?'offers/':'project/')+t.id,t.winner==null?'Отклики · '+bids(t).length:'В работе')).join(''):'<p class="muted">Здесь появятся ваши тендеры и объекты.</p>'+link('new','Создать тендер','btn primary');
+  const labels=await dealLabels();
+  if(seq!==generation)return;
+  const objects=own.length?own.map(t=>tenderRow({...t,kind:t.title||t.kind},(t.winner==null?'offers/':'project/')+t.id,t.winner==null?'Отклики · '+bids(t).length:({review:'На приёмке',closed:'Закрыт'})[labels[t.id]?.status]||'В работе')).join(''):'<p class="muted">Здесь появятся ваши тендеры и объекты.</p>'+link('new','Создать тендер','btn primary');
   const owner=!currentAuth()&&demoMode()?'customer/'+(p.id||'maria'):'customer';
   const person={...p,name:p.name||(savedHandle?'@'+savedHandle:'Заказчик'),type:p.type||'Частный заказчик',handle:!currentAuth()&&demoMode()?'demo_'+(p.id||'maria'):savedHandle,objectCount:own.length};
   await portfolio(person,owner,true,portfolioUI,'','',objects);
@@ -333,8 +336,11 @@ function project(t,tab){
   const plan=t.plan?.length?t.plan.map(stage=>'<details class="fold customer-project-stage"><summary><b>'+esc(stage.name)+'</b><span>'+progress([stage]).done+' / '+stage.tasks.length+' задач</span></summary><div>'+stage.tasks.map(task=>'<div class="stage"><div><b>'+esc(task.name)+'</b><div class="meta">'+(task.type==='Количество'?esc(task.count+' / '+task.target+' '+task.unit)+' · ':'')+(task.done?'Выполнено':'В работе')+'</div></div></div>').join('')+'</div></details>').join(''):stages.map((name,i)=>'<div class="stage"><span class="num">'+(i+1)+'</span><div><b>'+name+'</b><div class="meta">Запланировано</div></div></div>').join('');
   const log=(t.log||[]).slice().reverse().map(entry=>'<article class="project-log-entry"><time>'+esc(new Date(entry.at).toLocaleString('ru-RU'))+'</time><p>'+esc(entry.text)+'</p>'+(/^data:image\/(jpeg|png|webp);base64,/.test(entry.photo||'')?'<a href="'+esc(entry.photo)+'" download="Фотоотчёт"><img src="'+esc(entry.photo)+'" alt="Фотоотчёт по задаче" loading="lazy"></a>':'')+'</article>').join('')||'<p class="muted">Здесь появятся этапы, задачи и отчёты выбранного исполнителя.</p>';
   const cover=tenderMedia(t).find(file=>file.image),projectCover=cover?'<img src="'+esc(cover.url)+'" alt="Фото объекта">':'<span class="avatar">'+icon('tools')+'</span>';
-  show(3,'Мой объект','<div class="info">'+projectCover+'<div><strong>'+esc(t.title||t.kind)+'</strong><div class="meta">'+esc(t.district)+'</div><span class="tag">В работе</span></div></div>'+tabs(['Этапы','Команда','Документы','Журнал'],tab)+(tab==='Команда'?team:tab==='Документы'?files+tenderPhotoControls(t):tab==='Журнал'?log:plan)+'<h3>Условия заказа</h3><div class="summary"><b>'+esc(p.name)+'</b><br>'+money(p.price)+' · '+esc(p.period)+'<br>'+esc(p.terms)+'</div><p>'+esc(t.description)+'</p>','list');
+  show(3,'Мой объект','<div class="info">'+projectCover+'<div><strong>'+esc(t.title||t.kind)+'</strong><div class="meta">'+esc(t.district)+'</div><span class="tag" data-deal-status>В работе</span></div></div>'+tabs(['Этапы','Команда','Документы','Журнал'],tab)+(tab==='Команда'?team:tab==='Документы'?files+tenderPhotoControls(t):tab==='Журнал'?log:plan)+'<h3>Условия заказа</h3><div class="summary"><b>'+esc(p.name)+'</b><br>'+money(p.price)+' · '+esc(p.period)+'<br>'+esc(p.terms)+'</div><p>'+esc(t.description)+'</p>','list');
   bindTenderPhotoControls(t);
+  const panel=document.createElement('div');
+  screen.querySelector('.info').after(panel);
+  attachDeal(panel,t,'customer',{files:tab==='Документы'});
 }
 const profileKey='belkhi-specialist-v1';
 function portfolioOwner(){
@@ -819,13 +825,16 @@ async function workerScreen(page,id,params,seq){
       }catch(error){if(seq!==generation)return;show(null,'Не удалось загрузить работы','<p>'+esc(error.message)+'</p><button class="primary" data-team-load-retry>Повторить загрузку</button>');screen.querySelector('[data-team-load-retry]').onclick=()=>render();return;}
       if(seq!==generation||currentAuth()?.user?.id!==accountId)return;
     }
+    const labels=accountId?await dealLabels():{};
+    if(seq!==generation)return;
+    for(const job of [...assigned,...managerJobs])job.dealLabel=labels[job.id];
     const jobs=[...managerJobs.map(job=>({...job,canInviteTeam:Boolean(accountId&&job.cloud&&(job.winner===accountId||job.ownerAccount===accountId))})),...assigned.filter(job=>!managerJobs.some(own=>own.id===job.id))];
     const me=viewerId(),isCurrent=()=>seq===generation && viewerId()===me;
     let agreementError=false;
     try{
       const contracts=await estimateRequest({me,isCurrent,demo:!accountId},'contracts');
       if(!isCurrent())return;
-      const agreed=agreementJobs(contracts);
+      const agreed=agreementJobs(contracts).filter(job=>!job.tenderId||!jobs.some(t=>t.id===job.tenderId));
       jobs.unshift(...agreed);
       for(const job of agreed){
         const id=job.plan[0].tasks[0].assignee;
@@ -869,11 +878,14 @@ async function workerScreen(page,id,params,seq){
         const role=(await api.specialties()).find(row=>row.incoming && row.tender_id===id);
         if(seq!==generation)return;
         if(!role)throw Error('Участие в команде не подтверждено.');
+        const membership=await readDeal(id).catch(()=>null);
+        if(seq!==generation)return;
         show(null,job.title,`<section class="team-assigned-work">
           <nav class="employee-tabs">${link('team-project/'+id,'Задачи','btn secondary')}<strong aria-current="page">Команда</strong></nav>
           <h2>Ваша роль на объекте</h2>
           <div class="employee-role"><strong>${esc(p.name||'Сотрудник')} · Вы</strong>
           <b>${esc(role.current)}</b><small>Только на этом объекте</small></div>
+          ${membership?'<section class="deal-panel">'+crew(membership,true)+'</section>':''}
           ${link('works','Все мои работы','btn secondary')}</section>`,'works');
         return;
       }
@@ -887,6 +899,9 @@ async function workerScreen(page,id,params,seq){
   if(page==='apply'&&ownsTender(t)){location.replace('#offers/'+t.id);return}
   if(page==='buyer'){location.replace('#works');return}
   if(page==='crm'){if(t.winner!==p.id){location.replace('#works');return}const roster=t.cloud?await listTeamMembers(t.id):[];if(seq!==generation)return;const accepted=roster.filter(row=>row.status==='accepted').map(row=>({id:row.member_id,name:row.member_name||row.member_handle,job:'Сотрудник команды'}));const allMembers=[...teamMembers(p).filter(member=>!accepted.some(person=>person.id===member.id)),...accepted];crm({...t,winningTerms:bidById(t,t.winner)?.terms||''},p,{esc,show,link,teamMembers:()=>allMembers,records,render,notice,channel,objectURL,focusTask:params.get('task'),rememberDeletedProject:id=>{const key='belkhi-deleted-manual-projects',before=accountStorage.getItem(key)||'[]',ids=JSON.parse(before);accountStorage.setItem(key,JSON.stringify([...new Set([...ids,id])]));return()=>accountStorage.setItem(key,before);},persistProject:async now=>{const saved=await saveProjectProgress(now);return {...now,plan:saved.plan,log:saved.log,projectRevision:saved.revision};}});
+    const dealRoot=document.createElement('div');
+    screen.querySelector('.crm-overview').after(dealRoot);
+    attachDeal(dealRoot,t,'manager',{refresh:render});
     const children=(await records('readonly',s=>s.getAll())).filter(child=>child.parentId===t.id);
     if(seq!==generation)return;
     screen.insertAdjacentHTML('beforeend','<h3>Субподряд</h3>'+link('new?parent='+encodeURIComponent(t.id),'＋ Нанять на часть работ','btn secondary pill')+children.map(child=>tenderRow(child,(child.winner==null?'offers/':'project/')+child.id,child.winner==null?'Сравнить отклики · '+bids(child).length:'В работе')).join(''));return}
@@ -1164,6 +1179,28 @@ async function render(){
       const dispose=await renderDirectory(page,id,params,{
         ...accountUI,screen,me,displayName,profile,isCurrent,demo:!auth,demoSelector,
         skills:[...new Set([...kinds,...directoryWorkers.flatMap(p=>p.skills),'Каменщик','Сантехник','Кровельщик'])],
+        getDemoTender:async id=>{
+          const t=await records('readonly',s=>s.get(id));
+          if(!t||t.cloud||t.winner==null)return null;
+          return {...t,chosen:bidById(t,t.winner)};
+        },
+        onTenderApproved:async(tenderId,quote)=>{
+          if(!isCurrent()||auth)return;
+          let problem;
+          await records('readwrite',s=>{
+            const read=s.get(tenderId);
+            read.onsuccess=()=>{
+              try{
+                const t=read.result;
+                if(!t||t.cloud||!ownsTender(t))throw Error('Объект недоступен.');
+                s.put({...t,plan:approvedPlan(t.plan,quote)});
+              }catch(e){problem=e;}
+            };
+            return read;
+          });
+          if(problem)throw problem;
+          channel.postMessage(tenderId);
+        },
         getPortfolio:profile?()=>resumeExamples(profile.id):null,
         go(hash){
           if(!isCurrent())return;
@@ -1193,16 +1230,19 @@ async function render(){
       const all=await records('readonly',s=>s.getAll());
       if(seq!==generation)return;
       const own=all.filter(t=>!t.manual && ownsTender(t) && !t.parentId).sort((a,b)=>b.created-a.created);
-      const sections=[false,true].map(active=>{
-        const items=own.filter(t=>(t.winner!=null)===active);
+      const labels=await dealLabels();
+      if(seq!==generation)return;
+      const sections=['Ищем исполнителя','В работе','На приёмке','Закрытые объекты'].map((name,i)=>{
+        const active=i>0;
+        const items=own.filter(t=>(t.winner==null?0:({closed:3,review:2})[labels[t.id]?.status]||1)===i);
         if(!items.length)return '';
         const rows=items.map(t=>{
           if(!active)return tenderRow(t,'offers/'+t.id,'Сравнить отклики · '+bids(t).length);
           const winner=bidById(t,t.winner);
           const stage=t.plan?.find(s=>progress([s]).done<s.tasks.length);
-          return tenderRow(t,'project/'+t.id,[winner?.name,stage?.name||'Ход работ'].filter(Boolean).join(' · '));
+          return tenderRow(t,'project/'+t.id,[winner?.name,i>1?i===3?'Закрыт':'На приёмке':stage?.name||'Ход работ'].filter(Boolean).join(' · '));
         }).join('');
-        return '<section class="object-group"><h3>'+(active?'В работе':'Ищем исполнителя')+' <small>'+items.length+'</small></h3>'+rows+'</section>';
+        return '<section class="object-group"><h3>'+name+' <small>'+items.length+'</small></h3>'+rows+'</section>';
       }).join('');
       show(null,'Мои объекты',link('new','＋ Создать тендер','btn primary new-tender')+(sections||'<p class="muted">Создайте первый тендер, чтобы получить предложения исполнителей.</p>'));return
     }
@@ -1267,7 +1307,7 @@ document.addEventListener('click',async e=>{
   if(a.hasAttribute('data-cancel'))dialog.close();
   if(a.dataset.confirm!==undefined&&current&&ownsTender(current)){
     a.disabled=true;const id=current.id,winner=a.dataset.confirm;
-    try{if(current.cloud)await chooseTenderBid(current,winner);await records('readwrite',s=>{const req=s.get(id);req.onsuccess=()=>{if(req.result&&req.result.winner==null&&ownsTender(req.result))s.put({...req.result,winner})};return req});channel.postMessage(id);dialog.close();location.hash='project/'+id}catch(e){dialog.close();notice(e.message)}
+    try{if(current.cloud)await chooseTenderBid(current,winner);await records('readwrite',s=>{const req=s.get(id);req.onsuccess=()=>{if(req.result&&req.result.winner==null&&ownsTender(req.result))s.put(req.result.cloud?{...req.result,winner}:{...req.result,winner,plan:bidPlan(req.result,bidById(req.result,winner))})};return req});channel.postMessage(id);dialog.close();location.hash='project/'+id}catch(e){dialog.close();notice(e.message)}
   }
 });
 window.addEventListener('hashchange',async event=>{

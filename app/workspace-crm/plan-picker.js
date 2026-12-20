@@ -297,10 +297,10 @@ class PlanPicker extends HTMLElement {
         'Фундамент':2,'Возведение стен':2,'Перекрытия':3
       };
       const extra=[];
-      for(const task of new Set(agreed)){
+      for(const task of [...new Set(agreed)].reverse()){
         const index=scopeStage[task];
         if(stages[index])stages[index]={...stages[index],tasks:[task,...stages[index].tasks]};
-        else extra.push(task);
+        else extra.unshift(task);
       }
       if(extra.length)stages.push({name:'Дополнительные работы из отклика',tasks:extra});
       for (const stage of stages) {

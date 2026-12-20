@@ -1,0 +1,23 @@
+.deal-panel{margin:12px 0;padding:0 12px;border:1px solid var(--line,#d6dfdb);border-radius:14px;color:var(--ink,#183228);background:var(--panel,#fff);font-size:14px;line-height:1.4;overflow-wrap:anywhere;min-width:0}
+.deal-panel :is(details,article){padding:0;border:0;border-top:1px solid var(--line,#d6dfdb);margin:0;border-radius:0;background:transparent;box-shadow:none}
+.deal-panel :is(summary,.deal-bar){padding:12px 0;cursor:pointer;font-weight:650;font-size:14px}
+.deal-panel :is(.deal-bar,dl>div){display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.deal-panel .deal-bar{cursor:default}
+.deal-bar span{padding:4px 8px;border-radius:8px;font-size:12px;background:var(--soft,#e4f4eb);color:var(--green,#007e47)}
+.deal-panel details>div,.deal-panel article{padding:8px 0}
+.deal-panel details details{margin-left:6px;padding-left:9px;border-left:2px solid var(--line,#d6dfdb)}
+.deal-panel p,.deal-panel dl,.deal-panel dd{margin:5px 0}
+.deal-panel small{display:block;color:var(--muted,#52675b);font-size:12px;font-weight:500}
+.deal-panel output{display:block;color:var(--green,#007e47)}
+.deal-panel output:not(:empty){padding:8px 0}
+.deal-panel dd,.deal-panel dl>div:last-child{font-weight:700}
+.deal-panel dl>div:last-child{border-top:1px solid var(--line,#d6dfdb)}
+.deal-panel :is(label,form){display:grid;min-width:0;gap:6px;font-size:13px;font-weight:600}
+.deal-panel form{gap:10px;padding:4px 0}
+.deal-panel :is(input,textarea,select,button,.btn,fieldset){min-width:0;width:100%;max-width:100%;box-sizing:border-box;font:inherit}
+.deal-panel :is(input,textarea,select){min-height:40px;padding:8px;border:1px solid var(--line,#d6dfdb);border-radius:8px;background:var(--panel,#fff);color:inherit;font-weight:500;font-size:16px}
+.deal-panel :is(button,.btn){margin:0 0 8px;font-weight:700;min-height:40px;text-align:center}
+.deal-panel input[type=file]{font-size:13px}
+.deal-panel img{width:100%;max-height:300px;object-fit:contain}
+.deal-panel [hidden]{display:none}
+.deal-panel [role=alert]{color:var(--danger,#b02c24)}

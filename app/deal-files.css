@@ -1,0 +1,29 @@
+.deal-files,.df-overview{
+  box-sizing:border-box;min-width:0;margin:12px 0;padding:12px;
+  border:1px solid var(--line,#d6dfdb);border-radius:12px;
+  background:var(--panel,#fff);color:var(--ink,#183228);font-size:14px;line-height:1.4;overflow-wrap:anywhere
+}
+.df-overview summary,.df-compose summary{font-weight:700;cursor:pointer}
+.df-overview label,.deal-files label{display:grid;min-width:0;gap:4px;margin:8px 0;font-size:13px;font-weight:600}
+.df-overview .deal-files{padding:0;border:0;margin-bottom:0}
+.deal-files :is(select,input),.df-overview>label>select{width:100%;max-width:100%;min-width:0;padding:8px;border:1px solid var(--line,#d6dfdb);background:var(--panel,#fff);color:inherit;border-radius:8px;font:inherit;box-sizing:border-box}
+.deal-files input[type=file]{font-size:12px}
+.deal-files small,.deal-files dt{font-size:12px;font-weight:500;color:var(--muted,#52675b)}
+.df-title,.df-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.deal-files button,.deal-files summary{min-height:36px;font-size:13px;line-height:1.35}
+.deal-files .df-title button{background:transparent;padding:4px;border:0;color:var(--green,#00854b)}
+.deal-files dl{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));margin:10px 0}
+.deal-files dl div{display:block;min-width:0;padding:0}
+.deal-files dd{margin:0;font-size:14px;font-weight:700}
+.deal-files :is(p,small):empty{display:none}
+.deal-files p[role=alert]{color:var(--danger,#b22a29)}
+.deal-files p[role=status]{font-size:13px}
+.df-toolbar{display:grid;gap:6px}
+.df-compose summary{display:flex;justify-content:center;align-items:center;padding:3px 8px;box-sizing:border-box;border-radius:8px;border:1px solid var(--line,#d6dfdb);color:var(--green,#00854b)}
+.df-compose summary::-webkit-details-marker{display:none}
+.df-compose[open] summary{font-weight:700;background:var(--mint,#edf5ef)}
+.df-compose form button{width:100%}
+.df-entry{display:grid;gap:5px;border-top:1px solid var(--line,#d6dfdb);padding-top:10px;margin-top:10px}
+.df-actions{justify-content:start}
+.df-entry button{width:auto;padding:6px 9px}
+@media print{.deal-files,.df-overview{display:none}}

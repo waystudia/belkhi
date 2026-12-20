@@ -1,7 +1,9 @@
+import {documentStorage} from "./document-storage.js";
+import {bindFilesOverview} from "../deal-files.js";
 import {createCrewPreview} from "./crew-roles.js?v=20261220-units";
 import {demoRequests,storeDemo} from "../demo-specialties.js";
 import {drawWorkMap,releaseMap} from './work-map.js';
-import './plan-picker.js';
+import './plan-picker.js?v=20261220-deal';
 import {invitationForm, bindInvitation, requestTeam} from "./team-invite.js";
 import {enhanceSelects as enhanceNativeSelects} from "./modern-select.js?v=20261215-crew";
 import { statuses, initialData } from "./data.js?v=20261206-team-link-2";
@@ -13,6 +15,7 @@ const root = document.querySelector("#app");
 const detail = document.querySelector("#detail");
 const scope = new URL(location.href).searchParams.get("scope") || "guest";
 const storageKey = "belkhi-unified-crm-v1/" + scope;
+const documentFiles=documentStorage(scope);
 const snapshotDate = new Date().toLocaleDateString("en-CA");
 const url = new URL(location.href);
 const variant = {
@@ -20,7 +23,7 @@ const variant = {
   title: "Работы",
   question: "Объекты, задачи и команда",
 };
-let state = readState();
+let state = readSavedState();
 let view = "projects";
 let dayTab = "plan";
 let taskMode = "board";
@@ -57,10 +60,10 @@ function locateDemoProjects(workspace) {
 const isAgreement=id=>typeof id==="string"&&id.startsWith("agreement-");
 function withoutAgreements(data){
   return {...data,projects:data.projects.filter(p=>!isAgreement(p.id)),
-    tasks:data.tasks.filter(t=>!isAgreement(t.project)),documents:data.documents.filter(d=>!isAgreement(d.project)),
+    tasks:data.tasks.filter(t=>!isAgreement(t.project)),documents:data.documents.filter(d=>!d.agreement),
     people:data.people.filter(p=>!String(p.id).startsWith("contractor-"))};
 }
-function readState() {
+function readSavedState() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
     if (
@@ -72,6 +75,16 @@ function readState() {
       return locateDemoProjects(saved);
   } catch {}
   return structuredClone(initialData);
+}
+// A local rollback or change from another tab must keep the agreements supplied
+// by the current signed-in session. Their personal files have separate records.
+function readState() {
+  const local=readSavedState();
+  local.projects.unshift(...state.projects.filter(p=>isAgreement(p.id)));
+  local.tasks.unshift(...state.tasks.filter(t=>isAgreement(t.project)));
+  local.documents.unshift(...state.documents.filter(d=>d.agreement));
+  local.people.unshift(...state.people.filter(p=>String(p.id).startsWith("contractor-")));
+  return local;
 }
 function saveState() {
   try {
@@ -385,7 +398,7 @@ function empty(message) {
   return '<div class="empty">' + message + "</div>";
 }
 function documentMatches(doc) {
-  return (!projectFilter || doc.project === projectFilter) &&
+  return (!isAgreement(doc.project) || project(doc.project)) && (!projectFilter || doc.project === projectFilter) &&
     (doc.name + " " + (project(doc.project)?.name || "")).toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru"));
 }
 function attentionItems() {
@@ -446,9 +459,9 @@ function projectsView() {
       items
         .map(
           (p) => `<article class="object-card">
-      <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(p.phase)}</span>${p.demo ? "" : `<small>${p.projectSkill ? esc(p.projectSkill) : p.cloud ? "Общий с заказчиком" : "Личный объект"}</small>`}</span></button>
-      <span class="object-phase">${esc(p.phase)}</span>
-      <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(projectManager(p.manager)?.name || (p.cloud ? "Вы — исполнитель" : "Выбрать ответственного"))}</span></button>
+      <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(({review:"На приёмке",closed:"Объект закрыт"})[p.dealLabel?.status]||p.phase)}</span>${p.demo ? "" : `<small>${p.projectSkill ? esc(p.projectSkill) : p.cloud ? "Общий с заказчиком" : "Личный объект"}</small>`}</span></button>
+      <span class="object-phase">${esc(({review:"На приёмке",closed:"Объект закрыт"})[p.dealLabel?.status]||p.phase)}</span>
+      <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(projectManager(p.manager)?.name || (p.cloud ? (p.dealLabel?.role==="foreman"?"Я бригадир":p.teamAccess?"Я в команде":"Я руковожу") : "Выбрать ответственного"))}</span></button>
       <div class="object-progress">${progressBar(p.id)}</div>
       <span class="object-due">${icon("calendar")}<span><small>${p.due ? "Завершить до" : "Срок завершения"}</small>${p.due ? `<time datetime="${esc(p.due)}">${date(p.due)}</time>` : "Не указан"}</span></span>
       ${objectTaskAction(p)}
@@ -872,7 +885,7 @@ function documentsView() {
   const paid = contracts.reduce((total,doc)=>total + Number(doc.paid || 0),0);
   const title = documentKind === "all" ? "Все документы" : {"Договор":"Договоры","Акт":"Акты","Смета":"Сметы"}[documentKind];
   const finance = sum > 0 ? `<details class="document-finances" aria-label="Ручной учёт оплат" ${innerWidth >= 1000 ? "open" : ""}><summary><span><strong>Учёт оплат по договорам</strong><small>Ручные записи · ${contracts.length} ${plural(contracts.length,"договор","договора","договоров")}</small></span><span class="finance-expand">Показать</span><span class="finance-collapse">Скрыть</span></summary><div class="finance-strip"><div><span>Сумма договоров</span><strong>${money(sum)}</strong></div><div><span>Записано оплат</span><strong>${money(paid)}</strong></div><div><span>Осталось получить</span><strong>${money(Math.max(0,sum-paid))}</strong></div></div><p>Ручной учёт по показанным договорам. Переводы здесь не выполняются.</p></details>` : "";
-  return `<div class="segmented document-types" role="group" aria-label="Тип документа">${[["all","Все"],["Договор","Договоры"],["Акт","Акты"],["Смета","Сметы"]].map(([value,label])=>`<button type="button" data-document-kind="${value}" aria-pressed="${documentKind === value}">${label}<span>${value === "all" ? matched.length : matched.filter(doc=>doc.kind===value).length}</span></button>`).join("")}</div>${finance}
+  return `<div data-shared-files></div><div class="segmented document-types" role="group" aria-label="Тип документа">${[["all","Все"],["Договор","Договоры"],["Акт","Акты"],["Смета","Сметы"]].map(([value,label])=>`<button type="button" data-document-kind="${value}" aria-pressed="${documentKind === value}">${label}<span>${value === "all" ? matched.length : matched.filter(doc=>doc.kind===value).length}</span></button>`).join("")}</div>${finance}
     <section class="document-ledger documents-collection" aria-label="Документы">${sectionTitle(title,'<span class="muted">'+rows.length+' '+plural(rows.length,"документ","документа","документов")+'</span>')}
     ${rows.map(doc=>`<button type="button" class="document-row document-record" data-document="${esc(doc.id)}"><span class="document-name">${icon("file")}<span><small>${esc(doc.kind)}</small><strong>${esc(doc.name)}</strong><small>${esc(project(doc.project)?.name || "Объект не выбран")}</small><small>Дата документа: ${date(doc.date)}</small></span></span><span class="document-summary"><span class="status ${doc.status === "waiting" ? "review" : "done"}">${doc.status === "waiting" ? "Получение не подтверждено" : "Получен"}</span><small>${documentFileLabel(doc)}</small>${doc.agreement ? '<strong>'+money(doc.amount)+'</strong>' : doc.kind === "Договор" ? '<strong>'+ (Number(doc.amount)>0 ? money(doc.amount) : 'Сумма не указана')+'</strong><small>'+ (Number(doc.amount)>0 ? 'Записано оплат: '+money(doc.paid || 0) : 'Оплаты пока не учитываются')+'</small>' : ""}<span class="document-open">Открыть документ</span></span></button>`).join("") || `<div class="document-empty"><h3>${query || projectFilter ? "Документы не найдены" : "Добавьте первый документ"}</h3><p>${query || projectFilter ? "Измените поиск или выберите другой объект." : "Сохраните договор, акт или смету вместе с файлом. У договора можно записывать полученные оплаты."}</p><button type="button" class="secondary" data-action="new-document">Добавить документ</button></div>`}</section>`;
 }
@@ -993,7 +1006,7 @@ function render() {
     }[view] +
     "</h2>" +
     (view==="projects"?'<div class="map-title-actions"><button class="primary" data-action="work-map">'+icon("map")+'Карта</button>'+primary(...action)+'</div>':primary(...action)) +
-    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Файлы и ручной учёт оплат.'}[view] + '</p>' + (["day","tasks","team"].includes(view) ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
+    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Кнопка «Документ» добавляет запись только в этом браузере.'}[view] + '</p>' + (["day","tasks","team"].includes(view) ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
     {
@@ -1029,6 +1042,9 @@ function render() {
     menu.scrollLeft = Math.max(0, active.offsetLeft - menu.offsetLeft - 12);
 }
 function layoutCrew() {
+  if(view==="documents" && scope.startsWith("workspace/"))bindFilesOverview(
+    root.querySelector("[data-shared-files]"),state.projects.filter(p=>!projectFilter||p.id===projectFilter)
+  );
   if (view !== "team") return;
   const search = root.querySelector(".day-search");
   root.querySelectorAll(".crm-content > :is(.crew-title,.crew-stats)").forEach(el => el.remove());
@@ -1306,7 +1322,7 @@ function savedPhotoTarget(value, source = state) {
   const image = index ? record.extraPhotos?.[index-1] : holder?.[key];
   if (index && !image) return null;
   if (!image && !(kind === "task" && record.photo)) return null;
-  if (image && !/^data:image\/(jpeg|png|webp);base64,/.test(image.url || "")) return null;
+  if (image && !(image.url?.startsWith("idb:") && image.type?.startsWith("image/")) && !/^data:image\/(jpeg|png|webp);base64,/.test(image.url || "")) return null;
   return {kind,record,holder,key,image,index,name:record.name || record.text || "Фото отчёта"};
 }
 function removePhotoButton(kind,id,paymentId) {
@@ -1501,7 +1517,7 @@ function expensePanel(item) {
     ${rows.length ? `<div class="expense-row"><strong>Расходы</strong><b>${money(total/100)}</b></div>` : ""}
     ${rows.map(row => `<div class="expense-row"><span>${esc(row.purpose)}<small>${esc(row.date)}</small></span>
       <b>${money(row.cents/100)}</b>
-      ${row.photo ? `<details><summary>Фото расхода</summary><img alt="Фото расхода" loading="lazy" src="${esc(storedAttachmentURL(row.photo))}"></details>` : ""}
+      ${row.photo ? `<details><summary>Фото расхода</summary><img alt="Фото расхода" loading="lazy" ${row.photo.url.startsWith("idb:") ? `data-idb="${esc(row.photo.url)}"`:`src="${esc(storedAttachmentURL(row.photo))}"`}></details>` : ""}
     </div>`).join("")}
     <p class="form-note">Документы, оплаты и расходы хранятся в этом браузере.</p>
   </div>`;
@@ -1533,7 +1549,7 @@ function syncDocumentFields(form) {
 }
 document.addEventListener("change",event=>syncDocumentFields(event.target.form));
 function newDocumentForm() {
-  return panelHeader("Добавить документ") + `<div class="detail-body document-compose"><form id="document-form"><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа"><option>Договор</option><option>Акт</option><option>Смета</option></select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Если сумма неизвестна, оставьте 0.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">Карточка и файл останутся в этом браузере. Это не отправка заказчику и не подписание документа.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
+  return panelHeader("Личный документ") + `<div class="detail-body document-compose"><form id="document-form"><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа"><option>Договор</option><option>Акт</option><option>Смета</option></select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Если сумма неизвестна, оставьте 0.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">Запись останется только в этом браузере. Для обмена используйте «Общие документы и оплаты» в карточке сделки.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
 }
 function measureProject() {
   const intro = detail.querySelector(".project-detail-intro");
@@ -1585,7 +1601,7 @@ function paintPanel() {
   }
   if (route === "document") {
     const doc = state.documents.find((item) => item.id === id);
-    if (doc) body = documentPanel(doc);
+    if (doc && !doc.agreement && (!isAgreement(doc.project) || project(doc.project))) body = documentPanel(doc);
   }
   if (route === "new-document") body = newDocumentForm();
   if (route === "person") {
@@ -1642,6 +1658,7 @@ function paintPanel() {
   detail.dataset.route = route;
   if (body) {
     detail.innerHTML = body;
+    hydrateFiles();
     detail.querySelectorAll("form").forEach(form => {syncTaskFields(form);syncDocumentFields(form);});
     enhanceSelects(detail);
     const inviteForm = detail.querySelector("#team-invite-form");
@@ -1674,7 +1691,7 @@ function addLog(text, projectId) {
 function commitChange(message, savedItem = null) {
   if (!saveState()) {
     state = readState();
-    return;
+    return false;
   }
   const scroll = window.scrollY;
   const returnsToPrevious = Boolean(history.state?.conceptPanel);
@@ -1686,6 +1703,7 @@ function commitChange(message, savedItem = null) {
   closePanel();
   if (selector) {focusSavedItem(selector);remember();}
   notify(message);
+  return true;
 }
 document.addEventListener("input",event=>{if(["target","type","status"].includes(event.target.name))syncTaskFields(event.target.form);});
 document.addEventListener("change", (event) => {
@@ -2076,11 +2094,7 @@ window.addEventListener("hashchange", event => {
 });
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey && !detail.open) {
-    const local=readState();
-    for(const key of ["projects","documents","tasks","people"]){
-      local[key].unshift(...state[key].filter(row=>key==="people"?String(row.id).startsWith("contractor-"):isAgreement(key==="projects"?row.id:row.project)));
-    }
-    state=local;
+    state=readState();
     render();
   }
 });
@@ -2171,10 +2185,10 @@ function applyWorkspaceInput(input) {
       mapContractor:item.mapContractor, winningTerms:item.winningTerms || "", kind: item.kind || "", place: item.district || "",
       image: item.photo || (item.cloud ? "" : "site"),
       thumbnailUrl: safeThumbnail(item.thumbnailUrl), manager: "",
-      due: validDue(item.due),
+      due: validDue(item.dealLabel?.due||item.due),
       phase: item.cloud ? currentPhase?.name || (phases.length ? "План выполнен" : "План ещё не создан") : phases.find(x => x.tasks?.some(t => !t.done))?.name || "Подготовка",
       budget: Number(item.cloud ? item.bids?.find(bid => bid.id === item.winner)?.price || item.budget : item.budget) || 0, legacy: true, cloud: !!item.cloud, demo: !!item.demo,
-      projectSkill:item.projectSkill, projectRevision: item.projectRevision, canInviteTeam: item.canInviteTeam === true, teamAccess: item.teamAccess === true,
+      projectSkill:item.projectSkill, dealLabel:item.dealLabel, projectRevision: item.projectRevision, canInviteTeam: item.canInviteTeam === true, teamAccess: item.teamAccess === true,
       stages: phases.map(stage => ({id: stage.id, name: stage.name}))
     };
     if (item.agreement) {
@@ -2267,7 +2281,7 @@ function inputFile(label, name, accept) {
     '"></label>'
   );
 }
-async function readFile(file, imagesOnly = false) {
+async function readFile(file, imagesOnly = false, store = false) {
   if (!file?.size) return null;
   if (imagesOnly && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw Error("Для фотографии выберите JPG, PNG или WebP.");
   if (
@@ -2278,6 +2292,7 @@ async function readFile(file, imagesOnly = false) {
     throw Error("Выберите JPG, PNG, WebP или PDF.");
   if (file.size > 5 * 1024 * 1024)
     throw Error("Файл слишком большой. Максимум 5 МБ.");
+  if(store)return documentFiles.write(file);
   return {
     name: file.name,
     type: file.type,
@@ -2290,6 +2305,26 @@ async function readFile(file, imagesOnly = false) {
   };
 }
 const attachmentURLs = new Map();
+async function localAttachmentURL(key) {
+  if(!attachmentURLs.has(key)){
+    const blob=await documentFiles.read(key);
+    if(!attachmentURLs.has(key))attachmentURLs.set(key,URL.createObjectURL(blob));
+  }
+  return attachmentURLs.get(key);
+}
+function hydrateFiles(){
+  detail.querySelectorAll("[data-idb]").forEach(async node=>{
+    try{
+      const url=await localAttachmentURL(node.dataset.idb);
+      if(!node.isConnected)return;
+      if(node.tagName==="IMG")node.src=url;
+      else {
+        for(const link of node.querySelectorAll("a"))link.href=url;
+        node.hidden=false;
+      }
+    }catch{node.replaceWith("Файл недоступен в этом браузере.");}
+  });
+}
 function storedAttachmentURL(file) {
   const match = typeof file?.url === "string" && file.url.match(/^data:(application\/pdf|image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]*={0,2})$/);
   if (!match) return "";
@@ -2306,6 +2341,8 @@ function revokeAttachmentURLs() {
   attachmentURLs.clear();
 }
 function attachment(file) {
+  const key=file?.url?.startsWith("idb:")?file.url:"";
+  if(key)return '<div class="form-actions" data-idb="'+esc(key)+'" hidden><a class="secondary file-link" target="_blank" rel="noopener">Открыть · '+esc(file.name)+'</a><a class="secondary file-link" download="'+esc(file.name)+'">Скачать файл</a></div>';
   const url=storedAttachmentURL(file);
   return url ? '<div class="form-actions"><a class="secondary file-link" href="'+esc(url)+'" target="_blank" rel="noopener">Открыть · '+esc(file.name)+
     '</a><a class="secondary file-link" href="'+esc(url)+'" download="'+esc(file.name)+'">Скачать файл</a></div>' : "";
@@ -2539,7 +2576,7 @@ function extendPanel(route, id, body) {
   }
   if (route === "payment") {
     const doc = state.documents.find(item=>item.id === id);
-    if (!doc || doc.kind !== "Договор" || Number(doc.amount) <= Number(doc.paid || 0)) return "";
+    if (!doc || doc.agreement || (isAgreement(doc.project) && !project(doc.project)) || doc.kind !== "Договор" || Number(doc.amount) <= Number(doc.paid || 0)) return "";
     const remaining = Math.max(0,Number(doc.amount)-Number(doc.paid || 0));
     return panelHeader("Записать полученную оплату") + `<div class="detail-body document-payment-form"><p class="payment-document-name">${esc(doc.name)}</p><p class="form-note">Введите уже полученную сумму. Осталось получить по договору: <strong>${money(remaining)}</strong>.</p><form id="payment-form" data-id="${esc(id)}"><label>Полученная сумма, ₽<input name="amount" type="number" required min="0.01" step="0.01" max="${remaining.toFixed(2)}" inputmode="decimal"></label><div class="form-pair"><label>Дата получения оплаты<input name="date" type="date" required value="${crmToday()}"></label><label>Как получили<select name="method"><option>Перевод</option><option>Наличные</option></select></label></div><label>Комментарий · по желанию<textarea name="note" maxlength="500" rows="2" placeholder="Например, аванс за первый этап"></textarea></label>${inputFile("Квитанция · по желанию","receipt","image/jpeg,image/png,image/webp,application/pdf")}<p class="form-note">Сохраняется запись для вашего учёта. Деньги через Белхи не переводятся.</p><button type="submit" class="primary">Сохранить запись об оплате</button></form></div>`;
   }
@@ -2655,7 +2692,7 @@ async function shareDocument(id) {
   try {
     const d = state.documents.find((d) => d.id === id);
     if (!d?.file) return;
-    const fileURL=storedAttachmentURL(d.file);
+    const fileURL=d.file.url?.startsWith("idb:")?await localAttachmentURL(d.file.url):storedAttachmentURL(d.file);
     if(!fileURL)throw Error("Файл недоступен.");
     const blob = await (await fetch(fileURL)).blob();
     const file = new File([blob], d.file.name, { type: d.file.type });
@@ -2697,12 +2734,13 @@ async function extraSubmit(form, data) {
       if (!purpose) throw Error("Укажите назначение расхода.");
       if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0)
         throw Error("Введите сумму больше нуля с точностью до копейки.");
-      const photo = await readFile(form.elements.photo.files[0], true);
-      if (!formStillActive(form)) return true;
+      const photo = await readFile(form.elements.photo.files[0], true, true);
+      if (!formStillActive(form)) {documentFiles.remove(photo?.url);return true;}
       const rows = item.expenses ||= [];
       rows.unshift({purpose, cents:Math.round(Number(amount)*100), photo, date:crmToday().split("-").reverse().join(".")});
-      if (!saveState()) { rows.shift(); return true; }
+      if (!saveState()) { rows.shift(); documentFiles.remove(photo?.url); return true; }
       form.closest(".expense-panel").outerHTML = expensePanel(item);
+      hydrateFiles();
       detail.querySelector(".expense-row").scrollIntoView({block:"nearest"});
       notify("Расход сохранён.");
       return true;
@@ -2732,6 +2770,7 @@ async function extraSubmit(form, data) {
         if (!task.upload && task.type === "Фото" && ["done","review"].includes(task.status)) task.status="doing";
       } else delete target.holder[target.key];
       state=fresh;if(!saveState()){state=readState();return true;}
+      if(target.image?.url?.startsWith("idb:"))documentFiles.remove(target.image.url);
       closePanel();notify("Фотография удалена.");return true;
     }
     if (form.id === "delete-record-form") {
@@ -2749,6 +2788,13 @@ async function extraSubmit(form, data) {
         state.imported ||= [];if(!state.imported.includes(spec.owner.id))state.imported.push(spec.owner.id);
       }
       if (!saveState()) {state=readState();return true;}
+      if (spec.kind === "project") {
+        for(const doc of spec.docs){
+          documentFiles.remove(doc.file?.url);
+          for(const row of doc.payments||[])documentFiles.remove(row.receipt?.url);
+        }
+        for(const row of spec.owner.expenses||[])documentFiles.remove(row.photo?.url);
+      }
       deletedNavigation={tasks:taskIds,projects:new Set(spec.kind === "project" ? [spec.owner.id] : [])};
       closePanel();notify({task:"Задача удалена.",stage:"Этап удалён.",project:"Объект удалён."}[spec.kind]);return true;
     }
@@ -2936,13 +2982,13 @@ async function extraSubmit(form, data) {
       const remainingCents = doc ? Math.round((Number(doc.amount)-Number(doc.paid || 0))*100) : 0;
       if (!doc || doc.kind !== "Договор" || !Number.isFinite(amount) || !Number.isSafeInteger(cents) || !Number.isSafeInteger(remainingCents) || remainingCents < 0 || cents <= 0 || Math.abs(amount*100-cents) > 0.000001 || cents > remainingCents) throw Error("Введите сумму с точностью до копейки и не больше остатка договора.");
       if (!validDue(data.date) || !["Перевод","Наличные"].includes(data.method)) throw Error("Укажите дату получения и способ оплаты.");
-      const receipt = await readFile(form.elements.receipt.files[0]);
-      if (!formStillActive(form)) return true;
+      const receipt = await readFile(form.elements.receipt.files[0], false, true);
+      if (!formStillActive(form)) {documentFiles.remove(receipt?.url);return true;}
       doc.payments ||= [];
       doc.payments.push({id:crypto.randomUUID(),amount:cents/100,date:data.date,method:data.method,note:String(data.note || "").trim(),receipt});
       doc.paid = (Math.round(Number(doc.paid || 0)*100)+cents)/100;
       addLog("Записана полученная оплата · " + doc.name,doc.project);
-      commitChange("Запись об оплате сохранена.");
+      if(!commitChange("Запись об оплате сохранена."))documentFiles.remove(receipt?.url);
       return true;
     }
     if (form.id === "journal-form") {
@@ -3038,12 +3084,14 @@ async function extraSubmit(form, data) {
     if (form.id === "document-file-form") {
       const doc = state.documents.find(item=>item.id === form.dataset.id);
       if (!doc) throw Error("Документ больше недоступен. Вернитесь к списку.");
-      const file = await readFile(form.elements.file.files[0]);
-      if (!formStillActive(form)) return true;
+      const file = await readFile(form.elements.file.files[0], false, true);
+      if (!formStillActive(form)) {documentFiles.remove(file?.url);return true;}
       if (!file) throw Error("Выберите файл документа.");
+      const old=doc.file;
       doc.file = file;
       addLog("Прикреплён файл документа · " + doc.name,doc.project);
-      if (!saveState()) {state = readState();return true;}
+      if (!saveState()) {documentFiles.remove(file.url);state = readState();return true;}
+      documentFiles.remove(old?.url);
       paintPanel();
       notify("Файл документа сохранён.");
       return true;
@@ -3053,12 +3101,12 @@ async function extraSubmit(form, data) {
       const amount = data.kind === "Договор" ? Number(data.amount || 0) : 0;
       const cents = Math.round(amount*100);
       if (!Number.isFinite(amount) || amount < 0 || amount > 1000000000 || Math.abs(amount*100-cents) > 0.000001) throw Error("Укажите сумму договора с точностью до копейки, не больше 1 млрд ₽.");
-      const file = await readFile(form.elements.file.files[0]);
-      if (!formStillActive(form)) return true;
+      const file = await readFile(form.elements.file.files[0], false, true);
+      if (!formStillActive(form)) {documentFiles.remove(file?.url);return true;}
       const documentId = crypto.randomUUID();
       state.documents.push({id:documentId,name:String(data.name).trim(),project:data.project,kind:data.kind,amount:cents/100,paid:0,payments:[],status:"waiting",date:data.date,file});
       addLog("Добавлен документ · " + String(data.name).trim(),data.project);
-      commitChange("Документ сохранён.",{kind:"document",id:documentId});
+      if(!commitChange("Документ сохранён.",{kind:"document",id:documentId}))documentFiles.remove(file?.url);
       return true;
     }
     if (form.id === "person-form") {

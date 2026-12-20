@@ -87,3 +87,25 @@ body[data-surface="admin"] #bottom-nav{display:none}
 .ad-account-link{display:flex;align-items:center;gap:11px}.ad-account-link .ad-person{display:block}.ad-account-link .ad-person small{display:block;font-weight:400}
 
 @media(min-width:800px){.admin-workspace button.ad-mobile-menu{display:none}}
+.ad-deal-summary,.ad-deal-panel{margin-bottom:20px;padding:18px;background:#fff;border:1px solid #d9e2d8;border-radius:12px;overflow-wrap:anywhere}
+.ad-deal-summary h3,.ad-deal-panel h3{margin:0;font-size:16px}
+.ad-deal-summary p{margin:6px 0 0;font-size:13px;color:#526359}
+.ad-deal-summary .ad-info-grid{margin:0;gap:0 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ad-deal-summary .ad-info-grid>div{padding:10px 0 0;border:none}
+.ad-deal-summary dd{font-weight:600}
+.ad-deal-panel progress{width:100%;height:8px;display:block;accent-color:#007a42}
+.ad-deal-rows{padding:0;margin:6px 0 20px;list-style:none}
+.ad-deal-rows li{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:10px;border-bottom:1px solid #dce4d8;padding:12px 0}
+.ad-deal-rows small{display:block;color:#526359;font-size:12px;margin-top:3px}
+.ad-deal-rows b{flex:none;font-variant-numeric:tabular-nums}
+@media(max-width:599px){
+ .admin-workspace .ad-tender-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 4px}
+ .ad-tender-tabs:has(>:nth-child(5)){grid-template-columns:repeat(6,minmax(0,1fr))}
+ .ad-tender-tabs:has(>:nth-child(5)) :nth-child(-n+3){grid-column:span 2}
+ .ad-tender-tabs:has(>:nth-child(5)) :nth-child(n+4){grid-column:span 3}
+ .ad-tender-tabs .ad-tab{justify-content:center;text-align:center;line-height:1.2;font-size:12px}
+ .ad-deal-summary,.ad-deal-panel{padding:13px}
+}
+.ad-estimate{padding:10px 0;margin:16px 0;border-block:1px solid #dce4d8}
+.ad-estimate summary{cursor:pointer;font-weight:600;color:#006d3b;padding:6px 0}
+.ad-estimate p{margin:8px 0;color:#526359;font-size:13px}

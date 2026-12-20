@@ -1,3 +1,4 @@
+import {installFilesBridge} from "./deal-files.js";
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
 export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
@@ -111,7 +112,7 @@ export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs,
     }
   };
   window.addEventListener("message", receive);
-  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261220-owner";
+  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261220-deal";
   if(crewDemo)source+="&crew="+(params.get("crew")==="1" && !entry ? "open" : "available");
   if(jobs.some(job=>job.agreement && job.agreement===params.get("agreement")))source+="&agreement="+encodeURIComponent(params.get("agreement"));
   const teamProject=params.get("team");
@@ -122,11 +123,13 @@ export function mountUnifiedCRM(screen, { crewDemo = false, noticeProject, jobs,
     if(roleTarget)source+="&member="+encodeURIComponent(params.get("member"));
     source+="&notice=1"+(task?"#task="+encodeURIComponent(id+"/"+task):"#project="+encodeURIComponent(id)+"?tab="+tab);
   }
+  const releaseFiles=installFilesBridge(frame,jobs);
   frame.src=source;
   screen.replaceChildren(frame);
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
       window.removeEventListener("message", receive);
+      releaseFiles();
       observer.disconnect();
     }
   }).observe(screen, { childList: true });

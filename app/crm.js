@@ -1,4 +1,4 @@
-import './workspace-crm/plan-picker.js';
+import './workspace-crm/plan-picker.js?v=20261220-deal';
 import {enhanceSelects} from "./workspace-crm/modern-select.js?v=20261206-team-link-2";
 // Project data lives with the accepted order, so the customer sees the same progress.
 export function progress(plan=[]){

@@ -105,7 +105,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
     await p.goto(base+'#market?tab='+encodeURIComponent('Все'));
     const publishedPost=p.locator('.feed-post').filter({has:p.getByRole('heading',{name:'Тест: Фундамент',exact:true})});
     await publishedPost.waitFor();
-    await publishedPost.getByRole('link',{name:/Открыть тендер/}).click();
+    await publishedPost.locator('.feed-title a').click();
     await p.waitForURL(new RegExp('#apply/'+publishedId));
     await p.locator('.tender-parameters').waitFor();
     assert.match(await p.locator('.tender-parameters').textContent(),/44 пог. м/);
@@ -120,7 +120,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
       await p.goto(base+'#market');
       await p.locator('.feed-tender-actions').first().waitFor();
       const actions=p.locator('.feed-tender-actions').first();
-      await actions.getByRole('link',{name:/Открыть тендер/}).waitFor();
+      await p.locator('.feed-title a').first().waitFor();
       await actions.getByRole('link',{name:'Откликнуться',exact:true}).waitFor();
       await noOverflow(p,'market'+width);
       await actions.getByRole('link',{name:'Откликнуться',exact:true}).click();

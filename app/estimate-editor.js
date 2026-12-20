@@ -37,7 +37,7 @@ export function templateFields(templates,services,selected,esc,quote){
   <button class="secondary wide" type="button" data-extra>＋ Добавить позицию</button>`;
 }
 
-export function mountEditor(form,{templates,services,request,selected,quote,q,esc}){
+export function mountEditor(form,{templates,services,request,selected,quote,q,esc,lines}){
   const box=form.querySelector('.est-lines'),preset=form.elements.preset;
   const wallBox=form.querySelector('[data-walls]');
   const extra=form.querySelector('[data-extra]');
@@ -48,7 +48,7 @@ export function mountEditor(form,{templates,services,request,selected,quote,q,es
   const input=(el,k)=>el.querySelector('[name='+k+']');
   const currentName=()=>form.elements.template?.value.trim();
   let walls=q?.walls||selected?.walls,changed=!!q,previous=preset.value;
-  let untouched=!q&&!selected;
+  let untouched=!q&&!selected&&!lines;
   function values(el){
     const value=k=>input(el,k).value.trim();
     return {name:value('work'),unit:value('unit'),qty:decimal(value('qty')),rate:decimal(value('rate')),
@@ -104,7 +104,7 @@ export function mountEditor(form,{templates,services,request,selected,quote,q,es
   }
   function load(items,initial=false){
     box.replaceChildren();
-    const matches=initial&&quote&&!q&&items.some(i=>request.split('\n').includes(i.name));
+    const matches=initial&&quote&&!q&&!lines&&items.some(i=>request.split('\n').includes(i.name));
     for(const i of items)add(i,!matches||request.split('\n').includes(i.name),items.length<=2);
     if(!items.length)add();
     if(!quote)form.querySelector('[data-delete]').hidden=!templates[preset.value]||templates[preset.value].sample;
@@ -137,7 +137,7 @@ export function mountEditor(form,{templates,services,request,selected,quote,q,es
       update();
     });
   }
-  load(q?.items||selected?.items||services.map(rateLine),true);
+  load(q?.items||lines||selected?.items||services.map(rateLine),true);
   extra.onclick=()=>{
     changed=true;untouched=false;
     const el=add();

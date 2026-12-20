@@ -68,7 +68,7 @@ function measureFocusContrast(element) {
         records.push({width,state,samples});
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow ' + width + ' ' + state);
       };
-      await page.locator('.object-heading[data-project=p]').click();await page.locator('[data-delete-stage]').first().click();await collect('delete-stage');await page.locator('[data-delete-cancel]').click();await page.locator('.project-workspace').waitFor();await page.locator('[data-delete-project]').click();await collect('delete-project');await page.locator('[data-delete-cancel]').click();await page.locator('.project-workspace').waitFor();await page.locator('[data-close-panel]').click();await page.locator('dialog').waitFor({state:'hidden'});
+      await page.locator('.object-heading[data-project=p]').click();await page.locator('[data-delete-stage]').first().click();await collect('delete-stage');await page.locator('[data-delete-cancel]').click();await page.locator('.project-workspace').waitFor();await page.locator('[popovertarget=project-options]').click();await page.locator('[data-delete-project]').click();await collect('delete-project');await page.locator('[data-delete-cancel]').click();await page.locator('.project-workspace').waitFor();await page.locator('[data-close-panel]').click();await page.locator('dialog').waitFor({state:'hidden'});
       for (const view of ['day','tasks','team','documents']) {
         await page.locator('.crm-nav [data-view='+view+']').click();
         await collect(view);
@@ -82,10 +82,10 @@ function measureFocusContrast(element) {
           await page.locator('[data-task-mode=board]').click();await collect('tasks-board');
           if (width < 800) for (const status of ['planned','doing','review','done']) { await page.locator('[data-board='+status+']').click(); await collect('tasks-'+status); }
           await page.locator('[data-task-mode=list]').click(); await collect('tasks-list');
-          for (const filter of ['all','active','done']) { await page.locator('[data-task-filter='+filter+']').click();await collect('tasks-list-'+filter); }
-          await page.locator('[data-task-filter=all]').click();
+          for (const filter of ['all','active','done']) { if(!await page.locator('.list-summary[open]').count())await page.locator('.list-summary summary').click();await page.locator('[data-task-filter='+filter+']').click();await collect('tasks-list-'+filter); }
+          if(!await page.locator('.list-summary[open]').count())await page.locator('.list-summary summary').click();await page.locator('[data-task-filter=all]').click();
           await page.locator('.tasks-list [data-task=doing]').click(); await collect('task-report','#detail'); await page.locator('[data-delete-task]').click();await collect('delete-task');await page.locator('[data-delete-cancel]').click();await page.locator('.task-detail').waitFor(); await page.locator('[data-close-panel]').click(); await page.locator('dialog').waitFor({state:'hidden'});
-          await page.locator('.page-title [data-action=new-task]').click(); await collect('task-form','#detail'); const trigger=page.locator('#detail .modern-select-trigger:visible').first();await page.keyboard.press('Tab');await trigger.focus();const focus=await trigger.evaluate(measureFocusContrast);records.push({width,state:'picker-focus',samples:[],focus});assert.ok(focus.style!=='none'&&focus.width>0&&focus.ratio>=3,'picker keyboard focus contrast '+JSON.stringify(focus)); await page.locator('[data-close-panel]').click(); await page.locator('dialog').waitFor({state:'hidden'});
+          await page.locator('[data-action=new-task]:visible').first().click(); await collect('task-form','#detail'); const trigger=page.locator('#detail .modern-select-trigger:visible').first();await page.keyboard.press('Tab');await trigger.focus();const focus=await trigger.evaluate(measureFocusContrast);records.push({width,state:'picker-focus',samples:[],focus});assert.ok(focus.style!=='none'&&focus.width>0&&focus.ratio>=3,'picker keyboard focus contrast '+JSON.stringify(focus)); await page.locator('[data-close-panel]').click(); await page.locator('dialog').waitFor({state:'hidden'});
         }
         if (view === 'team') {
           for (const filter of ['busy','free','all']) { await page.locator('[data-people='+filter+']').click(); await collect('team-'+filter); }

@@ -1,4 +1,4 @@
-import {estimateLink,renderEstimate} from './estimates.js?v=20261216-walls';
+import {estimateLink,renderEstimate} from './estimates.js?v=20261220-tender';
 import {directoryRequest} from './directory-data.js?v=20261216-jobs';
 import {resumeCard,renderResume,renderResumeEditor} from './resumes.js?v=20261216-jobs';
 import {vacancyCard,renderVacancy,renderVacancyEditor} from './vacancies.js?v=20261216-jobs';

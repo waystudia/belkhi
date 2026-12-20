@@ -68,6 +68,17 @@ const panels = ['overview','users','customers','specialists','tenders','objects'
         await noOverflow(p, 'tender/' + tab + ':' + width);
         assert.equal(await p.locator('[data-choose],[data-confirm]').count(), 0, 'admin must not choose a performer');
       }
+      const chosen=tenders.find(row=>row.status==='in_progress');
+      await visit(p,'panel=objects&record='+chosen.id+'&tab=details');
+      assert.match(await p.locator('.ad-deal-summary').innerText(),/415\s000\s₽/);
+      await p.locator('[data-ad-tab]').filter({hasText:'Ход работ'}).click();await ready(p);
+      await p.locator('.ad-estimate summary').click();
+      assert.match(await p.locator('.ad-deal-panel').innerText(),/Покраска стен/);
+      assert.equal(await p.locator('.ad-deal-panel progress').getAttribute('value'),'3');
+      assert.match(await p.locator('.ad-deal-panel').innerText(),/21\s500\s₽/);
+      await noOverflow(p,'deal:'+width);
+      await p.locator('[data-ad-tab]').filter({hasText:'События'}).click();await ready(p);
+      assert.match(await p.locator('.ad-timeline').innerText(),/Доплата согласована/);
       for (const tab of ['info','access','messages','activity']) {
         await visit(p, 'panel=users&tab=' + tab, customerId);
         await noOverflow(p, 'account/' + tab + ':' + width);
@@ -170,6 +181,11 @@ const panels = ['overview','users','customers','specialists','tenders','objects'
     const narrow = await page(319);
     for (const panel of ['overview','users','tenders','settings']) {
       await visit(narrow, 'panel=' + panel);await noOverflow(narrow, panel + ':319');
+    }
+    const chosen=(await previewAPI(narrow,'tenders',{status:'in_progress'}))[0];
+    for(const tab of ['details','work','history']){
+      await visit(narrow,'panel=objects&record='+chosen.id+'&tab='+tab);
+      await noOverflow(narrow,'deal/'+tab+':319');
     }
     await visit(narrow, 'panel=users&tab=access', customerId);await noOverflow(narrow, 'account/access:319');
     await narrow.context().close();

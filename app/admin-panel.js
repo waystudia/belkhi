@@ -16,6 +16,71 @@ const events={block_requested:'Блокировка аккаунта',unblock_re
 const date=value=>value?new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)):'—';
 const money=value=>new Intl.NumberFormat('ru-RU').format(Number(value)||0)+' ₽';
 const badge=(value,kind='muted')=>`<span class="ad-badge ad-badge-${kind}">${value}</span>`;
+const projectStates = {
+ open:'Приём откликов', selected:'Исполнитель выбран', in_progress:'В работе',
+ review:'На приёмке', returned:'На доработке', closed:'Закрыт'
+};
+function statusBadge(status) {
+ return badge(projectStates[status] || 'Статус уточняется',
+  ['closed','open'].includes(status) ? 'success' : status==='returned' ? 'danger' : 'muted');
+}
+function selectedOffer(t,esc) {
+ const d=t.deal;
+ if(!d)return '';
+ const contract=d.contract;
+ const extra=Number(d.approved_extra||0);
+ const total=Number(contract?.total??d.price)+extra;
+ return `<section class="ad-deal-summary">
+   <h3>Выбор заказчика</h3>
+   <p><strong>${esc(d.name||'Исполнитель')}</strong>${d.selected_at?' · '+esc(date(d.selected_at)):''}</p>
+   <dl class="ad-info-grid">
+    <div><dt>Цена предложения</dt><dd>${money(d.price)}</dd></div>
+    <div><dt>Предложенный срок</dt><dd>${esc(d.period)}</dd></div>
+    ${!contract&&d.quote_state?`<div><dt>Смета</dt><dd>${d.quote_state==='changes'?'На доработке':'На согласовании'}</dd></div>`:''}
+    ${contract?`<div><dt>Смета утверждена</dt><dd>${esc(date(contract.approved))}</dd></div>
+    <div><dt>По договору</dt><dd>${money(contract.total)}</dd></div>`:''}
+    ${extra?`<div><dt>Доплаты</dt><dd>+ ${money(extra)}</dd></div>
+    <div><dt>Итого с доплатами</dt><dd>${money(total)}</dd></div>`:''}
+   </dl>
+  </section>`;
+}
+const eventKinds={
+ payment:'Оплата записана',document:'Документ добавлен',receipt:'Получение документа подтверждено',
+ published:'Тендер опубликован',bid:'Получен отклик',bid_changed:'Отклик обновлён',
+ selected:'Исполнитель выбран',assign:'Назначен исполнитель задачи',create:'Создана задача',foreman:'Изменено назначение бригадира',
+ submitted:'Работа сдана',accepted:'Работа принята',returned:'Работа возвращена на доработку',
+ expense:'Добавлен расход',approved:'Доплата согласована',rejected:'Доплата отклонена',
+ review:'Объект передан на приёмку',closed:'Объект закрыт',reopened:'Объект возвращён в работу',estimate:'Смета обновлена',
+ estimate_review:'Смета передана на согласование',estimate_changes:'Запрошены изменения сметы',
+ estimate_approved:'Смета согласована',extra:'Запрошена доплата'
+};
+const eventActors={customer:'Заказчик',specialist:'Специалист',winner:'Исполнитель',foreman:'Бригадир',member:'Участник команды'};
+const expenseKinds={materials:'Материалы',delivery:'Доставка',other:'Прочие расходы',extra:'Доплата'};
+const expenseStates={recorded:'Учтено',pending:'На согласовании',approved:'Согласовано',rejected:'Отклонено'};
+function projectProgress(d,esc) {
+ const done=d.stages.reduce((n,s)=>n+s.done,0);
+ const spent=d.expenses.filter(x=>x.state==='recorded').reduce((n,x)=>n+Number(x.amount),0);
+ const count=d.stages.reduce((n,s)=>n+s.total,0);
+ return `<section class="ad-deal-panel">
+  <div class="ad-section-heading"><h3>Выполнение задач</h3><b>${done} из ${count}</b></div>
+  ${count?`<progress value="${done}" max="${count}" aria-label="Выполнено задач"></progress>`:''}
+  ${d.stages.length?`<ul class="ad-deal-rows">${d.stages.map(s=>`<li><span>${esc(s.name)}</span><b>${s.done} из ${s.total}</b></li>`).join('')}</ul>`:'<p class="ad-muted">Этапы ещё не добавлены.</p>'}
+  ${d.contract?`<details class="ad-estimate"><summary>Согласованная смета · ${money(d.contract.total)}</summary>
+    <p>Срок по договору · ${esc(d.contract.due.split('-').reverse().join('.'))}</p>
+    <ul class="ad-deal-rows">${d.contract.items.map(x=>`<li><span>${esc(x.name)}<small>${esc(x.qty)} ${esc(x.unit)}</small></span><b>${money(x.cost)}</b></li>`).join('')}</ul></details>`:
+    `<p class="ad-muted">${d.quote_state==='review'?'Смета на согласовании':d.quote_state==='changes'?'Смета на доработке':'Смета ещё не согласована'}</p>`}
+  <div class="ad-section-heading"><h3>Расходы</h3><b>${money(spent)}</b></div>
+  ${d.expenses.some(x=>x.kind==='extra')?'<p class="ad-muted">К цене заказа прибавляются только согласованные доплаты. В сумму расходов они не входят.</p>':''}
+  ${d.expenses.length?`<ul class="ad-deal-rows">${d.expenses.map(x=>`<li><span>${esc(expenseKinds[x.kind]||'Расход')}<small>${esc(expenseStates[x.state]||'Статус уточняется')} · ${esc(date(x.at))}</small></span><b>${money(x.amount)}</b></li>`).join('')}</ul>`:'<p class="ad-muted">Расходов пока нет.</p>'}
+ </section>`;
+}
+function tenderEvents(t,esc) {
+ const events=t.events||[{title:'Тендер опубликован',at:t.created_at},
+  ...(t.status==='open'?[]:[{title:'Исполнитель выбран',at:t.deal?.selected_at}])];
+ return `<ol class="ad-timeline">${events.map(e=>`<li><strong>${esc(eventKinds[e.kind]||e.title||'Изменение на объекте')}${e.revision?' · версия '+esc(e.revision):''}</strong>
+  ${e.at?`<time>${esc(date(e.at))}</time>`:'<span>Дата не указана</span>'}
+  ${e.actor?`<span> · ${esc(eventActors[e.actor]||'Участник')}</span>`:''}</li>`).join('')}</ol>`;
+}
 const scope=()=>currentAuth()?.user?.id||'admin-preview';
 const routeKey=hash=>hash.split('?')[0]+'|'+(new URLSearchParams(hash.split('?')[1]).get('record')||'');
 
@@ -102,27 +167,27 @@ export async function adminPanel({id,params,show,notice,esc,isCurrent,preview=fa
  if(panel==='overview'){
   const [stats,logs,tenders]=await Promise.all([request('overview'),request('journal',{page:0}),request('tenders',{page:0,status:'open'})]);
   if(!isCurrent())return;
-  root.innerHTML=`<section class="ad-overview-summary"><div><h2>Состояние площадки</h2><p class="ad-muted">${preview?'Пример сводки на тестовых записях':'Актуальные данные аккаунтов и опубликованных тендеров'}</p></div><dl><div><dt>Пользователи</dt><dd>${stats.accounts.total}</dd><small>${stats.accounts.customers} заказчика · ${stats.accounts.specialists} специалиста</small></div><div><dt>Тендеры</dt><dd>${stats.tenders.total}</dd><small>${stats.tenders.open} принимают отклики</small></div><div><dt>В работе</dt><dd>${stats.tenders.in_progress}</dd><small>Исполнитель выбран заказчиком</small></div><div><dt>Отклики</dt><dd>${stats.bids.total}</dd><small>Содержимое доступно заказчикам</small></div></dl></section><div class="ad-overview-columns"><section><div class="ad-section-heading"><h2>Открытые тендеры</h2><a href="${href('tenders',{status:'open'})}">Все тендеры ${icon('arrow')}</a></div>${tenders.length?`<div class="ad-compact-list">${tenders.slice(0,5).map(t=>`<a data-ad-detail href="${href('tenders',{record:t.id,returnTo:location.hash})}"><span><strong>${esc(t.title||t.kind)}</strong><small>${esc(t.district)} · ${t.bid_count} отклика</small></span><b>${money(t.budget)}</b></a>`).join('')}</div>`:empty('Пока нет открытых тендеров','Здесь появятся опубликованные заказчиками работы.')}</section><section><div class="ad-section-heading"><h2>Последние действия</h2><a href="${href('journal')}">Весь журнал ${icon('arrow')}</a></div>${logs.length?'<ul class="ad-log-list">'+logRows(logs.slice(0,4))+'</ul>':empty('Действий пока нет','Блокировки и просмотры переписки записываются автоматически.')}</section></div><section class="ad-attention"><h2>Контроль доступа</h2><p>${stats.accounts.blocked?`${stats.accounts.blocked} аккаунт(а) заблокировано в Белхи.`:'Заблокированных аккаунтов нет.'} Администратор не выбирает исполнителя вместо заказчика.</p><a class="ad-button" href="${href('moderation')}">Открыть модерацию</a></section>`;return;
+  root.innerHTML=`<section class="ad-overview-summary"><div><h2>Состояние площадки</h2><p class="ad-muted">${preview?'Пример сводки на тестовых записях':'Актуальные данные аккаунтов и опубликованных тендеров'}</p></div><dl><div><dt>Пользователи</dt><dd>${stats.accounts.total}</dd><small>${stats.accounts.customers} заказчика · ${stats.accounts.specialists} специалиста</small></div><div><dt>Тендеры</dt><dd>${stats.tenders.total}</dd><small>${stats.tenders.open} принимают отклики</small></div><div><dt>В работе</dt><dd>${stats.tenders.in_progress}</dd><small>${stats.tenders.closed==null?"Исполнитель выбран заказчиком":"Закрыто · "+stats.tenders.closed}</small></div><div><dt>Отклики</dt><dd>${stats.bids.total}</dd><small>Все предложения по тендерам</small></div></dl></section><div class="ad-overview-columns"><section><div class="ad-section-heading"><h2>Открытые тендеры</h2><a href="${href('tenders',{status:'open'})}">Все тендеры ${icon('arrow')}</a></div>${tenders.length?`<div class="ad-compact-list">${tenders.slice(0,5).map(t=>`<a data-ad-detail href="${href('tenders',{record:t.id,returnTo:location.hash})}"><span><strong>${esc(t.title||t.kind)}</strong><small>${esc(t.district)} · ${t.bid_count} отклика</small></span><b>${money(t.budget)}</b></a>`).join('')}</div>`:empty('Пока нет открытых тендеров','Здесь появятся опубликованные заказчиками работы.')}</section><section><div class="ad-section-heading"><h2>Действия модераторов</h2><a href="${href('journal')}">Весь журнал ${icon('arrow')}</a></div>${logs.length?'<ul class="ad-log-list">'+logRows(logs.slice(0,4))+'</ul>':empty('Действий пока нет','Блокировки и просмотры переписки записываются автоматически.')}</section></div><section class="ad-attention"><h2>Контроль доступа</h2><p>${stats.accounts.blocked?`${stats.accounts.blocked} аккаунт(а) заблокировано в Белхи.`:'Заблокированных аккаунтов нет.'} Администратор не выбирает исполнителя вместо заказчика.</p><a class="ad-button" href="${href('moderation')}">Открыть модерацию</a></section>`;return;
  }
  if(['tenders','objects','responses'].includes(panel)){
   const record=params.get('record');
   if(record){
    const t=await request('tender',{id:record});if(!isCurrent())return;
-   const current=['details','files','responses','history'].includes(tab)?tab:'details';
+   const detailTabs=[['details','Описание'],...(t.deal?[['work','Ход работ']]:[]),['responses','Отклики'],['files','Материалы'],['history','События']];
+   const current=detailTabs.some(([key])=>key===tab)?tab:'details';
    const returnTo=params.get('returnTo');const back=returnTo?.startsWith(prefix+'?')?returnTo:href(panel);
-   const detailTabs=[['details','Описание'],['files','Материалы'],['responses','Отклики'],['history','События']];
-   const nav=`<nav class="ad-tabs" aria-label="Карточка тендера">${detailTabs.map(([key,label])=>{const next=new URLSearchParams(params);next.set('tab',key);return `<a class="ad-tab" data-ad-tab href="${prefix}?${next}" ${current===key?'aria-current="page"':''}>${label}${key==='files'?' · '+t.files.length:key==='responses'?' · '+t.bid_count:''}</a>`;}).join('')}</nav>`;
-   root.innerHTML=`<a class="ad-back" data-ad-back href="${esc(back)}">${icon('arrow')} Назад</a><div class="ad-detail-header"><div><h2>${esc(t.details.title||t.details.kind)}</h2><p>${esc(t.details.district)} · ${esc(t.details.kind)}</p></div>${badge(t.status==='open'?'Принимает отклики':'Исполнитель выбран',t.status==='open'?'success':'muted')}</div>${nav}`+
-    (current==='details'?`<dl class="ad-info-grid"><div><dt>Бюджет заказчика</dt><dd>${money(t.details.budget)}</dd></div><div><dt>Срок выполнения</dt><dd>${esc(t.details.period)}</dd></div><div><dt>Опубликован</dt><dd>${esc(date(t.created_at))}</dd></div><div><dt>Заказчик</dt><dd><a data-ad-detail href="${prefix}/${t.owner_id}?panel=users&returnTo=${encodeURIComponent(location.hash)}">Открыть аккаунт ${esc(t.owner_id.slice(0,4)+'…'+t.owner_id.slice(-4))}</a></dd></div></dl><section class="ad-prose"><h3>Описание работ</h3><p>${esc(t.details.description||'Заказчик не добавил описание.')}</p>${tenderParameters(t.details,esc)}</section>`:
+   const nav=`<nav class="ad-tabs ad-tender-tabs" aria-label="Карточка тендера">${detailTabs.map(([key,label])=>{const next=new URLSearchParams(params);next.set('tab',key);return `<a class="ad-tab" data-ad-tab href="${prefix}?${next}" ${current===key?'aria-current="page"':''}>${label}${key==='files'?' · '+t.files.length:key==='responses'?' · '+t.bid_count:''}</a>`;}).join('')}</nav>`;
+   root.innerHTML=`<a class="ad-back" data-ad-back href="${esc(back)}">${icon('arrow')} Назад</a><div class="ad-detail-header"><div><h2>${esc(t.details.title||t.details.kind)}</h2><p>${esc(t.details.district)} · ${esc(t.details.kind)}</p></div>${statusBadge(t.status)}</div>${nav}`+
+    (current==='work'?projectProgress(t.deal,esc):current==='details'?selectedOffer(t,esc)+`<dl class="ad-info-grid"><div><dt>Бюджет заказчика</dt><dd>${money(t.details.budget)}</dd></div><div><dt>Срок выполнения</dt><dd>${esc(t.details.period)}</dd></div><div><dt>Опубликован</dt><dd>${esc(date(t.created_at))}</dd></div><div><dt>Заказчик</dt><dd><a data-ad-detail href="${prefix}/${t.owner_id}?panel=users&returnTo=${encodeURIComponent(location.hash)}">Открыть аккаунт ${esc(t.owner_id.slice(0,4)+'…'+t.owner_id.slice(-4))}</a></dd></div></dl><section class="ad-prose"><h3>Описание работ</h3><p>${esc(t.details.description||'Заказчик не добавил описание.')}</p>${tenderParameters(t.details,esc)}</section>`:
      current==='files'?(t.files.length?`<p class="ad-muted">Сведения о приложенных материалах. Исходные файлы открываются в пользовательском тендере.</p><ul class="ad-file-list">${t.files.map(file=>`<li>${icon('folder')}<div><strong>${esc(file.name)}</strong><small>${esc(file.type||'Файл')} · ${file.size==null?'Размер не указан':new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(file.size/1024)+' КБ'}</small></div></li>`).join('')}</ul>`:empty('Материалы не прикреплены','Заказчик сможет приложить проект, фотографии и схемы при публикации.')):
-     current==='responses'?`<section class="ad-prose"><h3>На тендер получено откликов: ${t.bid_count}</h3><p>Цены, комментарии и профили в предложениях доступны заказчику этого тендера. Администратор видит количество и статус, сохраняя конфиденциальность предложений.</p><p>Исполнителя выбирает сам заказчик. В панели администратора такого действия нет.</p></section>`:
-     `<ol class="ad-timeline"><li><strong>Тендер опубликован</strong><time>${esc(date(t.created_at))}</time></li><li><strong>Получено ${t.bid_count} отклика</strong><span>Сводка на момент загрузки страницы</span></li>${t.status!=='open'?'<li><strong>Исполнитель выбран заказчиком</strong><span>Дата выбора пока не сохраняется на сервере</span></li>':''}</ol>`);return;
+     current==='responses'?selectedOffer(t,esc)+`<section class="ad-prose"><h3>Получено откликов · ${t.bid_count}</h3><p>Заказчик выбирает исполнителя. В панели видны только условия выбранного предложения.</p></section>`:
+     tenderEvents(t,esc));return;
   }
   const status=panel==='objects'?'in_progress':params.get('status')||(['open','in_progress'].includes(tab)?tab:'');
   const rows=await request('tenders',{search:params.get('q')||'',status,page});if(!isCurrent())return;
-  root.innerHTML=(panel==='objects'?'<p class="ad-muted">Объекты, где заказчик выбрал исполнителя. Общий план и отчёты доступны заказчику и выбранному исполнителю; в админке виден только статус объекта.</p>':panel==='responses'?'<p class="ad-muted">Сводка откликов по тендерам. Содержание предложений видит заказчик, а специалист — только собственное предложение.</p>':tabs([['all','Все тендеры'],['open','Принимают отклики'],['in_progress','Исполнитель выбран']],status||'all'))+
+  root.innerHTML=(panel==='objects'?'<p class="ad-muted">Откройте объект, чтобы проверить ход работ, расходы и решения заказчика.</p>':panel==='responses'?'<p class="ad-muted">Сводка по тендерам. После выбора исполнителя в карточке появятся цена и срок его предложения.</p>':tabs([['all','Все тендеры'],['open','Принимают отклики'],['in_progress','Исполнитель выбран']],status||'all'))+
    `<form class="ad-search-form" id="ad-tender-search"><label class="ad-field">Поиск тендера<input class="ad-input" name="q" type="search" maxlength="150" placeholder="Название, город или ID" value="${esc(params.get('q')||'')}"></label><button class="ad-button ad-button-primary" type="submit">Найти</button></form>`+
-   (rows.length?`<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Тендер</th><th>Бюджет</th><th>Отклики</th><th>Статус</th><th>Опубликован</th></tr></thead><tbody>${rows.slice(0,30).map(t=>`<tr><td data-label="Тендер"><a class="ad-record-title" data-ad-detail href="${href(panel,{record:t.id,returnTo:location.hash})}">${esc(t.title||t.kind)}</a><small>${esc(t.district)} · ${esc(t.kind)}</small></td><td data-label="Бюджет">${money(t.budget)}</td><td data-label="Отклики">${t.bid_count}</td><td data-label="Статус">${badge(t.status==='open'?'Приём откликов':'В работе',t.status==='open'?'success':'muted')}</td><td data-label="Опубликован">${esc(date(t.created_at))}</td></tr>`).join('')}</tbody></table></div>`:empty(params.get('q')?'Тендеры не найдены':panel==='objects'?'Объектов пока нет':'Тендеров пока нет',params.get('q')?'Измените запрос или сбросьте фильтры.':'Новые записи появятся после публикации и выбора исполнителя заказчиком.'))+paging(rows);
+   (rows.length?`<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Тендер</th><th>Бюджет</th><th>Отклики</th><th>Статус</th><th>Опубликован</th></tr></thead><tbody>${rows.slice(0,30).map(t=>`<tr><td data-label="Тендер"><a class="ad-record-title" data-ad-detail href="${href(panel,{record:t.id,returnTo:location.hash})}">${esc(t.title||t.kind)}</a><small>${esc(t.district)} · ${esc(t.kind)}</small></td><td data-label="Бюджет">${money(t.budget)}</td><td data-label="Отклики">${t.bid_count}</td><td data-label="Статус">${statusBadge(t.status)}</td><td data-label="Опубликован">${esc(date(t.created_at))}</td></tr>`).join('')}</tbody></table></div>`:empty(params.get('q')?'Тендеры не найдены':panel==='objects'?'Объектов пока нет':'Тендеров пока нет',params.get('q')?'Измените запрос или сбросьте фильтры.':'Новые записи появятся после публикации и выбора исполнителя заказчиком.'))+paging(rows);
   root.querySelector('form').onsubmit=event=>{event.preventDefault();const next=new URLSearchParams(params);next.set('panel',panel);next.delete('p');const q=new FormData(event.target).get('q').trim();if(q)next.set('q',q);else next.delete('q');location.hash=prefix+'?'+next;};return;
  }
  if(panel==='journal'){
@@ -162,7 +227,7 @@ export async function adminPanel({id,params,show,notice,esc,isCurrent,preview=fa
   const capabilities=[
    ['Пользователи','Поиск аккаунтов, просмотр регистрационных данных и профилей.','users'],
    ['Доступ и модерация','Блокировка и восстановление доступа с обязательной причиной.','moderation'],
-   ['Тендеры и объекты','Описание публикаций, сведения о материалах, число откликов и статус работ.','tenders'],
+   ['Тендеры и объекты','Выбранное предложение, ход работ, расходы и история решений.','tenders'],
    ['Журнал действий','История административных решений и доступов к переписке.','journal'],
    ['Тестовый каталог','Отдельное управление демонстрационными данными площадки.','demo']
   ];
