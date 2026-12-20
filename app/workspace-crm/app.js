@@ -1,4 +1,4 @@
-import {createCrewPreview} from "./crew-roles.js?v=20261218-methods";
+import {createCrewPreview} from "./crew-roles.js?v=20261220-units";
 import {demoRequests,storeDemo} from "../demo-specialties.js";
 import {drawWorkMap,releaseMap} from './work-map.js';
 import './plan-picker.js';

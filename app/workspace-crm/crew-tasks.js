@@ -24,8 +24,44 @@ function deadline(task) {
   return date + (task.time ? ' до '+task.time : '');
 }
 
-const units = ['шт.', 'м²', 'м', 'м³', 'кг', 'т', 'л', 'ч'];
-const methods = {check:'Галочка',photo:'Фотоотчёт',...Object.fromEntries(units.map(u=>[u,'Количество · '+u]))};
+const methods = {
+  check: 'Отметить выполнение',
+  photo: 'Фотоотчёт',
+  'шт.': 'Штуки · шт.',
+  'м²': 'Площадь · м²',
+  'м': 'Длина · м',
+  'м³': 'Объём · м³',
+  'кг': 'Вес · кг',
+  'т': 'Вес · т',
+  'л': 'Литры · л',
+  'ч': 'Время · ч',
+};
+const examples = {
+  check: 'Без замеров и обязательного фото',
+  photo: 'Приложить фото готовой работы',
+  'шт.': 'Розетки, двери, светильники',
+  'м²': 'Покраска стен, укладка плитки',
+  'м': 'Плинтусы, трубы, кабель',
+  'м³': 'Бетон, кладка, земляные работы',
+  'кг': 'Арматура, сухие смеси',
+  'т': 'Песок, щебень, вывоз грунта',
+  'л': 'Краска, грунтовка',
+  'ч': 'Работа бригады или техники',
+};
+const searchTerms = {
+  check:'галочка готово', photo:'снимок', 'шт.':'штук количество розетка',
+  'м²':'плитка м2 кв квадратные метры', 'м':'погонные метры плинтус',
+  'м³':'м3 куб кубометры', 'кг':'килограммы', 'т':'тонны', 'л':'литр', 'ч':'часы',
+};
+const units = Object.keys(methods).filter(key => key !== 'check' && key !== 'photo');
+function describeMethod(select, option, text, row) {
+  if (select.name !== 'method' || row.getAttribute('role') !== 'option') return;
+  const hint = document.createElement('small');
+  hint.className = 'cr-method-example';
+  hint.textContent = examples[option.value];
+  row.setAttribute('aria-label',option.label);
+  text.append(hint);
+}
 const stepFor = unit => unit === 'шт.' ? 1 : 0.01;
 const canEdit = role => role === 0 || role === 1;
 const canView = (role, task) => canEdit(role) || role === task.owner;
@@ -326,10 +362,10 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
       </select></label>
       ${locked ? '<small>По задаче уже есть отчёт. Исполнитель закреплён.</small>' : ''}
       <div class="cr-method">
-        <label>Как сдавать<select name="method" ${fixed?'disabled':''}>
-          ${Object.entries(methods).map(([v,label])=>`<option value="${v}" ${task.method===v?'selected':''}>${label}</option>`).join('')}
+        <label>Как сдавать<select name="method" data-search-placeholder="Например, плитка или м²" ${fixed?'disabled':''}>
+          ${Object.entries(methods).map(([v,label])=>`<option value="${v}" data-search="${examples[v]} ${searchTerms[v]}" ${task.method===v?'selected':''}>${label}</option>`).join('')}
         </select></label>
-        <label hidden>План<input type="number" name="plan" max="1000000000" value="${task.plan||''}" ${fixed?'readonly':''}></label>
+        <label hidden><span data-plan-caption>План</span><input type="number" name="plan" max="1000000000" value="${task.plan||''}" ${fixed?'readonly':''}></label>
       </div>
       ${fixed ? '<small>Способ сдачи закреплён по первому отчёту.</small>' : ''}
       <div class="cr-task-date">
@@ -367,7 +403,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
       return true;
     }
     const form = root.querySelector('.cr-task-edit');
-    enhanceSelects(form);
+    enhanceSelects(form,describeMethod);
     const fields = form.elements;
     const getPhotos = bindPhotos(form,task.photos);
     function syncFields() {
@@ -378,6 +414,7 @@ export function createTasks({ onChange, onOpen, icon, calendar }) {
       const unit = fields.method.value;
       const numeric = units.includes(unit);
       fields.plan.closest('label').hidden = !numeric;
+      form.querySelector('[data-plan-caption]').textContent = numeric ? 'План, '+unit : 'План';
       fields.plan.disabled = !numeric;
       fields.plan.required = numeric;
       fields.plan.min = fields.plan.step = String(stepFor(unit));

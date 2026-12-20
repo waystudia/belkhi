@@ -38,7 +38,17 @@ async function test(engine, width) {
     await el('[name=title]').fill('Подключить светильники');
     await choose('stage','Электромонтаж');
     await choose('owner','Муса Абаев · Электрик');
-    await choose('method','Количество · шт.');
+    await tap('[name=method] + .modern-select-trigger');
+    await shot('methods');
+    assert.doesNotMatch(await el('.modern-select-list').innerText(),/Количество/);
+    for (const [query,label] of [['м3','Объём · м³'],['м2','Площадь · м²'],['плитка','Площадь · м²']]) {
+      await el('.modern-select-search').fill(query);
+      assert.equal(await el('.modern-select-option').getAttribute('aria-label'),label);
+    }
+    await frame.getByRole('option',{name:'Площадь · м²',exact:true}).tap();
+    assert.equal(await el('[data-plan-caption]').innerText(),'План, м²');
+    await choose('method','Штуки · шт.');
+    assert.equal(await el('[data-plan-caption]').innerText(),'План, шт.');
     await el('[name=plan]').fill('10');
     await shot('pieces');
     await photo();
