@@ -199,7 +199,14 @@ const demoPortraits = {
   concrete: ["Иса Исаев","Бетонщик","ИИ"],
   electric: ["Муса Абаев","Электрик","МА"]
 };
+// This value is local to the project owner's workspace. It is not a worker ID.
+const projectOwner = {id:"@project-owner", name:"Я — руководитель"};
+const projectManager = id => id === projectOwner.id ? projectOwner : person(id);
+function managerOptions(selected) {
+  return options([{id:"",name:"Не назначен"},projectOwner,...state.people],selected);
+}
 const avatar = (id) => {
+  if (id === projectOwner.id) return '<span class="avatar" aria-hidden="true">Я</span>';
   const member = person(id);
   if (
     member?.photo?.url &&
@@ -441,7 +448,7 @@ function projectsView() {
           (p) => `<article class="object-card">
       <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(p.phase)}</span>${p.demo ? "" : `<small>${p.projectSkill ? esc(p.projectSkill) : p.cloud ? "Общий с заказчиком" : "Личный объект"}</small>`}</span></button>
       <span class="object-phase">${esc(p.phase)}</span>
-      <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(person(p.manager)?.name || (p.cloud ? "Вы — исполнитель" : "Выбрать ответственного"))}</span></button>
+      <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(projectManager(p.manager)?.name || (p.cloud ? "Вы — исполнитель" : "Выбрать ответственного"))}</span></button>
       <div class="object-progress">${progressBar(p.id)}</div>
       <span class="object-due">${icon("calendar")}<span><small>${p.due ? "Завершить до" : "Срок завершения"}</small>${p.due ? `<time datetime="${esc(p.due)}">${date(p.due)}</time>` : "Не указан"}</span></span>
       ${objectTaskAction(p)}
@@ -1414,7 +1421,7 @@ function mapPreview(item){
 
 }
 function projectTeam(item, workers, tasks) {
-  const manager = person(item.manager);
+  const manager = projectManager(item.manager);
   const crew = workers.filter(id => id !== manager?.id);
   const row = id => {
     const member = person(id);
@@ -1427,11 +1434,11 @@ function projectTeam(item, workers, tasks) {
   };
   return `<section class="project-lead">
     <h3>Ответственный за объект</h3>
-    ${manager ? row(manager.id) : '<p>Не назначен</p>'}
-    ${!item.cloud && state.people.length ? `<details>
+    ${manager === projectOwner ? `<div class="person-detail-row">${avatar(manager.id)}<strong>${manager.name}</strong></div>` : manager ? row(manager.id) : '<p>Не назначен</p>'}
+    ${!item.cloud ? `<details>
       <summary>${manager ? "Сменить" : "Назначить"} ответственного</summary>
       <form id="project-manager-form" data-id="${esc(item.id)}">
-        <select name="manager" aria-label="Ответственный за объект"><option value="">Не назначен</option>${options(state.people,item.manager)}</select>
+        <select name="manager" aria-label="Ответственный за объект">${managerOptions(item.manager)}</select>
         <button type="submit" class="primary">Сохранить</button>
       </form>
     </details>` : ""}
@@ -1443,7 +1450,7 @@ function projectPanel(item) {
   const requested = new URLSearchParams(location.hash.split("?")[1] || "").get("tab");
   const tab = ["tasks","people","photos","documents"].includes(requested) ? requested : "tasks";
   const tasks = projectTasks(item.id), done = tasks.filter(task => task.status === "done").length;
-  const workers = [...new Set([person(item.manager)?.id, ...tasks.map(task => task.assignee), ...state.people.filter(m => m.demoProject === item.id).map(m => m.id)].filter(Boolean))];
+  const workers = [...new Set([projectManager(item.manager)?.id, ...tasks.map(task => task.assignee), ...state.people.filter(m => m.demoProject === item.id).map(m => m.id)].filter(Boolean))];
   const photos = tasks.flatMap(task => taskPhotos(task).map(file => ({task,file})));
   const documents = state.documents.filter(doc => doc.project === item.id);
   const tabs = [["tasks","Задачи",tasks.length],["people","Команда",workers.length],["photos","Фото",photos.length],["documents","Документы",documents.length]];
@@ -1611,7 +1618,7 @@ function paintPanel() {
       '<div class="detail-body"><form id="project-form"><label>Название<input name="name" required maxlength="90" placeholder="Например, отделка дома"></label><label>Город или село<input name="place" required maxlength="90"></label><label>Срок<input name="due" type="date" required value="' +
       crmToday() +
       '"></label><label>Ответственный<select name="manager" aria-label="Ответственный">' +
-      options(state.people, "musa") +
+      managerOptions("") +
       '</select></label><div class="form-actions"><button class="primary">Создать объект</button></div></form></div>';
   if (route === "reset")
     body =
@@ -2363,7 +2370,7 @@ function decoratePicker(select, option, text, control) {
   if (!option?.value) return;
   const inMenu = control.getAttribute("role") === "option";
   if (select.name === "assignee" || select.name === "manager") {
-    const member = person(option.value);
+    const member = select.name === "manager" ? projectManager(option.value) : person(option.value);
     if (!member || (!inMenu && select.closest(".task-compose"))) return;
     if (inMenu) control.setAttribute("aria-label", option.label);
     if (member.role) control.setAttribute("aria-description", member.role);
@@ -2518,8 +2525,8 @@ function extendPanel(route, id, body) {
       esc(p.phase) +
       '" maxlength="100"></label><label>Срок<input name="due" type="date" required value="' +
       esc(p.due) +
-      '"></label><label>Ответственный<select name="manager"><option value="">Не назначен</option>' +
-      options(state.people, p.manager) +
+      '"></label><label>Ответственный<select name="manager">' +
+      managerOptions(p.manager) +
       '</select></label><label>Бюджет, ₽<input name="budget" type="number" min="0" value="' +
       (p.budget || 0) +
       '"></label>'+ (p.stages||[]).map(stage=>'<label>Название этапа<input data-stage-name="'+esc(stage.id)+'" required maxlength="120" value="'+esc(stage.name)+'"></label>').join('') +'<button class="primary">Сохранить объект</button></form></div>'
@@ -2672,7 +2679,7 @@ function formStillActive(form) {
 async function extraSubmit(form, data) {
     if (form.id === "project-manager-form") {
       const item = project(form.dataset.id);
-      if (!item || item.cloud || (data.manager && !person(data.manager))) throw Error("Проверьте объект и сотрудника.");
+      if (!item || item.cloud || (data.manager && !projectManager(data.manager))) throw Error("Проверьте объект и сотрудника.");
       const previous = item.manager;
       item.manager = data.manager;
       if (!saveState()) { item.manager = previous; return true; }
