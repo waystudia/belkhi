@@ -1,3 +1,4 @@
+import {captureMailLink,emailScreen} from './email-access.js';
 import * as pilotCloud from './cloud.js';
 import {installPilotInvite} from './pilot-invite.js';
 import {initPilotFeedback} from './pilot-feedback.js';
@@ -33,6 +34,7 @@ import {icon} from './icons.js?v=20261109-2';
 import {isStoredFile, packFile, unpackFile} from './file-storage.js';
 import {finishWorkspaceEdit, openWorkspaceRoute, openWorkspaceLink, replaceWorkspaceParams, replaceWorkspaceRoute, restoreWorkspace, workspaceState} from './workspace-nav.js?v=20261202-1';
 
+if(pilotCloud.liveEnabled)captureMailLink();
 let authError;
 try { await restoreAuth(); }
 catch (error) { authError = error.message; }
@@ -44,6 +46,12 @@ try{await syncAccountProfiles(accountStorage);}catch{profileSyncWarning='Не у
 watchSession();
 initializeNotifications(demoMode);
 const screen = document.querySelector('#screen');
+if(pilotCloud.liveEnabled){
+  document.querySelector('.admin-entry[href="#catalog"]')?.remove();
+  document.querySelector('.rail footer').textContent='Белхи';
+  const {observeVisits}=await import('./metrics.js');
+  observeVisits(screen);
+}
 initPilotFeedback();
 if(pilotCloud.pilotEnabled && currentAuth())void import('./pilot-push.js').then(m=>m.startPilotPush()).catch(()=>{});
 const dialog = document.querySelector('dialog');
@@ -1133,18 +1141,22 @@ let seeded;
 let disposeDirectory;
 const accountUI={show,notice,esc,link,workerEnabled,activeProfile,render};
 async function render(){
+  if(pilotCloud.liveEnabled)captureMailLink();
   disposeTenderWizard?.();disposeTenderWizard=null;
   disposeTeamTasks?.();disposeTeamTasks=null;
   disposeDirectory?.();disposeDirectory=null;
   const seq=++generation;const {page,id,index,params}=route();
   dialog.close();notice('');urls.forEach(URL.revokeObjectURL);urls=[];fileUrls=new WeakMap();current=null;
   const auth=currentAuth();
-  const isRegistration=registrationPages.includes(page);
+  const mailPage=pilotCloud.liveEnabled&&['mail-signup','mail-recovery','forgot','recover-code'].includes(page);
+  const isRegistration=mailPage||registrationPages.includes(page);
   const isSettings=['account','activate-worker'].includes(page);
   const isAccountPage=isRegistration||page==='join'||['login','start'].includes(page)||isSettings;
   document.body.dataset.surface = ['admin','admin-preview'].includes(page) ? 'admin' : page==='catalog' ? 'catalog'
     : isAccountPage&&!isSettings&&!(page==='start'&&auth?.user?.user_metadata?.belkhi_starting_mode) ? 'account' : 'app';
   try{
+    if(mailPage){emailScreen(page,accountUI);return;}
+    if(pilotCloud.liveEnabled&&['admin-preview','catalog','example'].includes(page)){location.replace('#'+(auth?accountDestination():'login'));return;}
     const pending=registrationStep();
     if(page==='join'){
       await renderTeamJoin(id,{...accountUI,syncNotificationBadge,isCurrent:()=>seq===generation,profile:myProfile,editProfile:p=>editProfile(p,true)});
@@ -1155,7 +1167,7 @@ async function render(){
       if(next.startsWith('join/')){location.replace('#'+next);return;}
     }
     if(pending && page!==pending){location.replace('#'+pending);return}
-    if(!auth && pilotCloud.pilotEnabled && page==='signup'){location.replace('#login?invite=');return}
+    if(!auth && pilotCloud.pilotEnabled && !pilotCloud.liveEnabled && page==='signup'){location.replace('#login?invite=');return}
     if(isRegistration){
       const guestStep=['signup','signup-confirm'].includes(page);
       if((auth && !pending) || (!auth && !guestStep)){
@@ -1166,7 +1178,7 @@ async function render(){
     }
     if(page==='admin-preview'){await adminPanel({id,params,...accountUI,isCurrent:()=>seq===generation,preview:true});return;}
     if(page==='admin'){
-      if(!auth){accountScreen('admin',accountUI,authError);screen.insertAdjacentHTML('beforeend','<a class="btn secondary" href="#admin-preview">Посмотреть демонстрацию админки</a>');return}
+      if(!auth){accountScreen('admin',accountUI,authError);if(!pilotCloud.liveEnabled)screen.insertAdjacentHTML('beforeend','<a class="btn secondary" href="#admin-preview">Посмотреть демонстрацию админки</a>');return}
       if(!isOwner()){
         show(null,'Администрирование','<p>У этого аккаунта нет прав администратора.</p>'+link('account','Настройки аккаунта','btn'));
         return;
@@ -1182,7 +1194,7 @@ async function render(){
     if(auth && !isAccountPage && accountDestination()==='start'){location.replace('#start');return}
     if(isAccountPage){
       accountScreen(page,accountUI,authError);
-      if(page==='login')installPilotInvite(screen);
+      if(page==='login'&&!pilotCloud.liveEnabled)installPilotInvite(screen);
       return;
     }
     if(page==='example'||(page==='works'&&currentSample()&&!params.has('notice'))){
@@ -1198,7 +1210,7 @@ async function render(){
       mountUnifiedCRM(screen,{jobs:[],people:[],offers:[],archive:sampleWorkspace(data,viewer,{eventKinds,eventActors})});
       return;
     }
-    if(!seeded)seeded=seed(records).catch(()=>{seeded=null});
+    if(!pilotCloud.liveEnabled&&!seeded)seeded=seed(records).catch(()=>{seeded=null});
     if(['market','apply','list','offers','profile','project','sent','works','crm','customer'].includes(page))await seeded;
     if(auth&&['market','apply','list','offers','profile','project','sent','works','crm','customer'].includes(page))await syncTenders(records);
     if(seq!==generation)return;

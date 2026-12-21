@@ -231,3 +231,9 @@ body[data-surface="account"] main:has(.registration) h1 {
 }
 
 .registration-code{margin:20px 0 10px}.registration-code summary{color:var(--green);cursor:pointer;font-size:14px;min-height:40px;display:flex;align-items:center}.registration-code input{margin-top:8px}.registration:has(.registration-code:not([open])) #registration-form>button[type=submit]{display:none}.registration-mailbox{margin-top:8px;text-decoration:none}
+.registration #access-form{display:grid;gap:10px}
+.registration #access-form input{width:100%;min-width:0}
+.registration input[autocomplete="one-time-code"]{letter-spacing:.35em;font-size:20px;text-align:center}
+.registration input[autocomplete="one-time-code"]::placeholder{letter-spacing:normal}
+.registration .registration-secondary{display:block;text-align:center;min-height:42px}
+.registration .registration-intro{overflow-wrap:anywhere}

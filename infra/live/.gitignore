@@ -1,0 +1,8 @@
+node_modules/
+/compose.yaml
+/bootstrap.sh
+/modules.sh
+/migrate.sh
+/backup.sh
+/archive.py
+/belkhi-backup.*

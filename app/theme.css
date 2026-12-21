@@ -191,3 +191,26 @@ body[data-surface="app"] #theme-toggle + #workspace-saved { margin-left: 0; }
 [data-theme="dark"] .team-assigned-work :is(.team-task-stage,.team-assigned-task summary small) { color:var(--muted); }
 [data-theme="dark"] .team-assigned-work .team-task-complete { color:var(--green); }
 [data-theme="dark"] .team-assigned-work .team-task-error { color:#ffada4; }
+
+/* Keep the owner dashboard on the same palette as the rest of the site. */
+:root[data-theme="dark"] body[data-surface="admin"] .admin-workspace {
+  --ad-muted: var(--muted);
+  --ad-green: var(--green);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .admin-workspace :is(.ad-card,.ad-overview-summary,.ad-table-wrap,.ad-table tr,.ad-mobile-nav,.ad-button:not(.ad-button-primary),.ad-input,.ad-select) {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .admin-workspace :is(.ad-overview-summary dl>div,.ad-sidebar,.ad-tabs,.ad-table td,.ad-table th,.ad-sidebar-bottom) {
+  border-color: var(--line);
+}
+:root[data-theme="dark"] body[data-surface="admin"] .head>span,
+:root[data-theme="dark"] .admin-workspace :is(.ad-overview-summary dt,.ad-overview-summary small,.ad-page-header p,.ad-sidebar-title,.ad-sidebar a,.ad-mobile-nav a,.ad-table td small,.ad-tab),
+:root[data-theme="dark"] .admin-workspace .ad-table td::before { color: var(--muted); }
+:root[data-theme="dark"] .admin-workspace :is(.ad-tab[aria-current],.ad-mobile-nav [aria-current],.ad-sidebar a:hover,.ad-sidebar [aria-current]) {
+  color: var(--green);
+  background: var(--mint);
+  border-color: var(--green);
+}

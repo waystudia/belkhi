@@ -1,3 +1,4 @@
+import * as cloud from './cloud.js';
 import {pendingTeamJoin, forgetTeamJoin} from './team-join-intent.js';
 import {projectUrl, publishableKey, publicEmailSignupEnabled} from './cloud.js';
 
@@ -115,6 +116,7 @@ async function acceptSession(session) {
 }
 
 export async function sendSignupEmail(email) {
+  if (cloud.liveEnabled) return api('/belkhi-mail/request',{method:'POST',token:null,body:{email,type:'signup'}});
   if (!emailSignupEnabled) {
     const intent = pendingTeamJoin();
     if (!intent?.signup) throw new Error('Подтверждение почты пока недоступно.');
@@ -146,7 +148,14 @@ export async function sendSignupEmail(email) {
   }
 }
 
+export async function verifyMail(type, proof) {
+  const session=await api('/belkhi-mail/verify',{method:'POST',token:null,body:{type,...proof}});
+  if(type==='signup')await acceptSession(session);
+  return session;
+}
+
 export async function verifySignupEmail(email, token) {
+  if(cloud.liveEnabled)return verifyMail('signup',{email,code:token});
   const session = await api('/auth/v1/verify', {
     method: 'POST', token: null, body: {email, token, type: 'email'}
   });

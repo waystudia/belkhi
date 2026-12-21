@@ -1,9 +1,10 @@
+import * as cloud from './cloud.js';
 import {afterTeamAuth} from './team-join-intent.js';
 import {accountDestination, currentAuth, currentIdentity, enableWorkerProfile, setStartingMode, signIn, signOut} from './auth.js';
 
 import {openWorkspaceRoute, replaceWorkspaceRoute} from './workspace-nav.js';
 
-export const demoMode = () => sessionStorage.getItem('belkhi-demo-session') === '1';
+export const demoMode = () => !cloud.liveEnabled && sessionStorage.getItem('belkhi-demo-session') === '1';
 
 export function reloadAt(page) {
   history.replaceState(null, '', '#' + page);
@@ -82,6 +83,7 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
       <div class="account-links">${link('customer', 'Профиль заказчика', 'btn')}
       <a class="btn" data-view-key="worker-profile-action" href="#${enabled ? 'worker' : 'activate-worker'}">${enabled ? 'Профиль исполнителя' : 'Стать исполнителем'}</a>
       ${enabled ? link('start', 'Выбрать рабочий режим', 'btn') : ''}
+      ${cloud.liveEnabled?link('forgot','Изменить пароль','btn'):''}
       <button type="button" id="account-logout">Выйти</button></div></div>`, activeProfile());
     root.querySelector('#account-logout').onclick = async event => {
       event.currentTarget.disabled = true;
@@ -101,8 +103,13 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
       <button class="primary wide">Войти</button>
     </form>
     <div class="entry-links">${admin ? link('login', 'Войти в аккаунт', 'back') : link('signup', 'Создать аккаунт', 'back')}
-      ${!admin ? '<button class="demo-link" type="button" id="demo-entry">Демонстрационная версия</button>' : ''}</div>
+      ${cloud.liveEnabled?link('forgot','Забыли пароль?','back'):''}
+      ${!admin && !cloud.liveEnabled ? '<button class="demo-link" type="button" id="demo-entry">Демонстрационная версия</button>' : ''}</div>
     </div>`, !admin && demoMode() ? 'worker' : '');
+  if(sessionStorage.getItem('belkhi-password-changed')){
+    sessionStorage.removeItem('belkhi-password-changed');
+    root.querySelector('#auth-feedback').textContent='Пароль изменён. Войдите с новым паролем.';
+  }
   root.querySelector('#demo-entry')?.addEventListener('click', () => {
     sessionStorage.setItem('belkhi-demo-session', '1');
     reloadAt('market');

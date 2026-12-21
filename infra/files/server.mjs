@@ -39,11 +39,11 @@ const serviceFiles = files({
   worker:(op,args={})=>request('belkhi_file_worker',{op,args},service,service),
   blobs:encryptedBlobs({
     async put(Key, Body) {
-      await s3.send(new PutObjectCommand({Bucket:bucket,Key,Body,ContentType:'application/octet-stream'}),
+      await s3.send(new PutObjectCommand({Bucket:bucket,Key:(process.env.S3_PREFIX || '')+Key,Body,ContentType:'application/octet-stream'}),
         {abortSignal:AbortSignal.timeout(9000)});
     },
     async get(Key) {
-      const result = await s3.send(new GetObjectCommand({Bucket:bucket,Key}),{abortSignal:AbortSignal.timeout(6000)});
+      const result = await s3.send(new GetObjectCommand({Bucket:bucket,Key:(process.env.S3_PREFIX || '')+Key}),{abortSignal:AbortSignal.timeout(6000)});
       if (!result.ContentLength || result.ContentLength > 5505052) {
         result.Body?.destroy();
         throw failure(502);

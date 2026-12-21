@@ -1,3 +1,5 @@
+import * as cloud from './cloud.js';
+import {mailbox, codeInput} from './email-access.js';
 import {
   accountDestination, claimUsername, currentAuth, emailSignupEnabled, sendSignupEmail, setBirthDate,
   setSignupPassword, signOut, usernameAvailable, verifySignupEmail
@@ -60,8 +62,13 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     intro = 'Письмо запрошено на <strong>' + esc(email) + '</strong>. Откройте письмо и нажмите кнопку входа — она может называться «Sign in». Ссылка должна открыться в этом же браузере.';
     const mailHost=email.endsWith('@gmail.com')?'https://mail.google.com/':/@(yandex\.ru|ya\.ru)$/.test(email)?'https://mail.yandex.ru/':/@(mail\.ru|inbox\.ru|bk\.ru|list\.ru)$/.test(email)?'https://e.mail.ru/':'';
     field=(mailHost?'<a class="btn primary wide registration-mailbox" href="'+mailHost+'" target="_blank" rel="noopener noreferrer">Открыть почту</a>':'')+'<p class="registration-feedback">После перехода по ссылке регистрация продолжится автоматически. Если письма нет, проверьте папку «Спам».</p><details class="registration-code"><summary>В письме есть код</summary><label for="registration-field">Код из письма</label>'+input('name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр"')+'</details>';
+    if(cloud.liveEnabled){
+      intro='Если адрес <strong>'+esc(email)+'</strong> ещё не зарегистрирован, мы отправим код и ссылку. Код действует 10 минут. Проверьте также папку «Спам».';
+      field=codeInput;
+    }
     submitLabel='Подтвердить код';
     secondary = '<button class="registration-secondary" type="button" id="registration-resend">Отправить письмо ещё раз</button>';
+    if(cloud.liveEnabled)secondary=mailbox(email)+secondary+link('forgot','Забыли пароль?','back');
     action = async value => {
       await verifySignupEmail(email, value);
       reloadAt(afterTeamAuth(accountDestination()));
@@ -71,6 +78,7 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     field = '<label for="registration-field">Пароль</label><div class="registration-password">' +
       input('name="password" type="password" autocomplete="new-password" minlength="8"') +
       '<button type="button" id="registration-password-toggle" aria-controls="registration-field">Показать</button></div>';
+    if(cloud.liveEnabled){intro=intro.replace('8 символов','10 символов');field=field.replace('minlength="8"','minlength="10"');}
     action = setSignupPassword;
   } else if (page === 'signup-birthday') {
     intro = 'Дата рождения хранится в данных аккаунта и не отображается в публичном профиле.';

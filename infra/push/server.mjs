@@ -57,7 +57,7 @@ createServer({requestTimeout:10000}, async (req, res) => {
     res.statusCode = e.status || 502;
     res.end('{}');
   }
-}).listen(8785, '127.0.0.1');
+}).listen(Number(process.env.PORT || 8785), '127.0.0.1');
 
 async function work() {
   let delay = 5000;

@@ -38,7 +38,7 @@ const options = choices => Object.entries(choices).map(([id,label]) => '<option 
 function addFeedback(logout, lastArea) {
   const box = document.createElement("details");
   box.id = "pilot-feedback";
-  box.innerHTML = `<summary class="btn secondary" style="width:100%">Оставить отзыв о тестировании</summary>
+  box.innerHTML = `<summary class="btn secondary" style="width:100%">${cloud.liveEnabled?'Оставить отзыв':'Оставить отзыв о тестировании'}</summary>
     <form class="entry-screen">
       <label>Где заметили проблему?<select name="area">${options(areas)}</select></label>
       <label>Что произошло?<select required name="kind"><option value="">Выберите вариант</option>${options(topics)}</select></label>
@@ -75,7 +75,7 @@ function addSummary(content) {
   const box = document.createElement("details");
   box.id = "pilot-summary";
   box.className = "ad-card";
-  box.innerHTML = `<summary>Тестирование · отзывы и ошибки</summary>
+  box.innerHTML = `<summary>${cloud.liveEnabled?'Отзывы и ошибки':'Тестирование · отзывы и ошибки'}</summary>
     <p class="ad-muted">Последние 30 дней. Считаем события, а не отдельных пользователей. Даты по Москве.</p>
     <button class="ad-button" type="button">Обновить</button>
     <p role="status"></p><div data-counts></div>`;
