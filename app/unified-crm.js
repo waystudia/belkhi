@@ -1,7 +1,9 @@
 import {installFilesBridge} from "./deal-files.js";
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
-export function mountUnifiedCRM(screen, { archive, crewDemo = false, noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
+import * as cloud from "./cloud.js";
+import { api, currentAuth } from "./auth.js";
+export function mountUnifiedCRM(screen, { archive, crewDemo = false, noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam, onRefresh }) {
   const scope = archive ? archive.viewer : accountKey("workspace");
   // Mount with the final URL so WebKit cannot restore an empty frame on Back.
   const frame = document.createElement("iframe");
@@ -16,11 +18,34 @@ export function mountUnifiedCRM(screen, { archive, crewDemo = false, noticeProje
     ["rebar",["","rebar"]],["floor",["-finish","floor"]],
     ["crew",["-finish","","people"]],["photos",["","", "photos"]],["documents",["-finish","", "documents"]]
   ]).get(notice);
-  const send = () =>
+  let channel;
+  const actor = currentAuth()?.user?.id;
+  const send = () => {
+    if (cloud.pilotEnabled === true && actor && scope === "workspace/" + actor && !archive && !crewDemo) {
+      channel?.port1.close();
+      channel = new MessageChannel();
+      const port = channel.port1;
+      const active = () => frame.isConnected && channel.port1 === port && currentAuth()?.user?.id === actor;
+      port.onmessage = async ({data}) => {
+        if (!active()) return;
+        const {id, type, body} = data;
+        if (type === "refresh") { onRefresh?.(); return; }
+        if (type !== "file" && type !== "sync") return;
+        try {
+          const result = type === "file" ?
+            await api("/belkhi-files/personal", {method:"POST",body:{...body,actorId:actor}}) :
+            await api("/rest/v1/rpc/belkhi_sync_workspace", {method:"POST",body:{...body,p_actor:actor}});
+          if (active()) port.postMessage({id,ok:true,result});
+        } catch (error) {
+          if (active()) port.postMessage({id,ok:false,status:error.status});
+        }
+      };
+    }
     frame.contentWindow?.postMessage(
       { type: "belkhi-crm-init", archive, jobs, people, offers, deletedProjectIds, teamInvitations, serverPeople, authoritativeTeamProjects, canInviteTeam },
-      location.origin,
+      location.origin, channel ? [channel.port2] : [],
     );
+  };
   const pendingInvites = new Set();
   const receive = async (e) => {
     if (!frame.isConnected || e.source !== frame.contentWindow || e.origin !== location.origin)
@@ -133,6 +158,7 @@ export function mountUnifiedCRM(screen, { archive, crewDemo = false, noticeProje
   screen.replaceChildren(frame);
   new MutationObserver(function (_, observer) {
     if (!frame.isConnected) {
+      channel?.port1.close();
       window.removeEventListener("message", receive);
       releaseFiles();
       observer.disconnect();

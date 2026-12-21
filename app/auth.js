@@ -225,6 +225,9 @@ export function enableWorkerProfile() {
 }
 
 export async function signOut() {
+  if ((await import('./cloud.js')).pilotEnabled) {
+    await import('./pilot-push.js').then(m=>m.stopPilotPush()).catch(()=>{});
+  }
   try {
     await api('/auth/v1/logout?scope=local', {method: 'POST'});
   } finally {

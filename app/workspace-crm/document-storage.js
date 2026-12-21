@@ -1,6 +1,6 @@
 // Store large local attachments outside the limited text quota. Old embedded files
 // stay readable. The database key always includes the current workspace.
-export function documentStorage(scope) {
+export function documentStorage(scope, download) {
   function transaction(action, key, file) {
     return new Promise((resolve, reject) => {
       const open = indexedDB.open('belkhi-local-files', 1);
@@ -36,7 +36,11 @@ export function documentStorage(scope) {
       }
     },
     async read(key) {
-      const entry = await transaction('get', key);
+      let entry = await transaction('get', key);
+      if (!entry && download) {
+        entry = await download(key);
+        if (entry?.bytes) await transaction('put', key, entry).catch(() => {});
+      }
       const blob = entry?.bytes ? new Blob([entry.bytes], { type: entry.type }) : entry;
       if (!(blob instanceof Blob)) throw Error('Файл недоступен в этом браузере.');
       return blob;

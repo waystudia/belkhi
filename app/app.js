@@ -1,3 +1,6 @@
+import * as pilotCloud from './cloud.js';
+import {installPilotInvite} from './pilot-invite.js';
+import {initPilotFeedback} from './pilot-feedback.js';
 import {confirmPhotoRemoval} from './photo-removal.js?v=20261206-team-link-2';
 import {saveProjectProgress} from './project-cloud.js';
 import {searchTeamCandidates,createTeamInviteLink,inviteTeamMember,listTeamMembers,listAssignedProjects} from './project-team-cloud.js?v=20261206-team-link-2';
@@ -34,13 +37,15 @@ let authError;
 try { await restoreAuth(); }
 catch (error) { authError = error.message; }
 if(currentAuth()) sessionStorage.removeItem('belkhi-demo-session');
-else if(!authError) sessionStorage.setItem('belkhi-demo-session','1');
+else if(!authError && !pilotCloud.pilotEnabled) sessionStorage.setItem('belkhi-demo-session','1');
 initializeAccountStorage();
 let profileSyncWarning='';
 try{await syncAccountProfiles(accountStorage);}catch{profileSyncWarning='Не удалось загрузить профиль с сервера. Проверьте подключение и обновите страницу.';}
 watchSession();
 initializeNotifications(demoMode);
 const screen = document.querySelector('#screen');
+initPilotFeedback();
+if(pilotCloud.pilotEnabled && currentAuth())void import('./pilot-push.js').then(m=>m.startPilotPush()).catch(()=>{});
 const dialog = document.querySelector('dialog');
 const roles = ['Создание тендера', 'Отклики', 'Профиль исполнителя', 'Мой объект'];
 const kinds = ['Строительство дома', 'Фундамент', 'Кровля', 'Электромонтаж', 'Отделочные работы'];
@@ -614,7 +619,7 @@ function marketTile(t,p){
 function tenderRow(t, target, status, ownerVisible=false){
   const attachment=t.files?.find(f=>isStoredFile(f) && f.type.startsWith('image/'));
   const thumb=attachment?'<img src="'+objectURL(attachment)+'" alt="">':t.photo?img(t.photo,''):'<span class="tender-placeholder" aria-hidden="true">⌂</span>';
-  return '<a class="tender-card" href="#'+esc(target)+'">'+thumb+'<div class="tender-details"><strong>'+esc(t.kind)+'</strong><span class="meta">'+esc(t.district)+' · '+esc(t.period)+'</span><div class="tender-price"><b>'+money(t.budget)+'</b><span class="tag">'+esc(status)+'</span></div>'+(ownerVisible?customerBadge(t):'')+'</div></a>';
+  return '<a class="tender-card" href="#'+esc(target)+'">'+thumb+'<div class="tender-details"><strong>'+esc(t.title||t.kind)+'</strong><span class="meta">'+esc(t.district)+' · '+esc(t.period)+'</span><div class="tender-price"><b>'+money(t.budget)+'</b><span class="tag">'+esc(status)+'</span></div>'+(ownerVisible?customerBadge(t):'')+'</div></a>';
 }
 
 function market(tenders,p,params){
@@ -860,7 +865,7 @@ async function workerScreen(page,id,params,seq){
       if (currentAuth()?.user?.id !== accountId) throw Error('Аккаунт изменился. Откройте «Работы» снова.');
       return result;
     };
-    mountUnifiedCRM(screen,{crewDemo:!accountId && demoMode(),noticeProject:!accountId && demoMode() && params.has('notice') ? 'crm-demo-'+p.id : '',teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
+    mountUnifiedCRM(screen,{onRefresh:()=>{if(isCurrent())render()},crewDemo:!accountId && demoMode(),noticeProject:!accountId && demoMode() && params.has('notice') ? 'crm-demo-'+p.id : '',teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
       onSpecialty:({membership,skill})=>managerAction(teamInvitations.find(i=>i.id===membership)?.tender_id,async()=>{
         const api=await import('./project-team-cloud.js?v=20261216-inbox-picker');
         return api.specialties({mid:membership,skill_name:skill});
@@ -909,7 +914,8 @@ async function workerScreen(page,id,params,seq){
     attachDeal(dealRoot,t,'manager',{refresh:render});
     const children=(await records('readonly',s=>s.getAll())).filter(child=>child.parentId===t.id);
     if(seq!==generation)return;
-    screen.insertAdjacentHTML('beforeend','<h3>Субподряд</h3>'+link('new?parent='+encodeURIComponent(t.id),'＋ Нанять на часть работ','btn secondary pill')+children.map(child=>tenderRow(child,(child.winner==null?'offers/':'project/')+child.id,child.winner==null?'Сравнить отклики · '+bids(child).length:'В работе')).join(''));return}
+    const canHire=!t.cloud || dealRoot.dataset.state==='active';
+    screen.insertAdjacentHTML('beforeend','<section data-subcontract'+(canHire||children.length?'':' hidden')+'><h3>Субподряд</h3><span data-hire'+(canHire?'':' hidden')+'>'+link('new?parent='+encodeURIComponent(t.id),'＋ Нанять на часть работ','btn secondary pill')+'</span>'+children.map(child=>tenderRow(child,(child.winner==null?'offers/':'project/')+child.id,child.winner==null?'Сравнить отклики · '+bids(child).length:'В работе')).join('')+'</section>');return}
   const own=myBid(t,p);
   const attachments=tenderMedia(t);
   const cover=attachments.find(file=>file.image);
@@ -1149,6 +1155,7 @@ async function render(){
       if(next.startsWith('join/')){location.replace('#'+next);return;}
     }
     if(pending && page!==pending){location.replace('#'+pending);return}
+    if(!auth && pilotCloud.pilotEnabled && page==='signup'){location.replace('#login?invite=');return}
     if(isRegistration){
       const guestStep=['signup','signup-confirm'].includes(page);
       if((auth && !pending) || (!auth && !guestStep)){
@@ -1173,7 +1180,11 @@ async function render(){
     }
     if(auth && page==='login'){location.replace('#'+accountDestination());return}
     if(auth && !isAccountPage && accountDestination()==='start'){location.replace('#start');return}
-    if(isAccountPage){accountScreen(page,accountUI,authError);return}
+    if(isAccountPage){
+      accountScreen(page,accountUI,authError);
+      if(page==='login')installPilotInvite(screen);
+      return;
+    }
     if(page==='example'||(page==='works'&&currentSample()&&!params.has('notice'))){
       const viewer=page==='example'?id:currentSample().id;
       if(auth||!samplePeople.some(p=>p.id===viewer)){location.replace('#market');return}

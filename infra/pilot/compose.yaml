@@ -1,0 +1,108 @@
+name: belkhi
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASS}
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  auth:
+    image: supabase/gotrue:v2.199.0
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["127.0.0.1:9999:9999"]
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: https://${DOMAIN}/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${AUTH_PASS}@db:5432/postgres?sslmode=disable
+      GOTRUE_SITE_URL: https://${DOMAIN}
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_EXP: 1800
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_PASSWORD_MIN_LENGTH: 10
+  rest:
+    image: postgrest/postgrest:v14.18
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${REST_PASS}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_OPENAPI_MODE: disabled
+      PGRST_DB_MAX_ROWS: 1000
+  moderation:
+    image: denoland/deno:alpine
+    network_mode: host
+    restart: unless-stopped
+    user: deno
+    volumes:
+      - ../../supabase/functions/belkhi-moderation:/srv:ro
+    environment:
+      SUPABASE_URL: http://127.0.0.1:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      DENO_NO_UPDATE_CHECK: "1"
+    command: ["run", "--allow-net=127.0.0.1:8000,127.0.0.1:8783", "--allow-env", "/srv/index.ts"]
+  files:
+    image: node:22-bookworm-slim
+    network_mode: host
+    restart: unless-stopped
+    user: node
+    volumes:
+      - ../files:/app:ro
+    working_dir: /app
+    env_file: /etc/belkhi/s3.env
+    environment:
+      SUPABASE_URL: http://127.0.0.1:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      FILES_ENCRYPTION_KEY: ${FILES_ENCRYPTION_KEY}
+    command: ["node", "server.mjs"]
+  invite:
+    image: node:22-bookworm-slim
+    network_mode: host
+    restart: unless-stopped
+    user: node
+    volumes:
+      - ../invite:/app:ro
+      - /var/lib/belkhi-invites:/var/lib/belkhi-invites
+    working_dir: /app
+    environment:
+      SUPABASE_URL: http://127.0.0.1:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      DOMAIN: ${DOMAIN}
+    command: ["node", "server.mjs"]
+  push:
+    image: node:22-bookworm-slim
+    network_mode: host
+    restart: unless-stopped
+    user: node
+    volumes:
+      - ../push:/app:ro
+    working_dir: /app
+    env_file: /etc/belkhi/push.env
+    environment:
+      SUPABASE_URL: http://127.0.0.1:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      VAPID_SUBJECT: https://${DOMAIN}
+    command: ["node", "server.mjs"]
+volumes:
+  pg:

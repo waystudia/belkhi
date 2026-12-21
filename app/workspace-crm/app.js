@@ -1,4 +1,5 @@
 import {documentStorage} from "./document-storage.js";
+import {createPersonalSync} from "./personal-sync.js";
 import {bindFilesOverview} from "../deal-files.js";
 import {createCrewPreview} from "./crew-roles.js?v=20261220-units";
 import {demoRequests,storeDemo} from "../demo-specialties.js";
@@ -15,7 +16,8 @@ const root = document.querySelector("#app");
 const detail = document.querySelector("#detail");
 const scope = new URL(location.href).searchParams.get("scope") || "guest";
 const storageKey = "belkhi-unified-crm-v1/" + scope;
-const documentFiles=documentStorage(scope);
+let personalSync;
+const documentFiles=documentStorage(scope, key => personalSync?.download(key));
 const snapshotDate = new Date().toLocaleDateString("en-CA");
 const url = new URL(location.href);
 const variant = {
@@ -87,10 +89,11 @@ function readState() {
   local.people.unshift(...state.people.filter(p=>String(p.id).startsWith("contractor-")));
   return local;
 }
-function saveState() {
+function saveState(fromServer = false) {
   if(archive)return false;
   try {
-    localStorage.setItem(storageKey, JSON.stringify(withoutAgreements(state)));
+    if (personalSync && !fromServer) personalSync.save(withoutAgreements(state));
+    else localStorage.setItem(storageKey, JSON.stringify(withoutAgreements(state)));
     const people = state.people.filter(member=>!member.serverMember).map(member => ({id:member.id,name:member.name,role:member.role || member.job || ""}));
     const encodedPeople = JSON.stringify(people);
     if (parent !== window && publishedPeople !== encodedPeople) {
@@ -98,9 +101,10 @@ function saveState() {
       publishedPeople = encodedPeople;
     }
     return true;
-  } catch {
+  } catch (error) {
     notify(
-      "Не удалось сохранить изменения. Проверьте доступ к хранилищу браузера.",
+      error.message === "stale" ? "Работы изменились в другой вкладке. Откройте карточку заново." :
+        "Не удалось сохранить изменения. Проверьте доступ к хранилищу браузера.",
     );
     return false;
   }
@@ -269,7 +273,13 @@ function progress(id) {
   };
 }
 function progressBar(id) {
-  const value = progress(id);
+  const item = project(id);
+  const label = item?.dealLabel;
+  const value = label?.role === "foreman" && label.tasks > 0
+    ? {total:label.tasks, done:label.completed, percent:Math.round(100 * label.completed / label.tasks)}
+    : progress(id);
+  if (!value.total && label?.status==="closed") return '<span class="muted">Объект закрыт</span>';
+  if (!value.total && item?.teamAccess) return '<span class="muted">Нет назначенных задач</span>';
   if(archive&&!value.total)return '<span class="muted">План не составлен</span>';
   if (!value.total) return '<span class="muted">Добавьте задачи в план</span>';
   return (
@@ -445,6 +455,11 @@ function nextWork(tasks) {
 }
 function objectTaskAction(item) {
   if(archive && item.price)return `<button class="object-next" data-project="${esc(item.id)}"><small>Согласовано</small><span>${money(item.price)}</span></button>`;
+  const label = item.dealLabel;
+  if (label?.status==="closed" || (item.teamAccess && !projectTasks(item.id).length)) {
+    const title = label?.status==="closed" ? "Работы приняты" : label?.role==="foreman" ? "Задачи бригады" : "Команда";
+    return `<button class="object-next" data-project="${esc(item.id)}"><small>${title}</small><span>Открыть объект</span></button>`;
+  }
   const task = nextWork(projectTasks(item.id))[0];
   return task ? '<button class="object-next" data-task="' + esc(task.id) + '" aria-label="Открыть задачу: ' + esc(task.name) + '"><small>Следующая задача</small><span>' + esc(task.name) + '</span></button>' :
     '<button class="object-next" data-project="' + esc(item.id) + '"><small>' + (projectTasks(item.id).length ? "План выполнен" : "План ещё не создан") + '</small><span>' + (projectTasks(item.id).length ? "Открыть объект" : "Добавить задачи") + '</span></button>';
@@ -1016,7 +1031,7 @@ function render() {
     }[view] +
     "</h2>" +
     (view==="projects"?'<div class="map-title-actions"><button class="primary" data-action="work-map">'+icon("map")+'Карта</button>'+primary(...action)+'</div>':primary(...action)) +
-    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: 'Кнопка «Документ» добавляет запись только в этом браузере.'}[view] + '</p>' + (["day","tasks","team"].includes(view) ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
+    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: personalSync ? 'Личные записи по своим объектам доступны на ваших устройствах.' : 'Кнопка «Документ» добавляет запись только в этом браузере.'}[view] + '</p>' + (["day","tasks","team"].includes(view) ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
     {
@@ -1040,6 +1055,7 @@ function render() {
     root.querySelector("#work-content").after(title);
   }
   layoutCrew();
+  personalSync?.mount();
   enhanceSelects(root);
   document.querySelector("#workspace-search").oninput = (e) => {
     query = e.target.value;
@@ -1570,7 +1586,7 @@ function expensePanel(item) {
       <b>${money(row.cents/100)}</b>
       ${row.photo ? `<details><summary>Фото расхода</summary><img alt="Фото расхода" loading="lazy" ${row.photo.url.startsWith("idb:") ? `data-idb="${esc(row.photo.url)}"`:`src="${esc(storedAttachmentURL(row.photo))}"`}></details>` : ""}
     </div>`).join("")}
-    <p class="form-note">Документы, оплаты и расходы хранятся в этом браузере.</p>
+    <p class="form-note">${personalSync ? "Документы, оплаты и расходы синхронизируются с вашим аккаунтом." : "Документы, оплаты и расходы хранятся в этом браузере."}</p>
   </div>`;
 }
 function documentPanel(doc) {
@@ -1584,7 +1600,7 @@ function documentPanel(doc) {
     ${archive ? attachment(doc.file)+archiveItems(doc) : `<section class="document-file-section"><h3>Файл документа</h3>${doc.file ? attachment(doc.file)+removePhotoButton('document',doc.id)+'<button type="button" class="secondary" data-share-file="'+esc(doc.id)+'">Поделиться файлом</button><details class="document-replace-file"><summary>Заменить файл</summary>' : '<p>Файл не добавлен. Прикрепите его, когда получите цифровую копию.</p>'}<form id="document-file-form" data-id="${esc(doc.id)}"><label>${doc.file ? "Новый файл документа" : "Файл документа"}<input name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><button type="submit" class="secondary">${doc.file ? "Заменить файл" : "Прикрепить файл"}</button></form>${doc.file ? '</details>' : ''}</section>`}
     ${contract ? `<section class="document-payments"><h3>Оплаты по договору</h3>${amount > 0 ? '<dl class="document-payment-totals"><div><dt>Сумма договора</dt><dd>'+money(amount)+'</dd></div><div><dt>Записано оплат</dt><dd>'+money(paid)+'</dd></div><div><dt>Осталось получить</dt><dd>'+money(remaining)+'</dd></div></dl>' : '<p>Сумма договора не указана. Оплаты можно записывать для договора с указанной суммой.</p>'}${amount > 0 && remaining > 0 ? '<button type="button" class="primary" data-payment="'+esc(doc.id)+'">Записать полученную оплату</button>' : amount > 0 ? '<p class="document-paid-note">Вся сумма договора отмечена полученной.</p>' : ''}<p class="form-note">Это ручной учёт. Запись не выполняет перевод и не подтверждает его в банке.</p><section class="payment-history"><h3>История записей об оплате</h3>${payments.map(payment=>'<article><div><strong>'+money(payment.amount)+'</strong><span>'+esc(payment.method)+'</span></div><p>Дата оплаты: '+fullDate(payment.date)+'</p>'+(payment.note?'<p>'+esc(payment.note)+'</p>':'')+attachment(payment.receipt)+removePhotoButton('receipt',doc.id,payment.id)+'</article>').join('') || '<p>Записей пока нет. Добавьте оплату, когда фактически её получите.</p>'}</section></section>` : ""}
     <details class="document-card-export"><summary>Учётная карточка</summary><p>Скачать текстовую запись для своего учёта. Это не файл договора и не подписанный документ.</p><button type="button" class="secondary" data-download="${esc(doc.id)}">Скачать учётную карточку · TXT</button></details>
-    <p class="document-storage-note">Карточка, файлы и записи об оплатах хранятся только в этом браузере. Заказчик и другие устройства их не увидят.</p></div>`;
+    <p class="document-storage-note">${personalSync && item && !item.cloud ? "Карточка, файлы и записи об оплатах доступны только вашему аккаунту." : "Карточка, файлы и записи об оплатах хранятся только в этом браузере. Заказчик и другие устройства их не увидят."}</p></div>`;
 }
 function documentFileLabel(doc) {
   if(doc.agreement)return "Согласовано в Белхи";
@@ -1600,7 +1616,7 @@ function syncDocumentFields(form) {
 }
 document.addEventListener("change",event=>syncDocumentFields(event.target.form));
 function newDocumentForm() {
-  return panelHeader("Личный документ") + `<div class="detail-body document-compose"><form id="document-form"><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа"><option>Договор</option><option>Акт</option><option>Смета</option></select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Если сумма неизвестна, оставьте 0.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">Запись останется только в этом браузере. Для обмена используйте «Общие документы и оплаты» в карточке сделки.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
+  return panelHeader("Личный документ") + `<div class="detail-body document-compose"><form id="document-form"><label>Название документа<input name="name" required maxlength="120" placeholder="Например, договор на отделку"></label><div class="form-pair"><label>Объект<select name="project" aria-label="Объект" required>${options(state.projects,history.state?.localDocumentProject || projectFilter)}</select></label><label>Тип документа<select name="kind" aria-label="Тип документа"><option>Договор</option><option>Акт</option><option>Смета</option></select></label></div><div class="form-pair"><label>Дата документа<input type="date" name="date" required value="${crmToday()}"></label><label data-contract-amount>Сумма договора, ₽<input name="amount" type="number" min="0" max="1000000000" step="0.01" value="0"><small>Если сумма неизвестна, оставьте 0.</small></label></div><label>Файл документа · по желанию<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><p class="form-note">${personalSync ? "Для личных объектов записи синхронизируются. Для общих объектов личная запись останется в этом браузере." : "Запись останется только в этом браузере."} Для обмена используйте «Общие документы и оплаты» в карточке сделки.</p><div class="form-actions"><button type="submit" class="primary">Сохранить документ</button></div></form></div>`;
 }
 function measureProject() {
   const intro = detail.querySelector(".project-detail-intro");
@@ -1629,7 +1645,7 @@ function paintPanel() {
     body=panelHeader("Карта объектов")+'<div class="detail-body map-canvas"><div class="work-map" aria-label="Карта объектов"></div></div>';
   }
   if(route==="address" && project(id)){
-    body=panelHeader("Адрес объекта")+`<div class="detail-body"><form id="address-form" data-id="${esc(id)}"><strong>${esc(project(id).name)}</strong><label>Адрес<input name="address" maxlength="240" placeholder="Город, улица, дом" value="${esc(locations[id]?.address||'')}"></label><p>Нажмите на карту в месте проведения работ.</p><div class="work-map" aria-label="Выбор точки"></div><small role="status">${locations[id]?.point?'Точка выбрана':''}</small><button class="primary">Сохранить адрес и точку</button><small>Сохраняется в этом браузере.</small></form></div>`;
+    body=panelHeader("Адрес объекта")+`<div class="detail-body"><form id="address-form" data-id="${esc(id)}"><strong>${esc(project(id).name)}</strong><label>Адрес<input name="address" maxlength="240" placeholder="Город, улица, дом" value="${esc(locations[id]?.address||'')}"></label><p>Нажмите на карту в месте проведения работ.</p><div class="work-map" aria-label="Выбор точки"></div><small role="status">${locations[id]?.point?'Точка выбрана':''}</small><button class="primary">Сохранить адрес и точку</button><small>${personalSync && !project(id).cloud ? "Синхронизируется с вашим аккаунтом." : "Сохраняется в этом браузере."}</small></form></div>`;
   }
   if (route === "edit-task") {
     const task = state.tasks.find((item) => item.id === id);
@@ -1679,7 +1695,7 @@ function paintPanel() {
       panelHeader("Добавить работника") +
       '<div class="detail-body"><form id="person-form"><label>Имя и фамилия<input name="name" required maxlength="70"></label><label>Специальность<input name="role" required maxlength="70" placeholder="Например, штукатур"></label>' +
       inputFile("Фото работника", "photo", "image/jpeg,image/png,image/webp") +
-      '<p class="form-note">Работник сохранится в этом браузере для локальных задач. Это не приглашение в аккаунт Белхи.</p><div class="form-actions"><button class="primary">Добавить работника</button></div></form></div>';
+      '<p class="form-note">' + (personalSync ? "Работник сохранится в вашем аккаунте для личных задач." : "Работник сохранится в этом браузере для локальных задач.") + ' Это не приглашение в аккаунт Белхи.</p><div class="form-actions"><button class="primary">Добавить работника</button></div></form></div>';
   if (route === "new-project")
     body =
       panelHeader("Новый объект") +
@@ -2254,7 +2270,7 @@ function applyWorkspaceInput(input) {
       mapContractor:item.mapContractor, winningTerms:item.winningTerms || "", kind: item.kind || "", place: item.district || "",
       image: item.photo || (item.cloud ? "" : "site"),
       thumbnailUrl: safeThumbnail(item.thumbnailUrl), manager: "",
-      due: validDue(item.dealLabel?.due||item.due),
+      due: validDue(item.dealLabel?.due||item.due), closed:validDue(item.dealLabel?.closedOn),
       phase: item.cloud ? currentPhase?.name || (phases.length ? "План выполнен" : "План ещё не создан") : phases.find(x => x.tasks?.some(t => !t.done))?.name || "Подготовка",
       budget: Number(item.cloud ? item.bids?.find(bid => bid.id === item.winner)?.price || item.budget : item.budget) || 0, legacy: true, cloud: !!item.cloud, demo: !!item.demo,
       projectSkill:item.projectSkill, dealLabel:item.dealLabel, projectRevision: item.projectRevision, canInviteTeam: item.canInviteTeam === true, teamAccess: item.teamAccess === true,
@@ -2331,7 +2347,7 @@ async function initializeWorkspace() {
     window.addEventListener("message", function receive(e) {
       if (e.source !== parent || e.origin !== location.origin || e.data?.type !== "belkhi-crm-init") return;
       if (initialized && archive) return;
-      if (!initialized) {initialized = true; resolve(e.data); return;}
+      if (!initialized) {initialized = true; resolve({...e.data, port:e.ports[0]}); return;}
       applyWorkspaceInput(e.data);
       render();
       paintPanel();
@@ -2345,6 +2361,19 @@ async function initializeWorkspace() {
     expandedStatuses=new Set(["done"]);
     document.body.classList.add("archive");
     return;
+  }
+  if (input.port && scope.startsWith("workspace/")) {
+    personalSync = createPersonalSync({
+      port: input.port, storageKey, files: documentFiles, getState: () => state,
+      idle: () => !detail.open && !document.querySelector("dialog[open], input:focus, textarea:focus, select:focus"),
+      apply(next) {
+        const previous = state;
+        state = next;
+        if (!saveState(true)) { state = previous; throw Error("storage"); }
+        if (projectFilter && !project(projectFilter)) projectFilter = "";
+        render();
+      },
+    });
   }
   applyWorkspaceInput(input);
 }
@@ -2400,7 +2429,7 @@ function hydrateFiles(){
         for(const link of node.querySelectorAll("a"))link.href=url;
         node.hidden=false;
       }
-    }catch{node.replaceWith("Файл недоступен в этом браузере.");}
+    }catch{node.replaceWith(personalSync ? "Файл недоступен. Проверьте подключение и откройте карточку заново." : "Файл недоступен в этом браузере.");}
   });
 }
 function storedAttachmentURL(file) {
@@ -2650,7 +2679,7 @@ function extendPanel(route, id, body) {
   if (route === "new-journal") {
     const localProjects = state.projects.filter(item => !item.cloud);
     if (!localProjects.length && state.projects.length) return panelHeader("Отчёт по общему объекту") + '<div class="detail-body shared-task-choices"><p class="form-note">Отчёт по общему объекту добавляется в его задаче. Выберите объект и откройте нужную задачу.</p>' + state.projects.map(item => '<button type="button" class="secondary shared-task-choice" data-project="' + esc(item.id) + '"><strong>' + esc(item.name) + '</strong><small>Открыть задачи объекта</small></button>').join("") + '</div>';
-    return panelHeader("Запись в журнал") + '<div class="detail-body"><form id="journal-form"><label>Объект<select name="project" required>' + options(localProjects,projectFilter) + '</select></label><label>Что сделано<textarea name="name" required maxlength="1500" rows="4" placeholder="Кратко опишите работу или важное изменение"></textarea></label>' + inputFile("Фото · по желанию","photo","image/jpeg,image/png,image/webp") + '<p class="form-note">Эта отдельная заметка сохранится в этом браузере. Общие отчёты заказчику добавляются через задачи общего объекта.</p><button type="submit" class="primary">Добавить запись</button></form></div>';
+    return panelHeader("Запись в журнал") + '<div class="detail-body"><form id="journal-form"><label>Объект<select name="project" required>' + options(localProjects,projectFilter) + '</select></label><label>Что сделано<textarea name="name" required maxlength="1500" rows="4" placeholder="Кратко опишите работу или важное изменение"></textarea></label>' + inputFile("Фото · по желанию","photo","image/jpeg,image/png,image/webp") + '<p class="form-note">' + (personalSync ? "Запись сохранится в вашем аккаунте." : "Эта отдельная заметка сохранится в этом браузере.") + ' Общие отчёты заказчику добавляются через задачи общего объекта.</p><button type="submit" class="primary">Добавить запись</button></form></div>';
   }
   if (route === "payment") {
     const doc = state.documents.find(item=>item.id === id);

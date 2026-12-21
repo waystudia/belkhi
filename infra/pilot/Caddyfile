@@ -1,0 +1,52 @@
+(api) {
+ handle_path /auth/v1/* {
+  reverse_proxy 127.0.0.1:9999
+ }
+ handle_path /rest/v1/* {
+  reverse_proxy 127.0.0.1:3000
+ }
+}
+http://127.0.0.1:8000 {
+ bind 127.0.0.1
+ import api
+}
+PILOT_DOMAIN {
+ encode gzip
+ header {
+  -Server
+  X-Content-Type-Options nosniff
+  X-Frame-Options SAMEORIGIN
+  Referrer-Policy no-referrer
+  Permissions-Policy "microphone=(), geolocation=(self), camera=(self)"
+  Cache-Control "no-store"
+  Strict-Transport-Security "max-age=86400"
+ }
+ request_body {
+  max_size 15MB
+ }
+ @login path /auth/v1/user /auth/v1/token /auth/v1/logout
+ handle @login {
+  uri strip_prefix /auth/v1
+  reverse_proxy 127.0.0.1:9999
+ }
+ handle_path /rest/v1/* {
+  reverse_proxy 127.0.0.1:3000
+ }
+ handle /functions/v1/belkhi-moderation {
+  reverse_proxy 127.0.0.1:8783
+ }
+ handle /belkhi-push/* {
+  reverse_proxy 127.0.0.1:8785
+ }
+ handle /belkhi-invite/redeem {
+  reverse_proxy 127.0.0.1:8784
+ }
+ handle /belkhi-files/* {
+  reverse_proxy 127.0.0.1:8782
+ }
+ handle {
+  header Cache-Control "no-cache"
+  root * /srv/belkhi
+  file_server
+ }
+}

@@ -368,3 +368,17 @@ input[type="file"] {
   min-height: 0;
   accent-color: var(--green);
 }
+
+.personal-sync:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.personal-sync button { flex: 1 1 110px; min-height: 40px; }

@@ -1,0 +1,9 @@
+{
+  "name":"belkhi-push",
+  "private":true,
+  "version":"1.0.0",
+  "engines":{"node":">=22"},
+  "scripts":{"start":"node server.mjs","test":"node --test *.test.mjs"},
+  "dependencies":{"web-push":"4.0.0"},
+  "devDependencies":{"@electric-sql/pglite":"0.6.3"}
+}

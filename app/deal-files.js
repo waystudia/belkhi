@@ -1,4 +1,5 @@
 import { api, currentAuth } from './auth.js';
+import * as cloud from './cloud.js';
 
 const keyPattern = /^(agreement-)?[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const dateNow = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(new Date());
@@ -12,9 +13,10 @@ async function server(id, action, payload = {}, account = currentAuth()?.user?.i
   if (!account || !keyPattern.test(id) || currentAuth()?.user?.id !== account)
     throw Error('Обновите страницу и войдите в аккаунт.');
   try {
-    const answer = await api('/rest/v1/rpc/belkhi_deal_files', {
+    const external = cloud.pilotEnabled === true && action === 'file';
+    const answer = await api(external ? '/belkhi-files/read' : '/rest/v1/rpc/belkhi_deal_files', {
       method: 'POST',
-      body: { project_id: id, action, payload },
+      body: external ? { project_id: id, file_id: payload.id } : { project_id: id, action, payload },
     });
     if (currentAuth()?.user?.id !== account) throw Error('Аккаунт изменился.');
     return answer;

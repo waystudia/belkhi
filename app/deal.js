@@ -110,6 +110,12 @@ export function attachDeal(root,t,role,{plan=t.plan||[],initial,refresh,files=tr
   const summary=document.querySelector('[data-deal-status]');
   if(summary)summary.remove();
   if(d.role==='manager'){
+   root.dataset.state=d.status;
+   const sub=document.querySelector('[data-subcontract]');
+   if(sub){
+    sub.querySelector('[data-hire]').hidden=!live;
+    sub.hidden=!live&&!sub.querySelector('.tender-card');
+   }
    const budget=document.querySelector('.crm-overview dd');
    if(budget&&d.quote==='approved')budget.textContent=money(d.contract);
    for(const node of document.querySelectorAll('.crm-plan [data-crm-task]')){

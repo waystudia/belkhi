@@ -183,3 +183,11 @@ body[data-surface="app"] #theme-toggle + #workspace-saved { margin-left: 0; }
   border-color: var(--green);
   color: white;
 }
+
+[data-theme="dark"] .object-group h3 { background:var(--panel); color:var(--ink); }
+[data-theme="dark"] .object-group h3 small { color:var(--muted); }
+[data-theme="dark"] .tender-card:is(:hover,:focus-visible,:active) { background:var(--mint); }
+[data-theme="dark"] .deal-panel .deal-bar span { color:var(--green); background:var(--mint); }
+[data-theme="dark"] .team-assigned-work :is(.team-task-stage,.team-assigned-task summary small) { color:var(--muted); }
+[data-theme="dark"] .team-assigned-work .team-task-complete { color:var(--green); }
+[data-theme="dark"] .team-assigned-work .team-task-error { color:#ffada4; }

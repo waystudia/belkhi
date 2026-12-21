@@ -1,0 +1,5 @@
+S3_ENDPOINT=https://s3.ru1.storage.beget.cloud
+S3_BUCKET=your-private-pilot-bucket
+S3_REGION=ru1
+S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY=
