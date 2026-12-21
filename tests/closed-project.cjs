@@ -22,7 +22,7 @@ async function check(engine, width) {
         await tap('.crm-heading .modern-select-trigger');
         const title={customer:'Тестовый заказчик',manager:'Тестовый специалист',member:'Тестовый рабочий'}[role];
         await frame.getByRole('option',{name:title,exact:true}).tap();
-        await page.waitForURL('**/#example/'+expected);
+        await page.waitForURL(url=>url.hash==='#example/'+expected);
       }
       await find('#archive-role option[value="'+expected+'"][selected]').waitFor({state:'attached'});
       assert.equal(await find('.object-heading').count(),['member','customer'].includes(role)?2:1);
