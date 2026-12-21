@@ -1,6 +1,7 @@
 import {createServer} from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {writeFile} from 'node:fs/promises';
+import {Resolver} from 'node:dns/promises';
 import nodemailer from 'nodemailer';
 
 const env=process.env;
@@ -12,6 +13,24 @@ const smtp=qa || !env.SMTP_PASS ? null : nodemailer.createTransport({
   host:'smtp.mail.selcloud.ru',port:1127,secure:true,auth:{user:env.SMTP_USER,pass:env.SMTP_PASS},
   connectionTimeout:6500,socketTimeout:10000,disableFileAccess:true,disableUrlAccess:true
 });
+// During initial provisioning Selectel accepts SMTP login before the domain is linked.
+// Avoid issuing codes and registering users until the signing record is published.
+const resolver=new Resolver({timeout:2000,tries:2});
+let signingReady=qa, signingCheck, retryAfter=0;
+async function ensureSender(){
+  if(signingReady)return;
+  if(!smtp||!env.MAIL_FROM||Date.now()<retryAfter)throw 503;
+  signingCheck??=resolver.resolveTxt('selcloud._domainkey.'+env.DOMAIN)
+    .then(rows=>rows.some(row=>/(?:^|;)\s*p\s*=\s*[a-z\d+/]+/i.test(row.join(''))))
+    .catch(()=>false)
+    .then(ready=>{
+      signingReady=ready;
+      if(!ready)retryAfter=Date.now()+15000;
+      signingCheck=undefined;
+    });
+  await signingCheck;
+  if(!signingReady)throw 503;
+}
 const buckets=new Map();
 function limit(key,cap,seconds){
   const now=Date.now();
@@ -52,7 +71,11 @@ async function deliver(email,type,id){
       if(!info.accepted?.length) throw Error();
     }
     state='sent';
-  }catch{console.error('mail delivery failed',type);}
+  }catch(error){
+    // Never log addresses, provider response text, codes or links.
+    console.error('mail delivery failed',type,Number.isInteger(error)?'auth':'smtp',
+      Number.isInteger(error)?error:Number(error?.responseCode)||0);
+  }
   await record(state,email,type,id);
 }
 const errors={400:'Проверьте введённые данные.',403:'Код или ссылка недействительны. Запросите новое письмо.',429:'Слишком много попыток. Попробуйте позже.',503:'Отправка временно недоступна. Попробуйте позже.'};
@@ -79,8 +102,8 @@ const server=createServer({requestTimeout:12000},async(req,res)=>{
     const valid=email.length<=254 && /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,63}$/.test(email);
     if(req.url==='/belkhi-mail/request'){
       if(!valid || (!qa && email.endsWith('.invalid')))throw 400;
-      if(!qa&&(!smtp||!env.MAIL_FROM))throw 503;
       limit('send'+ip,12,900);
+      await ensureSender();
       limit('delay'+email+type,1,qa?1:60);
       limit('addr'+email,6,3600);
       const id=await record('reserve',email,type);
