@@ -7,11 +7,11 @@ import {initializeNotifications,syncNotificationBadge,renderNotifications} from 
 import {renderTeamJoin} from './team-join.js';
 import {afterTeamAuth,forgetTeamJoin} from './team-join-intent.js';
 import {syncAccountProfiles,saveAccountProfile,makeProfileAvatar} from './profile-cloud.js';
-import {sampleCustomer,sampleWorkers,samplePeople,exampleHTML} from './example.js';
+import {sampleCustomer,sampleWorkers,samplePeople,sampleWorkspace} from './example.js?v=crm1';
 import {eventKinds,eventActors,adminPanel,restoreAdminNavigation} from './admin-panel.js?v=20261221-sample';
 import {demoCustomers,demoSpecialists} from './demo-fixtures.js';
 import {publishTender,submitTenderBid,chooseTenderBid,syncTenders} from './tender-cloud.js?v=20261202-1';
-import {mountUnifiedCRM} from './unified-crm.js?v=20261221-sample';
+import {mountUnifiedCRM} from './unified-crm.js?v=20261221-archive';
 import {serviceAreas,servicePlaces,serviceRegion,territoryIncludes} from './service-places.js?v=20261111-2';
 import {portfolio,demoRoleSwitch,resumeExamples} from './portfolio.js?v=20261216-jobs';
 import {estimateRequest,agreementJobs,bidPlan,approvedPlan} from './estimate-data.js?v=20261220-tender';
@@ -87,7 +87,7 @@ function demoSelector(){
     '<option value="local" '+(!accountStorage.getItem('belkhi-demo-specialist')&&activeProfile()==='worker'?'selected':'')+'>Мой профиль специалиста</option>'+
     '<optgroup label="Заказчики">'+[sampleCustomer,...demoCustomers].map(p=>'<option value="customer:'+p.id+'" '+(viewerId()==='demo-customer:'+p.id?'selected':'')+'>'+esc(p.name)+' · '+esc(p.city)+'</option>').join('')+'</optgroup>'+
     '<optgroup label="Специалисты">'+[...sampleWorkers,...demoSpecialists,...directoryWorkers].map(p=>'<option value="worker:'+p.id+'" '+(viewerId()==='demo-worker:'+p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</optgroup></select></label>'+
-    (currentSample()&&route().page!=='example'?link('example/'+currentSample().id,'Фундамент дома 120 м² · Смотреть пример','btn secondary'):'');
+    (currentSample()&&route().page!=='example'?link('example/'+currentSample().id,'Открыть мои объекты','btn secondary'):'');
 }
 function bids(t) {
   if(t.cloud)return t.bids||[];
@@ -129,7 +129,7 @@ function bottomNav(page, params){
     [activeProfile(),'Профиль','person']
   ];
   const active = directoryPages.includes(page) || (page==='market' && params.get('view')==='grid') ? 'specialists'
-    : ({crm:'works','team-project':'works',manual:'works',crew:'works',apply:'market',sent:'works',offers:'list',
+    : ({example:'works',crm:'works','team-project':'works',manual:'works',crew:'works',apply:'market',sent:'works',offers:'list',
       profile:'list',project:'list',customer:activeProfile(),worker:activeProfile(),account:activeProfile(),'activate-worker':activeProfile()})[page] || page;
   const nav=document.querySelector('#bottom-nav'),signature=items.map(item=>item[0]).join('|');
   if(nav.dataset.items!==signature){
@@ -860,7 +860,7 @@ async function workerScreen(page,id,params,seq){
       if (currentAuth()?.user?.id !== accountId) throw Error('Аккаунт изменился. Откройте «Работы» снова.');
       return result;
     };
-    mountUnifiedCRM(screen,{exampleId:currentSample()?.id,crewDemo:!accountId && demoMode(),noticeProject:!accountId && demoMode() && params.has('notice') ? 'crm-demo-'+p.id : '',teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
+    mountUnifiedCRM(screen,{crewDemo:!accountId && demoMode(),noticeProject:!accountId && demoMode() && params.has('notice') ? 'crm-demo-'+p.id : '',teamInvitations,serverPeople,authoritativeTeamProjects:Boolean(accountId),canInviteTeam:jobs.some(job=>job.canInviteTeam),
       onSpecialty:({membership,skill})=>managerAction(teamInvitations.find(i=>i.id===membership)?.tender_id,async()=>{
         const api=await import('./project-team-cloud.js?v=20261216-inbox-picker');
         return api.specialties({mid:membership,skill_name:skill});
@@ -1174,14 +1174,17 @@ async function render(){
     if(auth && page==='login'){location.replace('#'+accountDestination());return}
     if(auth && !isAccountPage && accountDestination()==='start'){location.replace('#start');return}
     if(isAccountPage){accountScreen(page,accountUI,authError);return}
-    if(page==='example'){
-      if(auth||!samplePeople.some(p=>p.id===id)){location.replace('#market');return}
+    if(page==='example'||(page==='works'&&currentSample()&&!params.has('notice'))){
+      const viewer=page==='example'?id:currentSample().id;
+      if(auth||!samplePeople.some(p=>p.id===viewer)){location.replace('#market');return}
       const response=await fetch('example/foundation.json');
-      if(!response.ok)throw new Error('Не удалось загрузить пример объекта');
+      if(!response.ok)throw new Error('Не удалось загрузить объекты');
       const data=await response.json();
       if(seq!==generation)return;
-      selectPersona(id===sampleCustomer.id?'customer':'worker',id);
-      show(null,'Объекты · Демо',demoSelector()+exampleHTML(data,id,{esc,money,eventKinds,eventActors}),'market');
+      selectPersona(viewer===sampleCustomer.id?'customer':'worker',viewer);
+      show(null,'Работы','');
+      screen.classList.add('unified-crm-host');
+      mountUnifiedCRM(screen,{jobs:[],people:[],offers:[],archive:sampleWorkspace(data,viewer,{eventKinds,eventActors})});
       return;
     }
     if(!seeded)seeded=seed(records).catch(()=>{seeded=null});

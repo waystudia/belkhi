@@ -540,3 +540,27 @@ form.assignment-form label.assignment-due input[type=date] {width:100%;min-width
 .day-plan .day-calendar .week-strip:has(.week-count) {padding-top:12px}
 .day-calendar .day-empty {display:block;text-align:center;padding:5px 0 9px;color:var(--muted);font-size:12px}
 .day-plan .day-calendar .day-inline-create {align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;font-size:13px}
+
+.archive .crm-heading .modern-select,.archive #archive-role {max-width:65%;min-width:0}
+.archive .crm-heading .modern-select-trigger {min-height:36px;font-size:12px}
+.archive .project-detail-intro span[data-address]{font-weight:600;color:var(--green)}
+.archive .archive-cost summary{display:grid;grid-template-columns:1fr auto 16px;align-items:center;gap:6px;padding:10px 0;font-size:13px;border-top:1px solid var(--line);cursor:pointer}
+.archive .archive-cost summary small{display:block;color:var(--muted);font-size:11px}
+.archive .archive-cost summary .icon{width:16px;transform:rotate(-90deg)}
+.archive .archive-cost[open] summary .icon{transform:rotate(90deg)}
+.archive .archive-cost img{width:100%;border-radius:8px}
+.archive .archive-cost p,.archive .expense-panel p{font-size:13px;margin:0 0 8px}
+.archive .expense-panel{margin:12px 0}
+.archive .task-completed p{white-space:pre-line}
+.archive .task-headline .status{margin-left:auto}
+.archive .team-layout{grid-template-columns:1fr}
+.archive #detail .project-progress b,.archive .day-total b{font-size:10px;width:40px;height:40px}
+.archive .crm-content .page-title{margin-bottom:8px}
+.archive #detail .document-detail .file-link{border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--green);font-weight:600}
+.archive #detail .document-detail .file-link:first-child{background:var(--mint)}
+.archive #detail .person-profile .completed-tasks{margin-top:12px}
+.archive .archive-avatars {display:flex;flex:none;align-items:center}
+.archive .archive-avatars .avatar + .avatar {margin-left:-6px}
+.archive .archive-avatars .avatar {border:1px solid var(--surface)}
+.archive #detail .archive-jump {display:flex;align-items:center;justify-content:space-between;gap:6px;border-radius:9px;padding:8px 10px;width:100%;background:var(--mint);color:var(--green);font-size:13px;font-weight:650}
+.archive .archive-jump .icon {width:16px;transform:rotate(90deg)}

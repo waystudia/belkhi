@@ -23,6 +23,7 @@ const variant = {
   title: "Работы",
   question: "Объекты, задачи и команда",
 };
+let archive = false;
 let state = readSavedState();
 let view = "projects";
 let dayTab = "plan";
@@ -87,6 +88,7 @@ function readState() {
   return local;
 }
 function saveState() {
+  if(archive)return false;
   try {
     localStorage.setItem(storageKey, JSON.stringify(withoutAgreements(state)));
     const people = state.people.filter(member=>!member.serverMember).map(member => ({id:member.id,name:member.name,role:member.role || member.job || ""}));
@@ -268,6 +270,7 @@ function progress(id) {
 }
 function progressBar(id) {
   const value = progress(id);
+  if(archive&&!value.total)return '<span class="muted">План не составлен</span>';
   if (!value.total) return '<span class="muted">Добавьте задачи в план</span>';
   return (
     '<div class="progress-copy"><span>' +
@@ -441,6 +444,7 @@ function nextWork(tasks) {
   });
 }
 function objectTaskAction(item) {
+  if(archive && item.price)return `<button class="object-next" data-project="${esc(item.id)}"><small>Согласовано</small><span>${money(item.price)}</span></button>`;
   const task = nextWork(projectTasks(item.id))[0];
   return task ? '<button class="object-next" data-task="' + esc(task.id) + '" aria-label="Открыть задачу: ' + esc(task.name) + '"><small>Следующая задача</small><span>' + esc(task.name) + '</span></button>' :
     '<button class="object-next" data-project="' + esc(item.id) + '"><small>' + (projectTasks(item.id).length ? "План выполнен" : "План ещё не создан") + '</small><span>' + (projectTasks(item.id).length ? "Открыть объект" : "Добавить задачи") + '</span></button>';
@@ -454,17 +458,16 @@ function projectsView() {
         .includes(query.toLocaleLowerCase("ru")),
   );
   return `<div class="objects-layout"><section class="object-list" aria-label="Объекты">
-    ${new URLSearchParams(location.search).has('example') && !projectFilter && 'фундамент дома 120 м² грозный'.includes(query.toLocaleLowerCase('ru'))?'<button class="secondary" data-saved-example>Фундамент дома 120 м² · Смотреть пример</button>':''}
     <div class="object-table-head"><span>Объект</span><span>Этап</span><span>Ответственный</span><span>Прогресс</span><span>Срок</span></div>
     ${
       items
         .map(
           (p) => `<article class="object-card">
-      <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(({review:"На приёмке",closed:"Объект закрыт"})[p.dealLabel?.status]||p.phase)}</span>${p.demo ? "" : `<small>${p.projectSkill ? esc(p.projectSkill) : p.cloud ? "Общий с заказчиком" : "Личный объект"}</small>`}</span></button>
+      <button class="object-heading" data-project="${esc(p.id)}">${projectImage(p)}<span><strong>${esc(p.name)}</strong><small>${esc(p.place)}${p.demo ? " · Демо" : ""}</small><span class="mobile-phase">${esc(({review:"На приёмке",closed:"Объект закрыт"})[p.dealLabel?.status]||p.phase)}</span>${archive ? `<small>${p.price?"Самостоятельный заказ":esc(person(state.viewer)?.role || "Заказчик")}</small>` : p.demo ? "" : `<small>${p.projectSkill ? esc(p.projectSkill) : p.cloud ? "Общий с заказчиком" : "Личный объект"}</small>`}</span></button>
       <span class="object-phase">${esc(({review:"На приёмке",closed:"Объект закрыт"})[p.dealLabel?.status]||p.phase)}</span>
-      <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${avatar(p.manager)}<span>${esc(projectManager(p.manager)?.name || (p.cloud ? (p.dealLabel?.role==="foreman"?"Я бригадир":p.teamAccess?"Я в команде":"Я руковожу") : "Выбрать ответственного"))}</span></button>
+      <button class="object-manager" data-project="${esc(p.id)}" data-project-tab="people">${archive && p.closed?`<span class="archive-avatars">${state.people.filter(m=>m.demoProject===p.id).map(m=>avatar(m.id)).join("")}</span><span>Команда</span>`:avatar(p.manager)}${archive && p.closed ? "" : `<span>${esc(projectManager(p.manager)?.name || (p.cloud ? (p.dealLabel?.role==="foreman"?"Я бригадир":p.teamAccess?"Я в команде":"Я руковожу") : "Выбрать ответственного"))}</span>`}</button>
       <div class="object-progress">${progressBar(p.id)}</div>
-      <span class="object-due">${icon("calendar")}<span><small>${p.due ? "Завершить до" : "Срок завершения"}</small>${p.due ? `<time datetime="${esc(p.due)}">${date(p.due)}</time>` : "Не указан"}</span></span>
+      <span class="object-due">${icon("calendar")}<span><small>${p.closed?"Закрыт":p.due ? "Завершить до" : "Срок завершения"}</small>${p.closed?date(p.closed):p.period|| (p.due ? `<time datetime="${esc(p.due)}">${date(p.due)}</time>` : "Не указан")}</span></span>
       ${objectTaskAction(p)}
     </article>`,
         )
@@ -473,7 +476,8 @@ function projectsView() {
 }
 function weekStrip(tasks, day) {
   const counts = new Map();
-  for (const {due} of tasks) {
+  for (const task of tasks) {
+    const due = task.completedOn || task.due;
     if (due) counts.set(due, (counts.get(due) || 0) + 1);
   }
   const current = new Date(day + "T12:00:00Z");
@@ -535,6 +539,7 @@ function previewShot(button) {
     input.dataset.replace = button.dataset.shot;
     input.click();
   };
+  if(archive)viewer.querySelector(".secondary").remove();
   viewer.querySelector(".primary").onclick = () => viewer.close();
   viewer.onclose = () => viewer.remove();
   detail.append(viewer);
@@ -670,12 +675,13 @@ function calendar(filtered, day) {
 function dayView() {
   const today = crmToday();
   const filtered = activeTasks();
-  const tasks = filtered.filter(t => t.due === day).sort((a,b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
+  const tasks = filtered.filter(t => (t.completedOn||t.due) === day).sort((a,b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
   const done = tasks.filter(t => t.status === "done").length;
   const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
   const pending = nextWork(filtered);
   const overdue = pending.filter(t => validDue(t.due) && t.due < today && t.due !== day);
-  const create = `<button type="button" class="primary day-inline-create" data-action="new-task">${icon("plus")} Добавить задачу</button>`;
+  const lastDay=archive && filtered.map(t=>t.completedOn).filter(Boolean).sort().at(-1);
+  const create = archive ? (lastDay && day!==lastDay ? `<button class="secondary" data-date="${lastDay}">Выполненные задачи · ${fullDate(lastDay)} ${lastDay.slice(0,4)}</button>` : "") : `<button type="button" class="primary day-inline-create" data-action="new-task">${icon("plus")} Добавить задачу</button>`;
   const undated = pending.filter(t => !validDue(t.due));
   return `<div class="day-layout"><section class="day-plan">
     <section class="day-card day-calendar">
@@ -703,7 +709,7 @@ function boardView() {
       <div id="group-${id}" ${open ? "" : "hidden"}>${rows.map(task => `
         <button class="kanban-task" data-task="${esc(task.id)}">
           <strong>${esc(task.name)}</strong>
-          <small class="${id !== "done" && validDue(task.due) && task.due < today ? "late-date" : ""}">${icon("calendar")}${validDue(task.due) ? date(task.due) : "Без срока"}${task.time ? " · " + esc(task.time) : ""}</small>
+          <small class="${id !== "done" && validDue(task.due) && task.due < today ? "late-date" : ""}">${icon("calendar")}${task.completedOn?date(task.completedOn):validDue(task.due) ? date(task.due) : "Без срока"}${task.time ? " · " + esc(task.time) : ""}</small>
           <small>${esc(project(task.project)?.name || "Без объекта")}</small>
           ${taskVolume(task)}
         </button>`).join("") || '<p class="form-note">В этой группе нет задач</p>'}</div>
@@ -811,7 +817,7 @@ function employeeCard({member, projects, count}) {
       <button disabled aria-disabled="true" aria-label="SMS недоступно в демо">${icon("message")}</button>
     </div>` : "")}
     <div class="person-tasks">${projects.map(item => `<button data-project="${esc(item.id)}">${icon("home")}${esc(item.name)}</button>`).join("")}</div>
-    <div class="person-load"><span class="team-task-count${count ? "" : " idle"}">${count ? taskCount(count) : "Без задач"}</span>${teamAssign(member)}</div>
+    <div class="person-load"><span class="team-task-count${count ? "" : " idle"}">${archive ? "Завершено · "+state.tasks.filter(t=>t.assignee===member.id&&t.status==="done").length : count ? taskCount(count) : "Без задач"}</span>${teamAssign(member)}</div>
   </article>`;
 }
 function crewProjects(rows) {
@@ -846,6 +852,7 @@ function teamView() {
     .toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru"))).map(member => {
     const ids = new Set(teamInvitations.filter(i => i.status === "accepted" && i.member_id === member.id).map(i => i.tender_id));
     if (member.demoProject) ids.add(member.demoProject);
+    if(archive)for(const p of state.projects)if(p.manager===member.id)ids.add(p.id);
     const counts = new Map();
     let count = 0;
     for (const task of state.tasks) {
@@ -879,6 +886,7 @@ function teamView() {
 }
 
 function documentsView() {
+  if(archive && !state.documents.length)return archiveExpenses(state.projects[0]);
   const matched = state.documents.filter(documentMatches);
   const rows = matched.filter(doc => documentKind === "all" || doc.kind === documentKind);
   const contracts = rows.filter(doc => doc.kind === "Договор" && !doc.agreement);
@@ -888,7 +896,7 @@ function documentsView() {
   const finance = sum > 0 ? `<details class="document-finances" aria-label="Ручной учёт оплат" ${innerWidth >= 1000 ? "open" : ""}><summary><span><strong>Учёт оплат по договорам</strong><small>Ручные записи · ${contracts.length} ${plural(contracts.length,"договор","договора","договоров")}</small></span><span class="finance-expand">Показать</span><span class="finance-collapse">Скрыть</span></summary><div class="finance-strip"><div><span>Сумма договоров</span><strong>${money(sum)}</strong></div><div><span>Записано оплат</span><strong>${money(paid)}</strong></div><div><span>Осталось получить</span><strong>${money(Math.max(0,sum-paid))}</strong></div></div><p>Ручной учёт по показанным договорам. Переводы здесь не выполняются.</p></details>` : "";
   return `<div data-shared-files></div><div class="segmented document-types" role="group" aria-label="Тип документа">${[["all","Все"],["Договор","Договоры"],["Акт","Акты"],["Смета","Сметы"]].map(([value,label])=>`<button type="button" data-document-kind="${value}" aria-pressed="${documentKind === value}">${label}<span>${value === "all" ? matched.length : matched.filter(doc=>doc.kind===value).length}</span></button>`).join("")}</div>${finance}
     <section class="document-ledger documents-collection" aria-label="Документы">${sectionTitle(title,'<span class="muted">'+rows.length+' '+plural(rows.length,"документ","документа","документов")+'</span>')}
-    ${rows.map(doc=>`<button type="button" class="document-row document-record" data-document="${esc(doc.id)}"><span class="document-name">${icon("file")}<span><small>${esc(doc.kind)}</small><strong>${esc(doc.name)}</strong><small>${esc(project(doc.project)?.name || "Объект не выбран")}</small><small>Дата документа: ${date(doc.date)}</small></span></span><span class="document-summary"><span class="status ${doc.status === "waiting" ? "review" : "done"}">${doc.status === "waiting" ? "Получение не подтверждено" : "Получен"}</span><small>${documentFileLabel(doc)}</small>${doc.agreement ? '<strong>'+money(doc.amount)+'</strong>' : doc.kind === "Договор" ? '<strong>'+ (Number(doc.amount)>0 ? money(doc.amount) : 'Сумма не указана')+'</strong><small>'+ (Number(doc.amount)>0 ? 'Записано оплат: '+money(doc.paid || 0) : 'Оплаты пока не учитываются')+'</small>' : ""}<span class="document-open">Открыть документ</span></span></button>`).join("") || `<div class="document-empty"><h3>${query || projectFilter ? "Документы не найдены" : "Добавьте первый документ"}</h3><p>${query || projectFilter ? "Измените поиск или выберите другой объект." : "Сохраните договор, акт или смету вместе с файлом. У договора можно записывать полученные оплаты."}</p><button type="button" class="secondary" data-action="new-document">Добавить документ</button></div>`}</section>`;
+    ${rows.map(doc=>`<button type="button" class="document-row document-record" data-document="${esc(doc.id)}"><span class="document-name">${icon("file")}<span><small>${esc(doc.kind)}</small><strong>${esc(doc.name)}</strong><small>${esc(project(doc.project)?.name || "Объект не выбран")}</small><small>Дата документа: ${date(doc.date)}</small></span></span><span class="document-summary"><span class="status ${doc.status === "waiting" ? "review" : "done"}">${doc.status === "waiting" ? "Получение не подтверждено" : "Получен"}</span><small>${documentFileLabel(doc)}</small>${doc.agreement ? '<strong>'+money(doc.amount)+'</strong>' : doc.kind === "Договор" ? '<strong>'+ (Number(doc.amount)>0 ? money(doc.amount) : 'Сумма не указана')+'</strong><small>'+ (Number(doc.amount)>0 ? 'Записано оплат: '+money(doc.paid || 0) : 'Оплаты пока не учитываются')+'</small>' : ""}<span class="document-open">Открыть документ</span></span></button>`).join("") || `<div class="document-empty"><h3>${archive?"Документов по фильтру нет":query || projectFilter ? "Документы не найдены" : "Добавьте первый документ"}</h3><p>${archive || query || projectFilter ? "Измените поиск или выберите другой объект." : "Сохраните договор, акт или смету вместе с файлом. У договора можно записывать полученные оплаты."}</p><button type="button" class="secondary" data-action="new-document">Добавить документ</button></div>`}</section>${archive && !query && documentKind==="all" && (!projectFilter||projectFilter===state.projects[0].id)?archiveExpenses(state.projects[0]):""}`;
 }
 
 function journalView(limit = 8) {
@@ -897,8 +905,8 @@ function journalView(limit = 8) {
 }
 function journalEntryPanel(entry) {
   const mime = /^data:(image\/(?:jpeg|png|webp));base64,/.exec(entry.photo?.url || "")?.[1];
-  const photo = mime ? {...entry.photo,type:mime,name:entry.photo.name || "Фото отчёта." + (mime === "image/jpeg" ? "jpg" : mime.split("/")[1])} : null;
-  return panelHeader("Запись о работе") + `<div class="detail-body journal-detail"><time>${esc(entry.at || "Дата не указана")}</time><p>${esc(entry.text)}</p><small>Объект: ${esc(project(entry.project)?.name || "Не указан")}</small>${photo ? `<img class="report-image" src="${esc(photo.url)}" alt="Фото отчёта">${attachment(photo)}${removePhotoButton("journal",entry.id)}` : ""}</div>`;
+  const photo = archive ? entry.photo : mime ? {...entry.photo,type:mime,name:entry.photo.name || "Фото отчёта." + (mime === "image/jpeg" ? "jpg" : mime.split("/")[1])} : null;
+  return panelHeader("Запись о работе") + `<div class="detail-body journal-detail"><time>${esc(entry.at || "Дата не указана")}</time><p>${esc(entry.text)}</p><small>Объект: ${esc(project(entry.project)?.name || "Не указан")}</small>${photo ? `<img class="report-image" src="${esc(photo.url)}" alt="Фото отчёта">${archive?"":attachment(photo)}${removePhotoButton("journal",entry.id)}` : ""}</div>`;
 }
 function tasksView() {
   const all = activeTasks();
@@ -981,6 +989,7 @@ function render() {
   if (view === "projects") projectFilter = "";
   root.innerHTML =
     '<div class="crm-shell"><header class="crm-heading"><h1>Работы</h1>' +
+    (archive ? '<select aria-label="Тестовый пользователь" id="archive-role">'+options(state.roles,state.viewer)+'</select>' : '') +
     (crewPreview ? '<button data-show-crew>'+icon("people")+'Роли · Демо</button>' : '') +
     '</header><nav class="crm-nav" aria-label="Разделы CRM">' +
     nav
@@ -1043,6 +1052,10 @@ function render() {
     menu.scrollLeft = Math.max(0, active.offsetLeft - menu.offsetLeft - 12);
 }
 function layoutCrew() {
+  if(archive){
+    root.querySelectorAll(".map-title-actions,.view-description,.crm-storage-note,.crm-content>p,.team-side,[data-action],[data-assign],.crew-links").forEach(el=>el.remove());
+    if(view!=="projects")root.querySelector(".page-title")?.remove();
+  }
   if(view==="documents" && scope.startsWith("workspace/"))bindFilesOverview(
     root.querySelector("[data-shared-files]"),state.projects.filter(p=>!projectFilter||p.id===projectFilter)
   );
@@ -1097,8 +1110,16 @@ function crmToday() {
   const now = new Date();
   return [now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
 }
+// Keep read-only navigation snapshots in memory. Writing them on every
+// tap can hit WebKit's history rate limit while switching participants.
+const archivePositions = new Map();
+let archiveIndex = 0;
 function remember(trigger) {
   const crm = snapshot(trigger);
+  if(archive){
+    archivePositions.set(history.state?.archiveIndex || 0, crm);
+    return;
+  }
   history.replaceState({ ...history.state, crm }, "");
   try { sessionStorage.setItem(storageKey + "/navigation", JSON.stringify(crm)); } catch {}
 }
@@ -1136,8 +1157,8 @@ function focusSavedItem(selector) {
 function restore() {
   if (crewPreview?.restore()) return;
   if (skipDeletedNavigation()) return;
-  let v = history.state?.crm;
-  if (!v) { try { v = JSON.parse(sessionStorage.getItem(storageKey + "/navigation")); } catch {} }
+  let v = (archive && archivePositions.get(history.state?.archiveIndex || 0)) || history.state?.crm;
+  if (!v && !archive) { try { v = JSON.parse(sessionStorage.getItem(storageKey + "/navigation")); } catch {} }
   if (v && (!v.scope || v.scope === scope)) {
     view = nav.some(([id])=>id===v.view) ? v.view : "projects";
     projectFilter = project(v.projectFilter) ? v.projectFilter : "";
@@ -1207,6 +1228,7 @@ function openPanel(kind, id = "", trigger, tab = "") {
     (id ? "=" + encodeURIComponent(id) : "") +
     (tab ? "?tab=" + encodeURIComponent(tab) : "");
   history.pushState({ conceptPanel: true, crm: snapshot(),
+    ...(archive ? {archiveIndex:++archiveIndex} : {}),
     localTaskStage: kind === "new-task" ? trigger?.dataset.taskStage || "" : "",
     localDocumentProject: kind === "new-document" && location.hash.startsWith("#project=") ? decodeURIComponent(location.hash.slice(9).split("?")[0]) : "",
     localTaskProject: kind === "new-task" && location.hash.startsWith("#project=")
@@ -1408,7 +1430,7 @@ function taskForm(task = {}, assigned = "") {
 }
 function projectTaskRow(task) {
   const volume = task.type === "Количество" ? `${esc(task.amount || 0)} / ${esc(task.target || 0)} ${esc(task.unit)}` : esc(task.type || "Галочка");
-  return `<button type="button" class="task-row project-task-row" data-task="${esc(task.id)}"><span class="task-state ${esc(task.status)}">${task.status === "done" ? icon("check") : ""}</span><span class="task-copy"><strong>${esc(task.name)}</strong><small>${esc(taskAssignee(task))}</small><small>${task.due ? "Завершить до " + date(task.due) : "Срок не задан"} · ${volume}</small></span><span class="task-tail">${status(task)}</span></button>`;
+  return `<button type="button" class="task-row project-task-row" data-task="${esc(task.id)}"><span class="task-state ${esc(task.status)}">${task.status === "done" ? icon("check") : ""}</span><span class="task-copy"><strong>${esc(task.name)}</strong><small>${esc(taskAssignee(task))}</small><small>${task.completedOn?"Выполнено "+date(task.completedOn):task.due ? "Завершить до " + date(task.due) : "Срок не задан"} · ${volume}</small></span><span class="task-tail">${status(task)}</span></button>`;
 }
 function projectStages(item, tasks) {
   const names = [...new Set([...(item.stages || []).map(stage => stage.name), ...tasks.map(task => task.stage)].filter(Boolean))];
@@ -1443,13 +1465,13 @@ function projectTeam(item, workers, tasks) {
   const row = id => {
     const member = person(id);
     const count = tasks.filter(task => task.assignee === id && task.status !== "done").length;
-    const info = [projectRole(member,item.id), count ? taskCount(count) + " в работе" : "Нет активных задач"].filter(Boolean).join(" · ");
+    const info = archive ? [item.price?"Самостоятельный подрядчик":member.role,id===state.viewer?"Вы":"",tasks.some(t=>t.assignee===id)?"Выполнено · "+tasks.filter(t=>t.assignee===id&&t.status==="done").length:""].filter(Boolean).join(" · ") : [projectRole(member,item.id), count ? taskCount(count) + " в работе" : "Нет активных задач"].filter(Boolean).join(" · ");
     const self=history.state?.noticeEntry && url.searchParams.get("member")===id && member?.demoProject===item.id;
     const identity = `<button class="person-detail-row${self?" role-confirmed":""}" data-person="${esc(id)}">${avatar(id)}<span><strong>${esc(member?.name || "Работник")}${self?" · Вы":""}</strong><small>${esc(info)}</small></span></button>`;
     const links = self ? "" : contactLinks(member);
     return links ? `<div class="project-member-contacts">${identity}${links}</div>` : identity;
   };
-  return `<section class="project-lead">
+  return `${archive?`<p class="form-note">Заказчик · ${state.viewer==="sample-customer"?"Вы":esc(item.customer)}</p>`:""}<section class="project-lead">
     <h3>Ответственный за объект</h3>
     ${manager === projectOwner ? `<div class="person-detail-row">${avatar(manager.id)}<strong>${manager.name}</strong></div>` : manager ? row(manager.id) : '<p>Не назначен</p>'}
     ${!item.cloud ? `<details>
@@ -1468,27 +1490,28 @@ function projectPanel(item) {
   const tab = ["tasks","people","photos","documents"].includes(requested) ? requested : "tasks";
   const tasks = projectTasks(item.id), done = tasks.filter(task => task.status === "done").length;
   const workers = [...new Set([projectManager(item.manager)?.id, ...tasks.map(task => task.assignee), ...state.people.filter(m => m.demoProject === item.id).map(m => m.id)].filter(Boolean))];
+  if(archive)workers.sort((a,b)=>state.people.indexOf(person(a))-state.people.indexOf(person(b)));
   const photos = tasks.flatMap(task => taskPhotos(task).map(file => ({task,file})));
   const documents = state.documents.filter(doc => doc.project === item.id);
   const tabs = [["tasks","Задачи",tasks.length],["people","Команда",workers.length],["photos","Фото",photos.length],["documents","Документы",documents.length]];
   let content = "";
-  if (tab === "tasks") content = projectStages(item,tasks);
+  if (tab === "tasks") content = item.price && archive ? `<h3>Самостоятельный заказ</h3><p>Бюджет · ${money(item.budget)}</p><p>Согласовано · ${money(item.price)}</p><p>Срок · ${item.period}</p><p>План работ пока не составлен.</p>` : projectStages(item,tasks);
   if (tab === "people") content = projectTeam(item, workers, tasks);
   if (tab === "photos") content = '<div class="project-gallery">' + (photos.map(({task,file}) => `<button data-task="${esc(task.id)}"><img alt="Фотоотчёт задачи" loading="lazy" src="${esc(file.url)}"><span>${esc(task.name)}</span></button>`).join("") || empty("Фотографии появятся здесь после добавления фотоотчётов к задачам.")) + '</div>';
-  if (tab === "documents") content = documents.map(doc => `<button class="attention-row project-document-row" data-document="${esc(doc.id)}">${icon("file")}<span><strong>${esc(doc.name)}</strong><small>${esc(doc.kind)} · ${doc.status === "waiting" ? "Ожидается получение" : "Получен"}</small></span><span>Открыть</span></button>`).join("") + expensePanel(item);
+  if (tab === "documents") content = (archive && item.expenses?.length ? `<button class="archive-jump" data-expense-jump>Расходы и доплаты · ${item.expenses.length} ${icon("arrow")}</button>` : "") + documents.map(doc => `<button class="attention-row project-document-row" data-document="${esc(doc.id)}">${icon("file")}<span><strong>${esc(doc.name)}</strong><small>${esc(doc.kind)} · ${doc.status === "waiting" ? "Ожидается получение" : "Получен"}</small></span><span>Открыть</span></button>`).join("") + expensePanel(item);
   const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0;
   const settings = `<button class="icon-button" aria-label="Настройки объекта" popovertarget="project-options">${icon("more")}</button>
     <div id="project-options" popover>
       <button class="text-button" data-edit-project="${esc(item.id)}">Название, сроки и этапы</button>
       <button class="text-button danger-text" data-delete-project="${esc(item.id)}">Удалить объект</button>
     </div>`;
-  return panelHeader(item.name,settings) + `<div class="detail-body project-workspace">
+  return panelHeader(item.name,archive?"":settings) + `<div class="detail-body project-workspace">
     <section class="project-detail-intro">
       ${projectImage(item)}
-      <button class="text-button" data-address="${esc(item.id)}">${icon("map")}${esc(state.locations?.[item.id]?.address || item.place || "Указать адрес на карте")}</button>
+      ${archive?`<span data-address>${icon("map")}${esc(item.place)} · ${item.closed?"Объект закрыт":"В работе"}</span>`:`<button class="text-button" data-address="${esc(item.id)}">${icon("map")}${esc(state.locations?.[item.id]?.address || item.place || "Указать адрес на карте")}</button>`}
       <strong>${esc(item.phase || "План работ")}</strong>
       <div class="project-metrics">
-        <button type="button" class="project-due" aria-expanded="false" aria-controls="project-deadline" aria-label="${item.due ? "Изменить срок объекта, " + fullDate(item.due) : "Задать срок объекта"}">${icon("calendar")}<span>${item.due ? fullDate(item.due) : "Задать срок"}</span></button>
+        ${archive?`<span>${icon("calendar")}${item.closed?"Закрыт "+item.closed.split("-").reverse().join("."):item.period}</span>`:`<button type="button" class="project-due" aria-expanded="false" aria-controls="project-deadline" aria-label="${item.due ? "Изменить срок объекта, " + fullDate(item.due) : "Задать срок объекта"}">${icon("calendar")}<span>${item.due ? fullDate(item.due) : "Задать срок"}</span></button>`}
         <div class="project-progress"><b style="--done:${percent}%">${percent}%</b>${tasks.length ? "Выполнено " + done + " из " + tasks.length + (tasks.length === 1 ? " задачи" : " задач") : "Нет задач"}</div>
       </div>
       <form hidden id="project-deadline" data-id="${esc(item.id)}">
@@ -1500,9 +1523,36 @@ function projectPanel(item) {
       </form>
     </section>
     <div class="detail-tabs project-tabs" role="group" aria-label="Сведения об объекте">${tabs.map(([id,label,count]) => `<button type="button" data-project-tab-choice="${id}" data-id="${esc(item.id)}" aria-pressed="${tab === id}">${label}<span>${count}</span></button>`).join("")}</div>
-    <section class="project-panel">${tab==='tasks'? `<details class="project-guide"><summary>${icon("book")} Справочник</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div>${tab === "tasks" ? `<div class="project-actions">${primary("Добавить задачу","new-task")}</div>` : ""}</section>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
+    <section class="project-panel">${!archive && tab==='tasks'? `<details class="project-guide"><summary>${icon("book")} Справочник</summary><form id="add-guide-plan" data-id="${esc(item.id)}"><work-plan-picker data-kind="${esc(item.kind||'')}" data-terms="${esc(item.winningTerms||'')}"></work-plan-picker><button class="primary">Добавить в план</button></form></details>`:''}<div class="project-tab-content">${content}</div>${!archive && tab === "tasks" ? `<div class="project-actions">${primary("Добавить задачу","new-task")}</div>` : ""}</section>${item.legacy && !item.demo ? '<button class="text-button" data-legacy="' + esc(item.id) + '">Тендер и субподряд</button>' : ""}</div>`;
+}
+function archiveItems(doc){
+  if(!doc.items)return "";
+  return `<section class="expense-panel"><h3>Смета работ</h3>
+    ${doc.items.map(i=>`<div class="expense-row"><span>${esc(i.name)}<small>${i.qty} ${esc(i.unit)}</small></span><b>${money(i.cost)}</b></div>`).join("")}
+    <div class="expense-row"><strong>По договору</strong><b>${money(doc.base)}</b></div>
+    <div class="expense-row"><span>Доплата</span><b>${money(doc.extra)}</b></div></section>`;
+}
+function archiveExpenses(item){
+  if(item.price)return empty("Документов по заказу пока нет.");
+  if(!item.expenses.length)return empty("Финансовые документы доступны руководителю, бригадиру и заказчику.");
+  const purchases=item.expenses.filter(e=>e.state==="recorded").reduce((n,e)=>n+e.amount,0);
+  const contract=state.documents.find(d=>d.project===item.id&&d.kind==="Договор");
+  return `<section class="expense-panel"><h3>Расходы и доплаты</h3>
+    ${item.expenses.slice().reverse().map(e=>{
+      const proof=e.state==="approved"?"change":e.kind==="materials"&&e.purpose.startsWith("Арматура")?"purchase":"";
+      const label={approved:"Согласовано",rejected:"Отклонено · в итог не входит",recorded:"Учтено"}[e.state];
+      return `<details class="archive-cost"><summary><span>${esc(e.purpose)}<small>${label}</small></span><b>${money(e.amount)}</b>${icon("back")}</summary>
+        <p>${esc({materials:"Материалы",delivery:"Доставка",extra:"Дополнительные работы"}[e.kind])} · ${fullDate(e.date)}</p>
+        ${e.kind==="extra"?"<p>После ливня траншею затопило. Потребовались выезд и аренда помпы.</p>":""}
+        ${proof?`<a href="../example/${proof}-test.png" target="_blank" rel="noopener"><img loading="lazy" src="../example/${proof}-test.png" alt="Открыть подтверждение расхода"></a>`:""}</details>`;
+    }).join("")}
+    <div class="expense-row"><span>Материалы и доставка</span><b>${money(purchases)}</b></div>
+    <div class="expense-row"><span>Работы с доплатой</span><b>${money(contract.amount)}</b></div>
+    <div class="expense-row"><strong>Всего</strong><b>${money(purchases+contract.amount)}</b></div>
+    ${item.offers.length?`<details><summary>Предложения · ${item.offers.length}</summary>${item.offers.map(o=>`<h4>${esc(o.name)} ${o.name===person(item.manager).name?"· выбран":""}</h4><p>${money(o.price)} · ${esc(o.period)}</p><p>${esc(o.terms)}</p>`).join("")}</details>`:""}</section>`;
 }
 function expensePanel(item) {
+  if(archive)return archiveExpenses(item);
   const rows = item.expenses || [];
   const total = rows.reduce((sum, row) => sum + row.cents, 0);
   return `<div class="expense-panel">
@@ -1531,7 +1581,7 @@ function documentPanel(doc) {
     <button type="button" class="document-project-link" data-project="${esc(doc.project)}">${icon("home")}<span><small>Объект</small><strong>${esc(item?.name || "Объект не найден")}</strong></span></button>
     <dl class="document-facts"><div><dt>Дата документа</dt><dd>${fullDate(doc.date)}</dd></div><div><dt>Файл</dt><dd>${documentFileLabel(doc)}</dd></div></dl>
     ${doc.status === "waiting" ? '<div class="document-receipt-prompt"><p>Когда получите документ, подтвердите это здесь. Статус получения не означает оплату.</p><button type="button" class="primary" data-receive="'+esc(doc.id)+'">Подтвердить получение</button></div>' : '<p class="document-received-note">'+(doc.file ? 'Получение подтверждено. Файл и учётная карточка доступны ниже.' : 'Получение подтверждено. Файл в эту карточку не прикреплён.')+'</p>'}
-    <section class="document-file-section"><h3>Файл документа</h3>${doc.file ? attachment(doc.file)+removePhotoButton('document',doc.id)+'<button type="button" class="secondary" data-share-file="'+esc(doc.id)+'">Поделиться файлом</button><details class="document-replace-file"><summary>Заменить файл</summary>' : '<p>Файл не добавлен. Прикрепите его, когда получите цифровую копию.</p>'}<form id="document-file-form" data-id="${esc(doc.id)}"><label>${doc.file ? "Новый файл документа" : "Файл документа"}<input name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><button type="submit" class="secondary">${doc.file ? "Заменить файл" : "Прикрепить файл"}</button></form>${doc.file ? '</details>' : ''}</section>
+    ${archive ? attachment(doc.file)+archiveItems(doc) : `<section class="document-file-section"><h3>Файл документа</h3>${doc.file ? attachment(doc.file)+removePhotoButton('document',doc.id)+'<button type="button" class="secondary" data-share-file="'+esc(doc.id)+'">Поделиться файлом</button><details class="document-replace-file"><summary>Заменить файл</summary>' : '<p>Файл не добавлен. Прикрепите его, когда получите цифровую копию.</p>'}<form id="document-file-form" data-id="${esc(doc.id)}"><label>${doc.file ? "Новый файл документа" : "Файл документа"}<input name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG или WebP · до 5 МБ.</small></label><button type="submit" class="secondary">${doc.file ? "Заменить файл" : "Прикрепить файл"}</button></form>${doc.file ? '</details>' : ''}</section>`}
     ${contract ? `<section class="document-payments"><h3>Оплаты по договору</h3>${amount > 0 ? '<dl class="document-payment-totals"><div><dt>Сумма договора</dt><dd>'+money(amount)+'</dd></div><div><dt>Записано оплат</dt><dd>'+money(paid)+'</dd></div><div><dt>Осталось получить</dt><dd>'+money(remaining)+'</dd></div></dl>' : '<p>Сумма договора не указана. Оплаты можно записывать для договора с указанной суммой.</p>'}${amount > 0 && remaining > 0 ? '<button type="button" class="primary" data-payment="'+esc(doc.id)+'">Записать полученную оплату</button>' : amount > 0 ? '<p class="document-paid-note">Вся сумма договора отмечена полученной.</p>' : ''}<p class="form-note">Это ручной учёт. Запись не выполняет перевод и не подтверждает его в банке.</p><section class="payment-history"><h3>История записей об оплате</h3>${payments.map(payment=>'<article><div><strong>'+money(payment.amount)+'</strong><span>'+esc(payment.method)+'</span></div><p>Дата оплаты: '+fullDate(payment.date)+'</p>'+(payment.note?'<p>'+esc(payment.note)+'</p>':'')+attachment(payment.receipt)+removePhotoButton('receipt',doc.id,payment.id)+'</article>').join('') || '<p>Записей пока нет. Добавьте оплату, когда фактически её получите.</p>'}</section></section>` : ""}
     <details class="document-card-export"><summary>Учётная карточка</summary><p>Скачать текстовую запись для своего учёта. Это не файл договора и не подписанный документ.</p><button type="button" class="secondary" data-download="${esc(doc.id)}">Скачать учётную карточку · TXT</button></details>
     <p class="document-storage-note">Карточка, файлы и записи об оплатах хранятся только в этом браузере. Заказчик и другие устройства их не увидят.</p></div>`;
@@ -1570,6 +1620,7 @@ function paintPanel() {
   revokeAttachmentURLs();
   const [route, param = ""] = location.hash.slice(1).split("=");
   let id;try{id=decodeURIComponent(param.split("?")[0]);}catch{notify("Ссылка на запись повреждена. Вернитесь к списку.");if(detail.open)detail.close();return;}
+  if(archive && !["","project","task","person","document","journal-entry"].includes(route)){closePanel();return}
   if (openSharedProject(sharedRouteProject(route, id))) { if (detail.open) detail.close(); return; }
   let body = "";
   const locations=state.locations || {};
@@ -1659,6 +1710,13 @@ function paintPanel() {
   detail.dataset.route = route;
   if (body) {
     detail.innerHTML = body;
+    if(archive){
+      detail.querySelectorAll("#project-deadline,.project-stage header button,.stage-add,.project-lead details,.member-main-actions,.member-active,.member-local-note,.member-phone-empty,.photo-picker,.remove-shot,.task-secondary-actions,.task-discussion,[data-edit-task],.document-storage-note,.document-received-note,.document-card-export,.document-payments .form-note").forEach(el=>el.remove());
+      const statusButton=detail.querySelector(".task-change");
+      if(statusButton)statusButton.replaceWith(statusButton.firstElementChild);
+      const completed=detail.querySelector(".completed-tasks");
+      if(completed)completed.open=true;
+    }
     hydrateFiles();
     detail.querySelectorAll("form").forEach(form => {syncTaskFields(form);syncDocumentFields(form);});
     enhanceSelects(detail);
@@ -1726,6 +1784,10 @@ document.addEventListener("change", (event) => {
     if (!saveState()) state = readState();
     paintPanel();
   }
+  if(archive && event.target.id==="archive-role"){
+    parent.postMessage({type:"archive-role",id:event.target.value},location.origin);
+    return;
+  }
   if (event.target.id === "project-filter") {
     projectFilter = event.target.value;
     event.target.closest("details").querySelector("summary").innerHTML = scopeSummary();
@@ -1737,7 +1799,6 @@ document.addEventListener("click", (event) => {
   if (event.target.id === "plan-date") {try {event.target.showPicker?.();} catch {} return;}
   const button = event.target.closest("button");
   if (!button) return;
-  if(button.hasAttribute('data-saved-example')){parent.postMessage({type:'saved-example'},location.origin);return;}
   if (crewPreview && button.hasAttribute("data-show-crew")) {
     remember(button);
     crewPreview.choose(nav.findIndex(([key]) => key === view));
@@ -1757,7 +1818,7 @@ document.addEventListener("click", (event) => {
     view = button.dataset.view;
     query = "";
     history.pushState(
-      { crm: snapshot() },
+      { crm: snapshot(), ...(archive ? {archiveIndex:++archiveIndex} : {}) },
       "",
       location.pathname + location.search,
     );
@@ -1814,6 +1875,12 @@ document.addEventListener("click", (event) => {
       field.focus({preventScroll:true});
       try { field.showPicker?.(); } catch { /* The date field stays available. */ }
     }
+    return;
+  }
+  if(button.hasAttribute("data-expense-jump")){
+    const summary=detail.querySelector(".archive-cost summary");
+    summary?.focus({preventScroll:true});
+    summary?.scrollIntoView({block:"center"});
     return;
   }
   if (button.dataset.projectTabChoice) {
@@ -2095,7 +2162,7 @@ window.addEventListener("hashchange", event => {
   paintPanel();
 });
 window.addEventListener("storage", (event) => {
-  if (event.key === storageKey && !detail.open) {
+  if (!archive && event.key === storageKey && !detail.open) {
     state=readState();
     render();
   }
@@ -2263,6 +2330,7 @@ async function initializeWorkspace() {
   const input = await new Promise(resolve => {
     window.addEventListener("message", function receive(e) {
       if (e.source !== parent || e.origin !== location.origin || e.data?.type !== "belkhi-crm-init") return;
+      if (initialized && archive) return;
       if (!initialized) {initialized = true; resolve(e.data); return;}
       applyWorkspaceInput(e.data);
       render();
@@ -2270,6 +2338,14 @@ async function initializeWorkspace() {
     });
     parent.postMessage({type: "belkhi-crm-ready"}, location.origin);
   });
+  if(input.archive && input.archive.viewer===scope && scope.startsWith("sample-")){
+    archive=true;
+    archiveIndex=history.state?.archiveIndex || 0;
+    state=input.archive;
+    expandedStatuses=new Set(["done"]);
+    document.body.classList.add("archive");
+    return;
+  }
   applyWorkspaceInput(input);
 }
 function inputFile(label, name, accept) {
@@ -2345,7 +2421,7 @@ function revokeAttachmentURLs() {
 function attachment(file) {
   const key=file?.url?.startsWith("idb:")?file.url:"";
   if(key)return '<div class="form-actions" data-idb="'+esc(key)+'" hidden><a class="secondary file-link" target="_blank" rel="noopener">Открыть · '+esc(file.name)+'</a><a class="secondary file-link" download="'+esc(file.name)+'">Скачать файл</a></div>';
-  const url=storedAttachmentURL(file);
+  const url=archive && /^\.\.\/example\/[a-z]+-test\.pdf$/.test(file?.url) ? file.url : storedAttachmentURL(file);
   return url ? '<div class="form-actions"><a class="secondary file-link" href="'+esc(url)+'" target="_blank" rel="noopener">Открыть · '+esc(file.name)+
     '</a><a class="secondary file-link" href="'+esc(url)+'" download="'+esc(file.name)+'">Скачать файл</a></div>' : "";
 }

@@ -6,32 +6,43 @@ export const sampleWorkers=[
 ].map(([role,name,about,type])=>({id:'sample-'+role,name,about,type,city:'Грозный',areas:'Грозный',skills:['Фундамент'],portfolio:['site'],projects:1,demo:true,handle:'sample_'+role}));
 export const samplePeople=[sampleCustomer,...sampleWorkers];
 
-export function exampleHTML(data,id,{esc,money,eventKinds,eventActors}){
-  const customer=id===sampleCustomer.id, member=id==='sample-member', crew=member||id==='sample-foreman';
-  const {details,deal,events,log,plan,offers,payments}=data;
-  const tasks=plan.flatMap(stage=>stage.tasks);
-  const total=deal.price+deal.approved_extra;
-  const purchases=deal.expenses.filter(e=>e.state==='recorded').reduce((n,e)=>n+e.amount,0);
-  const row=(name,value)=>'<div><dt>'+esc(name)+'</dt><dd><strong>'+esc(String(value))+'</strong></dd></div>';
-  const fold=(title,body,open=false)=>'<details'+(open?' open':'')+'><summary>'+esc(title)+'</summary><div>'+body+'</div></details>';
-  const file=(key,title,ext='pdf')=>'<a class="btn secondary" target="_blank" rel="noopener" href="example/'+key+'-test.'+ext+'">'+title+'</a>';
-  const role=customer?'Заказчик':member?'Бетонщик Тест · исполнитель':crew?'Мастер Тест · бригадир':'СК Пример · подрядчик';
-  const journal=crew?events.filter(e=>['foreman','assign','submitted','returned','accepted','closed'].includes(e.kind)):events;
-  return '<section class="deal-panel" data-example="'+esc(data.id)+'">'+
-    '<div class="deal-bar"><strong>'+role+'</strong><span>Объект закрыт</span></div>'+
-    '<h2>'+esc(details.title)+'</h2><p>'+esc(details.district)+' · '+esc(details.subtype)+' фундамент</p>'+
-    '<small>Сохранённый пример · только просмотр</small>'+
-    (crew?'':'<dl>'+row('Работы с доплатой',money(total))+row('Оплачено',money(payments.reduce((n,x)=>n+x,0)))+'</dl>')+
-    (customer?fold('Выбор подрядчика · 2 отклика','<p>'+esc(details.description)+'</p><dl>'+row('Бюджет работ',money(details.budget))+'</dl>'+
-      offers.map(o=>'<article><b>'+esc(o.name)+(o.name===deal.name?' · выбран':'')+'</b><p>'+money(o.price)+' · '+esc(o.period)+'</p>'+esc(o.terms).replaceAll('\n','<br>')+'</article>').join('')):'')+
-    (crew?'':fold('Смета и договор','<dl>'+deal.contract.items.map(i=>row(i.name+' · '+i.qty+' '+i.unit,money(i.cost))).join('')+row('По договору',money(deal.price))+row('Срок',deal.contract.due.split('-').reverse().join('.'))+'</dl>'+file('contract','Договор')))+
-    fold((member?'Мои задачи':'Задачи бригады')+' · '+tasks.filter(t=>t.done).length+' из '+tasks.length,
-      '<small>Бригадир · Мастер Тест<br>Исполнитель · Бетонщик Тест</small><dl>'+tasks.map(t=>row(t.name,t.count+' из '+t.target+' '+t.unit)).join('')+'</dl>',true)+
-    fold('Отчёты и фото',log.map(l=>'<article>'+esc(l.text)+(l.photo?'<img loading="lazy" style="width:100%;border-radius:10px" src="'+esc(l.photo)+'" alt="Фотоотчёт по опалубке">':'')+'</article>').join(''))+
-    (crew?'':fold('Расходы и доплаты','<dl>'+deal.expenses.slice().reverse().map(e=>row(e.purpose+({approved:' · согласовано',rejected:' · отклонено'}[e.state]||''),money(e.amount))).join('')+
-      row('Материалы и доставка',money(purchases))+row('Всего с работами',money(total+purchases))+'</dl>'+file('estimate','Смета закупок')+file('purchase','Закупка','png')+file('change','Доплата','png'))+
-      fold('Оплаты и акт','<dl>'+row('Аванс',money(payments[0]))+row('После приёмки',money(payments[1]))+'</dl>'+file('advance','Аванс')+file('act','Акт приёмки')))+
-    fold('История · '+journal.length,journal.map(e=>'<article>'+esc(eventKinds[e.kind]||e.kind)+'<small>'+esc(eventActors[e.actor]||e.actor)+' · '+new Date(e.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК</small></article>').join(''))+
-    '</section>'+
-    (member||customer?'<section class="deal-panel"><div class="deal-bar">Отмостка у гаража<span>Исполнитель выбран</span></div><p>Грозный · самостоятельный заказ</p><p>Бетонщик Тест · 1 неделя</p><dl>'+row('Бюджет',money(80000))+row('Предложение',money(75000))+'</dl></section>':'');
+// Adapt the recorded run to the same project, person and task records as the CRM.
+// Keep the original deadline separate from the day the work was accepted.
+const localDay=at=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(new Date(at));
+const localTime=at=>new Date(at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'});
+export function sampleWorkspace(data,viewer,{eventKinds,eventActors}){
+  const {id,details,deal,events,log,plan,payments,offers}=data;
+  const customer=viewer==='sample-customer', worker=viewer==='sample-member';
+  const people=[
+    ['manager',deal.name,'Руководитель','finish'],
+    ['foreman','Мастер Тест','Бригадир','paint'],
+    ['member','Бетонщик Тест','Бетонщик','concrete']
+  ].map(([role,name,job,demoPortrait])=>({id:'sample-'+role,name,role:job,demoPortrait,demoProject:id}));
+  const closed=localDay(events.find(e=>e.kind==='closed').at);
+  const projects=[{id,name:details.title,place:details.district,kind:details.kind,phase:'Ленточный фундамент',
+    manager:'sample-manager',image:'site',due:deal.contract.due,closed,dealLabel:{status:data.status},
+    stages:plan.map(s=>({name:s.name})),expenses:worker?[]:deal.expenses.map(e=>({...e,date:localDay(e.at)})),
+    offers:customer?offers:[],customer:sampleCustomer.name}];
+  if(customer||worker)projects.push({id:'garage',name:'Отмостка у гаража',place:'Грозный',kind:'Фундамент',
+    manager:'sample-member',phase:'Исполнитель выбран',budget:80000,price:75000,period:'1 неделя',customer:sampleCustomer.name});
+  const tasks=plan.flatMap(stage=>stage.tasks.map(t=>{
+    const reports=log.filter(l=>l.text.includes(' · '+t.name+' · +'));
+    return {...t,id:id+'/'+t.id,project:id,stage:stage.name,assignee:'sample-member',amount:t.count,
+      status:t.done?'done':'doing',completedOn:localDay(reports.at(-1)?.at||closed),
+      photo:reports.some(l=>l.photo)?'site':'',textReport:reports.map(l=>l.text.split(' · ').slice(2).join(' · ')).join('\n')};
+  }));
+  const paymentDates=events.filter(e=>e.kind==='payment').map(e=>localDay(e.at));
+  const documents=worker?[]:[
+    {kind:'Договор',name:'Договор подряда',key:'contract',date:localDay(deal.contract.approved),
+      amount:deal.price+deal.approved_extra,paid:payments.reduce((sum,n)=>sum+n,0),base:deal.price,extra:deal.approved_extra,
+      items:deal.contract.items,payments:payments.map((amount,i)=>({amount,date:paymentDates[i],method:i?'После приёмки':'Аванс'}))},
+    {kind:'Смета',name:'Материалы и доставка',key:'estimate',date:localDay(deal.expenses.at(-1).at)},
+    {kind:'Оплата',name:'Аванс за фундамент',key:'advance',date:paymentDates[0]},
+    {kind:'Акт',name:'Акт приёмки работ',key:'act',date:closed}
+  ].map(doc=>({...doc,id:id+'/'+doc.key,project:id,status:'received',file:{url:'../example/'+doc.key+'-test.pdf',name:doc.name+'.pdf'}}));
+  const journal=events.filter(e=>!worker||['foreman','assign','submitted','returned','accepted','closed'].includes(e.kind))
+    .map((e,i)=>({id:'event-'+i,project:id,at:localTime(e.at),atMs:Date.parse(e.at),text:eventKinds[e.kind]+' · '+eventActors[e.actor]}));
+  for(const [i,l] of log.entries())journal.push({id:'report-'+i,project:id,at:localTime(l.at),atMs:l.at,text:l.text,
+    photo:l.photo?{url:'../media/site.jpg'}:null});
+  return {version:1,viewer,projects,tasks,people,documents,journal,roles:samplePeople.map(({id,name})=>({id,name}))};
 }

@@ -1,8 +1,8 @@
 import {installFilesBridge} from "./deal-files.js";
 import { accountKey } from "./account-storage.js";
 import { openWorkspaceRoute } from "./workspace-nav.js";
-export function mountUnifiedCRM(screen, { exampleId, crewDemo = false, noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
-  const scope = accountKey("workspace");
+export function mountUnifiedCRM(screen, { archive, crewDemo = false, noticeProject, jobs, people, offers, onPeopleChange, deletedProjectIds = [], teamInvitations = [], serverPeople = [], authoritativeTeamProjects = false, canInviteTeam = false, onSpecialty, onSearchTeam, onCreateTeamLink, onInviteTeam }) {
+  const scope = archive ? archive.viewer : accountKey("workspace");
   // Mount with the final URL so WebKit cannot restore an empty frame on Back.
   const frame = document.createElement("iframe");
   frame.id = "crm-workspace";
@@ -18,14 +18,17 @@ export function mountUnifiedCRM(screen, { exampleId, crewDemo = false, noticePro
   ]).get(notice);
   const send = () =>
     frame.contentWindow?.postMessage(
-      { type: "belkhi-crm-init", jobs, people, offers, deletedProjectIds, teamInvitations, serverPeople, authoritativeTeamProjects, canInviteTeam },
+      { type: "belkhi-crm-init", archive, jobs, people, offers, deletedProjectIds, teamInvitations, serverPeople, authoritativeTeamProjects, canInviteTeam },
       location.origin,
     );
   const pendingInvites = new Set();
   const receive = async (e) => {
     if (!frame.isConnected || e.source !== frame.contentWindow || e.origin !== location.origin)
       return;
-    if(exampleId && e.data?.type==='saved-example'){location.hash='example/'+exampleId;return}
+    if(archive && e.data?.type==='archive-role' && archive.roles.some(r=>r.id===e.data.id)){
+      location.hash='example/'+e.data.id;
+      return;
+    }
     if (entry && e.data?.type === "belkhi-notice-back") {
       if(history.state?.workspaceOrigin?.source?.startsWith("#notifications"))history.back();
       else location.replace("#notifications");
@@ -113,8 +116,8 @@ export function mountUnifiedCRM(screen, { exampleId, crewDemo = false, noticePro
     }
   };
   window.addEventListener("message", receive);
-  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261221-sample";
-  if(exampleId)source+="&example=1";
+  let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261221-archive";
+
   if(crewDemo)source+="&crew="+(params.get("crew")==="1" && !entry ? "open" : "available");
   if(jobs.some(job=>job.agreement && job.agreement===params.get("agreement")))source+="&agreement="+encodeURIComponent(params.get("agreement"));
   const teamProject=params.get("team");
