@@ -58,11 +58,11 @@ async function deliver(email,type,id){
     const url=origin+'/#mail-'+type+'?token='+encodeURIComponent(result.hashed_token);
     const code=result.email_otp;
     const label=signup?'Подтвердить почту':'Задать новый пароль';
-    const subject=signup?'Белхи · Подтверждение почты':'Белхи · Восстановление пароля';
+    const subject=signup?'Строй Болх · Подтверждение почты':'Строй Болх · Восстановление пароля';
     const note='Код и ссылка действуют 10 минут. Никому не сообщайте код. Если вы не запрашивали письмо, проигнорируйте его.';
-    const content={from:{name:'Белхи',address:env.MAIL_FROM},to:email,subject,
-      text:label+' в Белхи. Введите код '+code+' или перейдите по ссылке '+url+'\n'+note,
-      html:'<div lang="ru" style="color:#14291f;font:16px/1.5 Arial,sans-serif;max-width:460px;margin:20px auto;padding:24px;border:1px solid #dfe6df;border-radius:20px"><b style="color:#00753e;font-size:23px">Белхи</b><h2>'+label+'</h2>Введите код на сайте<div style="font-size:32px;letter-spacing:7px;font-weight:bold;margin:10px 0 24px">'+code+'</div>Или воспользуйтесь кнопкой<p><a href="'+url+'" style="background:#00753e;color:white;display:inline-block;text-decoration:none;padding:12px 22px;border-radius:10px">'+label+'</a></p><p style="font-size:14px;color:#51665a">'+note+'</p></div>'};
+    const content={from:{name:'Строй Болх',address:env.MAIL_FROM},to:email,subject,
+      text:label+' в Строй Болх. Введите код '+code+' или перейдите по ссылке '+url+'\n'+note,
+      html:'<div lang="ru" style="color:#14291f;font:16px/1.5 Arial,sans-serif;max-width:460px;margin:20px auto;padding:24px;border:1px solid #dfe6df;border-radius:20px"><b style="color:#00753e;font-size:23px">Строй Болх</b><h2>'+label+'</h2>Введите код на сайте<div style="font-size:32px;letter-spacing:7px;font-weight:bold;margin:10px 0 24px">'+code+'</div>Или воспользуйтесь кнопкой<p><a href="'+url+'" style="background:#00753e;color:white;display:inline-block;text-decoration:none;padding:12px 22px;border-radius:10px">'+label+'</a></p><p style="font-size:14px;color:#51665a">'+note+'</p></div>'};
     if(qa){
       if(!/^[a-z0-9_-]+@example\.invalid$/.test(email))throw Error();
       await writeFile('/qa/'+email+'-'+type,JSON.stringify({code,url}),{mode:0o600});

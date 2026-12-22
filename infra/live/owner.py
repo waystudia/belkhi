@@ -10,7 +10,7 @@ url='http://127.0.0.1:'+str(port)+'/admin/users'
 headers={'Authorization':'Bearer '+env['SUPABASE_SERVICE_ROLE_KEY'],'Content-Type':'application/json'}
 if json.load(u.urlopen(u.Request(url,headers=headers)))['users'] and stage=='live':sys.exit('Owner bootstrap requires an empty database.')
 payload=dict(email=email,password=secrets.token_urlsafe(34)+'!aA7',email_confirm=True,
-    app_metadata={'belkhi_role':'owner'},user_metadata={'display_name':'Администратор Белхи'})
+    app_metadata={'belkhi_role':'owner'},user_metadata={'display_name':'Администратор Строй Болх'})
 with u.urlopen(u.Request(url,data=json.dumps(payload).encode(),headers=headers)) as r:
  result=json.load(r)
  assert result['app_metadata']['belkhi_role']=='owner' and result['email']==email

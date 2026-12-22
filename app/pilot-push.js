@@ -40,7 +40,7 @@ async function render(host, actor) {
   const valid = () => box.isConnected && currentAuth()?.user?.id === actor;
   if (!supported()) {
     message.textContent = /iPhone|iPad|iPod/.test(navigator.userAgent)
-      ? 'Для уведомлений добавьте Белхи на экран «Домой» и откройте с него.'
+      ? 'Для уведомлений добавьте Строй Болх на экран «Домой» и откройте с него.'
       : 'Этот браузер не поддерживает уведомления на устройстве.';
     return;
   }
@@ -54,7 +54,7 @@ async function render(host, actor) {
   function paint() {
     button.textContent = current ? 'Отключить на этом устройстве' : 'Включить уведомления на устройстве';
     message.textContent = current ? 'На экране появится только сообщение о новом событии.'
-      : 'Имена, суммы и текст останутся внутри Белхи.';
+      : 'Имена, суммы и текст останутся внутри Строй Болх.';
     button.disabled = false;
   }
   async function load() {

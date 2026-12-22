@@ -48,7 +48,7 @@ initializeNotifications(demoMode);
 const screen = document.querySelector('#screen');
 if(pilotCloud.liveEnabled){
   document.querySelector('.admin-entry[href="#catalog"]')?.remove();
-  document.querySelector('.rail footer').textContent='Белхи';
+  document.querySelector('.rail footer').textContent='Строй Болх';
   const {observeVisits}=await import('./metrics.js');
   observeVisits(screen);
 }
@@ -238,7 +238,7 @@ function show(step,title,body,back=''){
   bottomNav(page,params);
   const steps=workerMode?['Мой профиль','Доступные заявки','Отклик на заявку','Мой отклик']:roles;
   document.querySelector('.head>span').textContent=document.body.dataset.surface==='admin'?'Администрирование':'Мой кабинет';
-  document.querySelector('.rail small').textContent='БЕЛХИ';
+  document.querySelector('.rail small').textContent='СТРОЙ БОЛХ';
   document.querySelector('.rail h2').textContent='От заявки до стройки';
   const toggle=document.querySelector('#switch-role');
   toggle.hidden=!currentAuth() || page==='worker';
@@ -255,7 +255,7 @@ function show(step,title,body,back=''){
   screen.dataset.page=page;
   screen.innerHTML=heading+(['market','list','customer','worker'].includes(page)&&!(page==='market'&&params.get('view')==='grid')?demoSelector():'')+body;
   document.querySelector('#steps').innerHTML=steps.map((v,i)=>'<li class="'+(i===step?'active':'')+'"><span class="num">'+(i+1)+'</span>'+v+'</li>').join('');
-  document.title=title+' · Белхи';
+  document.title=title+' · Строй Болх';
   void syncNotificationBadge({enabled:document.body.dataset.surface==='app'});
   if(profileSyncWarning&&['customer','worker'].includes(page))notice(profileSyncWarning);
 }

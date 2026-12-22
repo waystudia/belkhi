@@ -74,7 +74,7 @@ export function registrationScreen(page, {show, esc, link}, authError) {
       reloadAt(afterTeamAuth(accountDestination()));
     };
   } else if (page === 'signup-password') {
-    intro = 'Минимум 8 символов. С этим паролем вы сможете войти в «Белхи» с другого устройства.';
+    intro = 'Минимум 8 символов. С этим паролем вы сможете войти в «Строй Болх» с другого устройства.';
     field = '<label for="registration-field">Пароль</label><div class="registration-password">' +
       input('name="password" type="password" autocomplete="new-password" minlength="8"') +
       '<button type="button" id="registration-password-toggle" aria-controls="registration-field">Показать</button></div>';

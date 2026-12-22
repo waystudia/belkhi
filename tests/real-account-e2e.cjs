@@ -25,7 +25,7 @@ const fixtures=[
  async function login(role,width=390){
   const c=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'}),p=await c.newPage();p.setDefaultTimeout(20000);
   p.on('pageerror',e=>errors.push(e.message));contexts[role]=c;pages[role]=p;
-  await p.goto(base+'#login');await p.locator('#account-auth [name=email]').fill(credentials[role].email);await p.locator('#account-auth [name=password]').fill(credentials[role].password);await p.locator('#account-auth button').click();
+  await p.goto(base+'#login');await p.locator('#account-auth [name=email]').fill(credentials[role].email);await p.locator('#account-auth [name=password]').fill(credentials[role].password);await p.locator('#account-auth button[type=submit]').click();
   await p.waitForURL(role==='customer'?/#list/:/#market/);await p.locator('h1').waitFor();return p;
  }
  const noOverflow=async(p,label)=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow: '+label);
@@ -36,10 +36,10 @@ const fixtures=[
   const customer=await login('customer');
   const workers=[await login('worker1'),await login('worker2',1440)];
   if(['all','profiles'].includes(stage)){
-   await customer.goto(base+'#customer?edit=1');await customer.locator('#customer-name').fill('Тестовый заказчик Белхи');await customer.locator('#customer-city').fill('Грозный');await customer.locator('#customer-about').fill('Тестовый аккаунт для проверки тендеров. Реальные строительные работы не заказываются.');
+   await customer.goto(base+'#customer?edit=1');await customer.locator('#customer-name').fill('Тестовый заказчик Строй Болх');await customer.locator('#customer-city').fill('Грозный');await customer.locator('#customer-about').fill('Тестовый аккаунт для проверки тендеров. Реальные строительные работы не заказываются.');
    await shot(customer,'customer-profile-edit');await customer.locator('#customer-form button[type=submit],#customer-form button').last().click();await customer.waitForURL(/#customer$/);
    for(const [i,p]of workers.entries()){
-    await p.goto(base+'#worker?edit=1');await p.locator('#work-name').fill(i?'Тестовая строительная команда':'Тестовый мастер Белхи');
+    await p.goto(base+'#worker?edit=1');await p.locator('#work-name').fill(i?'Тестовая строительная команда':'Тестовый мастер Строй Болх');
     if(i)await p.locator('input[name=type][value="Строительная компания"]').check();
     await p.locator('#work-about').fill('Тестовый профиль. Проверяем предложения и выбор исполнителя без реального заказа работ.');
     await p.locator('#work-years').fill(i?'8':'5');await p.locator('#work-areas').fill('Грозный');await p.locator('#worker-area-results [data-place="Грозный"]').click();
@@ -48,13 +48,13 @@ const fixtures=[
    }
    // A genuinely new browser must recover its profile from the server after password login.
    const fresh=await browser.newContext({viewport:{width:390,height:900},serviceWorkers:'block'}),p=await fresh.newPage();
-   await p.goto(base+'#login');await p.locator('[name=email]').fill(credentials.worker1.email);await p.locator('[name=password]').fill(credentials.worker1.password);await p.locator('#account-auth button').click();await p.waitForURL(/#market/);await p.goto(base+'#worker?edit=1');assert.equal(await p.locator('#work-name').inputValue(),'Тестовый мастер Белхи');await fresh.close();
+   await p.goto(base+'#login');await p.locator('[name=email]').fill(credentials.worker1.email);await p.locator('[name=password]').fill(credentials.worker1.password);await p.locator('#account-auth button[type=submit]').click();await p.waitForURL(/#market/);await p.goto(base+'#worker?edit=1');assert.equal(await p.locator('#work-name').inputValue(),'Тестовый мастер Строй Болх');await fresh.close();
    console.log('PASS ordinary login for three accounts, profile save and cross-browser profile recovery');
   }
   if(['all','publish'].includes(stage))for(const t of fixtures){
    if(data.some(row=>row.key===t.key))continue;
    await customer.setViewportSize({width:t.width,height:900});await customer.goto(base+'#new');await customer.locator('#tw-title').fill(t.title);await choose(customer,'kind',t.kind);await choose(customer,'subtype',t.subtype);
-   await customer.locator('#tw-description').fill('Это тестовый тендер для проверки Белхи, реальные работы не заказываются. Нужны подробная смета, согласование материалов и поэтапная приёмка. Параметры указаны для проверки формы и передачи данных между аккаунтами.');await next(customer);
+   await customer.locator('#tw-description').fill('Это тестовый тендер для проверки Строй Болх, реальные работы не заказываются. Нужны подробная смета, согласование материалов и поэтапная приёмка. Параметры указаны для проверки формы и передачи данных между аккаунтами.');await next(customer);
    for(const [key,value] of Object.entries(t.params)){
      const field=customer.locator(`[name="param:${key}"]`);
      if(!await field.isVisible())await customer.locator('.tw-extra > summary').click();
@@ -150,7 +150,7 @@ const fixtures=[
    if(await workers[0].locator('.notification-row[data-unread=true]').count()){await workers[0].locator('[data-action=mark-all]').click();await workers[0].getByText('Все уведомления отмечены прочитанными.',{exact:true}).waitFor();}
    await workers[1].goto(base+'#notifications');await workers[1].locator('.notification-list').waitFor();assert.equal(await workers[1].locator('.notification-row[data-unread=true]').count(),untouched,'reading another account must not mark these notifications');
    await shot(workers[1],'worker2-unread-isolated');
-   const c=await browser.newContext({viewport:{width:319,height:850},serviceWorkers:'block'}),p=await c.newPage();await p.goto(base+'#login');await p.locator('[name=email]').fill(credentials.customer.email);await p.locator('[name=password]').fill('Wrong-password-for-negative-QA-only');await p.locator('#account-auth button').click();await p.getByText('Проверьте почту и пароль.',{exact:true}).waitFor();assert.equal(await p.evaluate(()=>localStorage.getItem('belkhi-auth-session')),null);await shot(p,'login-wrong-password');await c.close();
+   const c=await browser.newContext({viewport:{width:319,height:850},serviceWorkers:'block'}),p=await c.newPage();await p.goto(base+'#login');await p.locator('[name=email]').fill(credentials.customer.email);await p.locator('[name=password]').fill('Wrong-password-for-negative-QA-only');await p.locator('#account-auth button[type=submit]').click();await p.getByText('Проверьте почту и пароль.',{exact:true}).waitFor();assert.equal(await p.evaluate(()=>localStorage.getItem('belkhi-auth-session')),null);await shot(p,'login-wrong-password');await c.close();
    console.log('PASS ordinary roles, API privacy and admin denial, notification mark-one/all isolation, wrong-password rejection');
   }
   if(stage==='smoke'){

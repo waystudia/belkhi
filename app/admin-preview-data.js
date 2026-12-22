@@ -17,7 +17,7 @@ function failure(status, message) {
 
 function fixtureState() {
   const admin = {
-    id: previewAdminId, display_name: 'Администратор Белхи', email: 'admin@example.invalid', phone: '',
+    id: previewAdminId, display_name: 'Администратор Строй Болх', email: 'admin@example.invalid', phone: '',
     starting_mode: 'customer', owner: true, created_at: iso(60), last_sign_in_at: iso(0),
     confirmed_at: iso(60), blocked_at: null, customer_enabled: false, worker_enabled: false
   };

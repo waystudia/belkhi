@@ -110,7 +110,7 @@ export async function signIn(email, password) {
 async function acceptSession(session) {
   const blocks = await api(blockPath, {token: session.access_token});
   if (Date.parse(session.user.banned_until) > Date.now() || blocks.length) {
-    throw Object.assign(new Error('Доступ к «Белхи» заблокирован.'), {status: 403});
+    throw Object.assign(new Error('Доступ к «Строй Болх» заблокирован.'), {status: 403});
   }
   save(session);
 }

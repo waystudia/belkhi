@@ -737,11 +737,11 @@ function tasksView() {
   );
 }
 function chooseView() {
-  document.title = "Белхи · Пять вариантов «Работ»";
+  document.title = "Строй Болх · Пять вариантов «Работ»";
   root.innerHTML =
     '<header class="comparison-header"><a class="brand" href="../#works">' +
     mark +
-    'Белхи</a><a class="text-button" href="../#works">Вернуться к приложению ' +
+    'Строй Болх</a><a class="text-button" href="../#works">Вернуться к приложению ' +
     icon("arrow") +
     "</a></header>" +
     '<main class="comparison"><div class="comparison-intro"><h1>Как удобнее вести стройку?</h1><p>Пять вариантов раздела «Работы». Везде одни объекты, работники и задачи — меняется способ управления.</p><span class="demo-label">Интерактивные варианты · Демоданные</span></div>' +
@@ -810,7 +810,7 @@ function render() {
         : selectedView === "team"
           ? ["Работник", "new-person"]
           : ["Задача", "new-task"];
-  document.title = "Белхи · " + title + " · " + variant.title;
+  document.title = "Строй Болх · " + title + " · " + variant.title;
   document.body.dataset.variant = variant.id;
   root.innerHTML =
     '<div class="concept-ribbon"><a href="?">Все варианты ' +
@@ -833,7 +833,7 @@ function render() {
     "</select></label></div>" +
     '<div class="app-frame"><header class="workspace-top"><a class="brand" href="../#works">' +
     mark +
-    'Белхи</a><span class="workspace-name">Строительная команда</span><span class="demo-label">Демо · 11 ноября</span></header>' +
+    'Строй Болх</a><span class="workspace-name">Строительная команда</span><span class="demo-label">Демо · 11 ноября</span></header>' +
     '<nav class="side-nav" aria-label="Разделы варианта"><div class="workspace-label">Рабочее пространство</div>' +
     nav
       .map(
@@ -1105,7 +1105,7 @@ function documentPanel(doc) {
     panelHeader(doc.name) +
     '<div class="detail-body"><div class="document-paper"><span class="paper-mark">' +
     icon("file") +
-    " Белхи · Демо</span><h3>" +
+    " Строй Болх · Демо</span><h3>" +
     esc(doc.kind) +
     "</h3><p>" +
     esc(doc.name) +
@@ -1335,7 +1335,7 @@ document.addEventListener("click", (event) => {
     );
     const file = new Blob(
       [
-        "Белхи · Демонстрационная карточка\n\n" +
+        "Строй Болх · Демонстрационная карточка\n\n" +
           doc.name +
           "\nОбъект: " +
           project(doc.project)?.name +
@@ -1355,7 +1355,7 @@ document.addEventListener("click", (event) => {
     const anchor = document.createElement("a");
     const objectURL = URL.createObjectURL(file);
     anchor.href = objectURL;
-    anchor.download = "Белхи — " + doc.name + ".txt";
+    anchor.download = "Строй Болх — " + doc.name + ".txt";
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(objectURL), 1000);
   }

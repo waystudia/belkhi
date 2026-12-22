@@ -143,7 +143,7 @@ export async function moderation(id, params, {show, notice, esc}, isCurrent) {
       <dl class="moderation-fields">${info.map(([label, value]) => '<div><dt>' + esc(label) + '</dt><dd>' + esc(value || '—') + '</dd></div>').join('')}</dl>
       ${protectedAccount ? '<p class="muted">Аккаунт администратора защищён от блокировки.</p>' : '<button type="button" id="account-moderate"></button>'}
       <section class="moderation-messages" aria-labelledby="messages-title">
-        <h2 id="messages-title">Сообщения в «Белхи»</h2>
+        <h2 id="messages-title">Сообщения в «Строй Болх»</h2>
         <p class="muted">Укажите причину доступа к переписке. Просмотр появится в журнале модерации.</p>
         <form id="read-messages">
           <label>Причина просмотра<input name="reason" minlength="3" maxlength="500" required></label>

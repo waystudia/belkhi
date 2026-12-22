@@ -75,7 +75,7 @@ function render(doc,q){
     if(section>0)doc.addPage();
     color=colors[section];
     rect(left,42,width,3,color);
-    text('Белхи',left,75,17,true);
+    text('Строй Болх',left,75,17,true);
     const label=['ДЛЯ ЗАКАЗЧИКА','РАСЧЁТ','КОНТРОЛЬ'][section];
     text(String(doc.getNumberOfPages()).padStart(2,'0')+'     /     '+label,right,72,10,true,color,250,'right');
     text(title,left,136,30,true);
@@ -216,12 +216,12 @@ export async function downloadEstimate(q){
     doc.addFileToVFS(filename,data);
     doc.addFont(filename,'Golos',i?'bold':'normal');
   });
-  doc.setProperties({title:'Смета · '+q.title,author:'Белхи'});
+  doc.setProperties({title:'Смета · '+q.title,author:'Строй Болх'});
   render(doc,q);
   const url=URL.createObjectURL(doc.output('blob'));
   const anchor=document.createElement('a');
   anchor.href=url;
-  anchor.download='Белхи — '+q.title.replace(/[^а-яёa-z0-9×._-]+/gi,' ').trim().slice(0,80)+'.pdf';
+  anchor.download='Строй Болх — '+q.title.replace(/[^а-яёa-z0-9×._-]+/gi,' ').trim().slice(0,80)+'.pdf';
   document.body.append(anchor);
   anchor.click();anchor.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);

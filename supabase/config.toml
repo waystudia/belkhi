@@ -244,11 +244,11 @@ otp_expiry = 3600
 # sender_name = "Admin"
 
 [auth.email.template.confirmation]
-subject = "Подтвердите почту в Белхи"
+subject = "Подтвердите почту в Строй Болх"
 content_path = "./supabase/templates/registration-email.html"
 
 [auth.email.template.magic_link]
-subject = "Код для входа в Белхи"
+subject = "Код для входа в Строй Болх"
 content_path = "./supabase/templates/registration-email.html"
 
 # Uncomment to customize email template

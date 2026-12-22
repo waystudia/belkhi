@@ -35,7 +35,7 @@ async function run(){
  await a.fill('#account-auth [name=email]',owner.email)
  await a.fill('#account-auth [name=password]',owner.password)
  const seen=a.waitForResponse(r=>r.url().includes('belkhi-moderation'))
- await a.locator('#account-auth button').tap()
+ await a.locator('#account-auth button[type=submit]').tap()
  const r=await seen
  console.log('admin API',r.status());assert(r.ok())
  await a.locator('#pilot-summary').waitFor()

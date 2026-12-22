@@ -135,7 +135,7 @@ function addFeedback(logout, lastArea) {
       <label>Что произошло?<select required name="kind"><option value="">Выберите вариант</option>${options(topics)}</select></label>
       <label>Подробности · по желанию<textarea name="message" rows="3" maxlength="1500" placeholder="Что вы нажали и что произошло?"></textarea></label>
       <label>Скриншот · по желанию<input name="screenshot" type="file" accept=".jpg,.jpeg,.png,.webp" style="width:100%;min-width:0;max-width:100%"></label>
-      <small>JPG, PNG или WebP до 10 МБ. Скройте личные данные, пароли и коды. Отзыв увидит только владелец Белхи.</small>
+      <small>JPG, PNG или WebP до 10 МБ. Скройте личные данные, пароли и коды. Отзыв увидит только владелец Строй Болх.</small>
       <img hidden alt="Ваш скриншот" style="width:100%;max-height:210px;object-fit:contain">
       <button class="primary wide" type="submit">Отправить отзыв</button>
       <p role="status"></p>

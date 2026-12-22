@@ -1,0 +1,83 @@
+/* Give the longer wordmark room beside the workspace controls. */
+header .head .brand { white-space:nowrap; }
+.install-icon{display:none}
+@media(max-width:480px){
+  body header .head .brand,body[data-surface="app"] header .head:has(#notifications-link) .brand {
+    font-size:clamp(16px,5.1vw,22px);gap:4px;letter-spacing:-.6px;
+  }
+  header .head .brand svg {width:23px;height:23px}
+  body[data-surface="app"] header .head #install-app {width:32px;min-width:32px;padding:0;border:0;background:transparent;height:40px}
+  body[data-surface="app"] #install-app span {display:none}
+  body[data-surface="app"] #install-app .install-icon {display:block;width:21px;height:21px;margin:auto}
+  body[data-surface="app"] header .head {gap:3px;padding-inline:7px}
+}
+@media(max-width:340px){
+  body[data-surface="app"] header .head:has(#notifications-link) .brand {font-size:15px}
+  body[data-surface="app"] header #theme-toggle {width:32px}
+}
+body[data-surface=account]:has(.login-identity) {
+  --login-bg:#fff;--login-field:#f4f6f7;--login-rule:#cfd8d4;--login-text:#14251e;
+  --login-muted:#53645d;--login-accent:#007744;
+  padding:0;background:var(--login-bg);
+}
+[data-theme=dark] body[data-surface=account]:has(.login-identity) {
+  --login-bg:#090f12;--login-field:#1c272c;--login-rule:#39454a;
+  --login-text:#fff;--login-muted:#dae2e4;--login-accent:#5aecab;
+}
+body[data-surface=account]:has(#screen .login-identity) header {
+  position:absolute;top:env(safe-area-inset-top);inset-inline:0;background:transparent!important;
+  box-shadow:none;pointer-events:none;
+}
+body:has(.login-identity) header .head {
+  max-width:500px;min-height:0;height:50px;margin:auto;padding:0 7px;
+}
+body:has(.login-identity) header .head > :not(#theme-toggle){display:none}
+body:has(.login-identity) #theme-toggle {
+  pointer-events:auto;color:var(--login-text);background:transparent;width:44px;height:44px;
+}
+body:has(.login-identity) #theme-toggle svg{width:24px;height:24px}
+body[data-surface=account]:has(.login-identity) .layout {margin:0 auto;padding:0;max-width:500px}
+body[data-surface=account] #screen:has(.login-identity) {
+  display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;
+  background:transparent!important;color:var(--login-text);border:0;box-shadow:none;
+  padding:calc(44px + env(safe-area-inset-top)) 16px max(30px,calc(8px + env(safe-area-inset-bottom)));
+}
+.login-identity {
+  flex:1;display:grid;align-content:center;justify-items:center;gap:16px;
+  padding:16px 0 clamp(44px,12vh,95px);text-align:center;
+}
+.login-identity div {
+  display:flex;align-items:center;gap:10px;font-size:clamp(28px,10.1vw,40px);
+  font-weight:650;letter-spacing:-.018em;line-height:1;
+}
+.login-identity svg {width:1.4em;height:1.4em;color:var(--login-accent)}
+.login-identity p {margin:0;font-size:clamp(15px,4.95vw,18px);line-height:1.35;color:inherit;font-weight:400}
+#screen .login-controls h1 {margin:0 2px 14px;font-size:23px;line-height:1.15;text-align:left;letter-spacing:-.04em;font-weight:700}
+.login-controls #account-auth {display:flex;flex-direction:column;gap:0;margin:0}
+.login-field {display:flex;align-items:center;position:relative;margin:0 1px}
+.login-field + .login-field {margin-top:10px}
+.login-field > svg {position:absolute;left:13px;width:18px;height:18px;color:var(--login-muted);pointer-events:none}
+#account-auth .login-field input {
+  margin:0;padding:0 40px 0 45px;height:38px;min-height:38px;font-size:16px;
+  border:1px solid var(--login-rule);border-radius:9px;color:var(--login-text);background:var(--login-field);
+}
+#account-auth .login-field input::placeholder {font-size:13px;color:var(--login-muted);opacity:1}
+#account-auth .login-eye {
+  position:absolute;right:0;display:grid;place-items:center;width:44px;height:44px;
+  border:none;color:var(--login-text);background:transparent;padding:0;
+}
+.login-eye svg {width:20px;height:20px}
+.login-eye[aria-pressed=false] .slash{display:none}
+.login-controls a {display:flex;align-items:center;justify-content:center;color:var(--login-accent);font-weight:450;min-height:46px;font-size:15px}
+.login-controls .login-forgot {align-self:flex-end;font-size:13px}
+.login-controls #auth-feedback {margin:0 0 10px;color:var(--login-text)}
+.login-controls #account-auth .primary {
+  display:flex;justify-content:center;align-items:center;min-height:42px;border-radius:10px;
+  background:#008451;color:white;font-size:16px;font-weight:650;margin:0;border:none;
+}
+.login-controls .login-register {margin-top:2px}
+@media(max-height:520px){
+  .login-identity{padding:10px 0 20px;gap:8px}
+  .login-identity p{display:none}
+}
+body:has(.login-identity) #message:empty {display:none}

@@ -133,7 +133,7 @@ export function renderResumeEditor(ctx){
       ${ctx.getPortfolio?'<button type="button" class="secondary wide" data-portfolio>Выбрать из портфолио</button><div class="resume-portfolio"></div>':''}
     </section>
     <label>Телефон для связи · необязательно<input type="tel" name="phone" maxlength="32" autocomplete="tel" placeholder="+7" value="${esc(row?.phone||'')}"></label>
-    <p class="resume-privacy">${ctx.demo?'Демо · резюме сохранится только в этом браузере.':'После публикации пользователи Белхи увидят имя, фото, специальности, город, стаж, описание, услуги, примеры работ и указанный телефон.'}</p>
+    <p class="resume-privacy">${ctx.demo?'Демо · резюме сохранится только в этом браузере.':'После публикации пользователи Строй Болх увидят имя, фото, специальности, город, стаж, описание, услуги, примеры работ и указанный телефон.'}</p>
     <p role="alert" hidden></p>
     <button class="primary wide" type="submit" value="publish">${row?.published?'Сохранить изменения':'Опубликовать резюме'}</button>
     <button class="secondary wide" type="submit" value="hide">${row?.published?'Скрыть из поиска':'Сохранить черновик'}</button>

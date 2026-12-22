@@ -111,7 +111,7 @@ function formHTML(payment, internal=false) {
     <form data-files-action="${action}">
       ${
         payment
-          ? `<small>Запишите уже полученные деньги. Перевод через Белхи не проводится.</small>
+          ? `<small>Запишите уже полученные деньги. Перевод через Строй Болх не проводится.</small>
       <label>Получено, ₽<input name="amount" required inputmode="decimal" placeholder="0,00"></label>
       <label>Способ оплаты<select name="method"><option>Перевод</option><option>Наличные</option></select></label>`
           : '<label>Вид документа<select name="kind"><option>Договор</option><option>Смета</option><option>Акт</option><option>Чек</option></select></label>'

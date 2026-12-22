@@ -170,7 +170,7 @@ export async function renderAdminAccounts(options) {
       if (panel === 'users') tabs.push(['admins', 'Администраторы']);
       root.innerHTML = '<div class="ad-section-heading"><div><h2>' +
         ({users: 'Аккаунты', customers: 'Заказчики', specialists: 'Специалисты'})[panel] + '</h2>' +
-        '<p class="ad-muted">' + (panel === 'users' ? 'Аккаунты, зарегистрированные в «Белхи». Один человек может быть заказчиком и специалистом.' :
+        '<p class="ad-muted">' + (panel === 'users' ? 'Аккаунты, зарегистрированные в «Строй Болх». Один человек может быть заказчиком и специалистом.' :
           panel === 'customers' ? 'Аккаунты с профилем заказчика или собственными тендерами.' :
             'Аккаунты с профилем специалиста или отправленными откликами.') + '</p></div></div>' +
         '<nav class="ad-tabs" aria-label="Статус аккаунтов">' + tabs.map(([value, label]) =>
@@ -235,10 +235,10 @@ export async function renderAdminAccounts(options) {
         '</dl><p class="ad-muted">Стартовый режим определяет первый экран после входа и не ограничивает человека одной ролью. Локальные данные профиля и CRM с другого устройства здесь не отображаются.</p>';
     } else if (tab === 'access') {
       const protectedAccount = user.owner || user.id === currentUserId;
-      section.innerHTML = '<section class="ad-card"><h3>Доступ к «Белхи»</h3><p>' +
+      section.innerHTML = '<section class="ad-card"><h3>Доступ к «Строй Болх»</h3><p>' +
         (user.blocked_at ? 'Доступ заблокирован с ' + esc(date(user.blocked_at)) + '.' : 'Пользователь может пользоваться своим аккаунтом.') + '</p>' +
         (protectedAccount ? '<p class="ad-notice">Аккаунт администратора и собственный аккаунт защищены от блокировки.</p>' :
-          '<p class="ad-muted">Блокировка действует только в «Белхи». Укажите причину — действие будет записано в журнал.</p>' +
+          '<p class="ad-muted">Блокировка действует только в «Строй Болх». Укажите причину — действие будет записано в журнал.</p>' +
           '<form class="ad-reason-form" data-ad-access-form><label class="ad-field">Причина<textarea class="ad-input" name="reason" minlength="3" maxlength="500" required rows="3" placeholder="Опишите причину решения"></textarea></label>' +
           '<p class="ad-error" role="alert" data-ad-action-error hidden></p><button type="submit" class="ad-button ' + (user.blocked_at ? 'ad-button-primary' : 'ad-button-danger') + '">' +
           (user.blocked_at ? 'Восстановить доступ' : 'Заблокировать аккаунт') + '</button></form>') + '</section>';
@@ -267,7 +267,7 @@ export async function renderAdminAccounts(options) {
         }
       };
     } else if (tab === 'messages') {
-      section.innerHTML = '<section class="ad-card"><h3>Переписка в «Белхи»</h3><p class="ad-muted">Просмотр требует причины и фиксируется в журнале. Здесь доступны только сообщения, сохранённые в «Белхи»; письма регистрации и SMS не входят.</p>' +
+      section.innerHTML = '<section class="ad-card"><h3>Переписка в «Строй Болх»</h3><p class="ad-muted">Просмотр требует причины и фиксируется в журнале. Здесь доступны только сообщения, сохранённые в «Строй Болх»; письма регистрации и SMS не входят.</p>' +
         '<form class="ad-reason-form" data-ad-message-form><label class="ad-field">Причина просмотра<textarea class="ad-input" name="reason" minlength="3" maxlength="500" required rows="2" placeholder="Например, проверка обращения пользователя">' + esc(reader?.reason || '') + '</textarea></label>' +
         '<button type="submit" class="ad-button ad-button-primary">Открыть сообщения</button></form><div data-ad-messages aria-live="polite"></div></section>';
       const form = section.querySelector('[data-ad-message-form]');

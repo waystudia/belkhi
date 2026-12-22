@@ -186,7 +186,7 @@ function openSharedProject(intent, trigger) {
   remember(trigger);
   if (parent !== window) parent.postMessage({type: "belkhi-crm-legacy", id: item.id,
     ...(task ? {taskId: task.legacyId} : {})}, location.origin);
-  else notify("Откройте общий объект через раздел «Работы» в Белхи.");
+  else notify("Откройте общий объект через раздел «Работы» в Строй Болх.");
   return true;
 }
 function sharedRouteProject(kind, id) {
@@ -987,7 +987,7 @@ function currentContent() {
 function render() {
   if (crewPreview && history.state?.crewDemo && location.hash === "#crew-demo") return;
   const storageNote = state.projects.some(item => item.cloud) ? "План и отчёты общих объектов обновляются с сервера при открытии раздела. Нажмите на объект или задачу, чтобы продолжить работу с общим прогрессом. Локальные объекты, команда и документы хранятся в этом браузере." : "Данные сохраняются в этом браузере. Облачная синхронизация не подключена.";
-  document.title = "Работы · Белхи";
+  document.title = "Работы · Строй Болх";
   document.body.dataset.variant = "1";
   document.body.dataset.section = view;
   document.body.dataset.dayMode = dayTab;
@@ -1603,7 +1603,7 @@ function documentPanel(doc) {
     <p class="document-storage-note">${personalSync && item && !item.cloud ? "Карточка, файлы и записи об оплатах доступны только вашему аккаунту." : "Карточка, файлы и записи об оплатах хранятся только в этом браузере. Заказчик и другие устройства их не увидят."}</p></div>`;
 }
 function documentFileLabel(doc) {
-  if(doc.agreement)return "Согласовано в Белхи";
+  if(doc.agreement)return "Согласовано в Строй Болх";
   return doc.file ? "Файл прикреплён" : "Файл не прикреплён";
 }
 function syncDocumentFields(form) {
@@ -1695,7 +1695,7 @@ function paintPanel() {
       panelHeader("Добавить работника") +
       '<div class="detail-body"><form id="person-form"><label>Имя и фамилия<input name="name" required maxlength="70"></label><label>Специальность<input name="role" required maxlength="70" placeholder="Например, штукатур"></label>' +
       inputFile("Фото работника", "photo", "image/jpeg,image/png,image/webp") +
-      '<p class="form-note">' + (personalSync ? "Работник сохранится в вашем аккаунте для личных задач." : "Работник сохранится в этом браузере для локальных задач.") + ' Это не приглашение в аккаунт Белхи.</p><div class="form-actions"><button class="primary">Добавить работника</button></div></form></div>';
+      '<p class="form-note">' + (personalSync ? "Работник сохранится в вашем аккаунте для личных задач." : "Работник сохранится в этом браузере для локальных задач.") + ' Это не приглашение в аккаунт Строй Болх.</p><div class="form-actions"><button class="primary">Добавить работника</button></div></form></div>';
   if (route === "new-project")
     body =
       panelHeader("Новый объект") +
@@ -1996,7 +1996,7 @@ document.addEventListener("click", (event) => {
     );
     const file = new Blob(
       [
-        "Белхи · Учётная карточка\n\n" +
+        "Строй Болх · Учётная карточка\n\n" +
           doc.name +
           "\nОбъект: " +
           project(doc.project)?.name +
@@ -2016,7 +2016,7 @@ document.addEventListener("click", (event) => {
     const anchor = document.createElement("a");
     const objectURL = URL.createObjectURL(file);
     anchor.href = objectURL;
-    anchor.download = "Белхи — " + doc.name + ".txt";
+    anchor.download = "Строй Болх — " + doc.name + ".txt";
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(objectURL), 1000);
   }
@@ -2718,7 +2718,7 @@ function extendPanel(route, id, body) {
     const doc = state.documents.find(item=>item.id === id);
     if (!doc || doc.agreement || (isAgreement(doc.project) && !project(doc.project)) || doc.kind !== "Договор" || Number(doc.amount) <= Number(doc.paid || 0)) return "";
     const remaining = Math.max(0,Number(doc.amount)-Number(doc.paid || 0));
-    return panelHeader("Записать полученную оплату") + `<div class="detail-body document-payment-form"><p class="payment-document-name">${esc(doc.name)}</p><p class="form-note">Введите уже полученную сумму. Осталось получить по договору: <strong>${money(remaining)}</strong>.</p><form id="payment-form" data-id="${esc(id)}"><label>Полученная сумма, ₽<input name="amount" type="number" required min="0.01" step="0.01" max="${remaining.toFixed(2)}" inputmode="decimal"></label><div class="form-pair"><label>Дата получения оплаты<input name="date" type="date" required value="${crmToday()}"></label><label>Как получили<select name="method"><option>Перевод</option><option>Наличные</option></select></label></div><label>Комментарий · по желанию<textarea name="note" maxlength="500" rows="2" placeholder="Например, аванс за первый этап"></textarea></label>${inputFile("Квитанция · по желанию","receipt","image/jpeg,image/png,image/webp,application/pdf")}<p class="form-note">Сохраняется запись для вашего учёта. Деньги через Белхи не переводятся.</p><button type="submit" class="primary">Сохранить запись об оплате</button></form></div>`;
+    return panelHeader("Записать полученную оплату") + `<div class="detail-body document-payment-form"><p class="payment-document-name">${esc(doc.name)}</p><p class="form-note">Введите уже полученную сумму. Осталось получить по договору: <strong>${money(remaining)}</strong>.</p><form id="payment-form" data-id="${esc(id)}"><label>Полученная сумма, ₽<input name="amount" type="number" required min="0.01" step="0.01" max="${remaining.toFixed(2)}" inputmode="decimal"></label><div class="form-pair"><label>Дата получения оплаты<input name="date" type="date" required value="${crmToday()}"></label><label>Как получили<select name="method"><option>Перевод</option><option>Наличные</option></select></label></div><label>Комментарий · по желанию<textarea name="note" maxlength="500" rows="2" placeholder="Например, аванс за первый этап"></textarea></label>${inputFile("Квитанция · по желанию","receipt","image/jpeg,image/png,image/webp,application/pdf")}<p class="form-note">Сохраняется запись для вашего учёта. Деньги через Строй Болх не переводятся.</p><button type="submit" class="primary">Сохранить запись об оплате</button></form></div>`;
   }
   if (route === "document" || route === "new-document") return body;
   if (route === "new-project")

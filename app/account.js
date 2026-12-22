@@ -78,7 +78,7 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
     const username = currentIdentity()?.username;
     show(null, 'Настройки аккаунта', `<div class="account-settings">
       <div class="account-identity"><span class="settings-avatar" aria-hidden="true">${esc((name || username || 'Б').slice(0,1).toUpperCase())}</span>
-        <div><strong>${esc(name || (username ? '@' + username : 'Аккаунт Белхи'))}</strong>
+        <div><strong>${esc(name || (username ? '@' + username : 'Аккаунт Строй Болх'))}</strong>
         <span class="muted">${esc(user.email || user.phone || '')}</span></div></div>
       <div class="account-links">${link('customer', 'Профиль заказчика', 'btn')}
       <a class="btn" data-view-key="worker-profile-action" href="#${enabled ? 'worker' : 'activate-worker'}">${enabled ? 'Профиль исполнителя' : 'Стать исполнителем'}</a>
@@ -93,19 +93,54 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
   }
 
   const admin = page === 'admin';
-  show(null, admin ? 'Вход для администратора' : 'Войти в Белхи', `<div class="entry-screen">
-    <p class="muted">${admin ? 'Используйте почту администратора «Белхи».' : 'Строительные тендеры и работа на объектах.'}</p>
-    ${authError ? '<p class="account-error" role="alert">' + esc(authError) + '</p>' : ''}
-    <form id="account-auth">
-      <label>Почта<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
-      <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
-      <p id="auth-feedback" role="status" class="form-note"></p>
-      <button class="primary wide">Войти</button>
-    </form>
-    <div class="entry-links">${admin ? link('login', 'Войти в аккаунт', 'back') : link('signup', 'Создать аккаунт', 'back')}
-      ${cloud.liveEnabled?link('forgot','Забыли пароль?','back'):''}
-      ${!admin && !cloud.liveEnabled ? '<button class="demo-link" type="button" id="demo-entry">Демонстрационная версия</button>' : ''}</div>
-    </div>`, !admin && demoMode() ? 'worker' : '');
+  if (admin) {
+    show(null, 'Вход для администратора', `<div class="entry-screen">
+      <p class="muted">Используйте почту администратора «Строй Болх».</p>
+      ${authError ? '<p class="account-error" role="alert">' + esc(authError) + '</p>' : ''}
+      <form id="account-auth">
+        <label>Почта<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+        <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
+        <p id="auth-feedback" role="status" class="form-note"></p>
+        <button type="submit" class="primary wide">Войти</button>
+      </form>
+      <div class="entry-links">${link('login','Войти в аккаунт','back')}
+        ${cloud.liveEnabled?link('forgot','Забыли пароль?','back'):''}</div>
+    </div>`);
+  } else {
+    const glyph = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+    show(null, 'Вход', `<div class="login-identity">
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M1 15 20 2l19 13v9L20 11 8 19v19H1zM14 22l6-5 19 13v8H14z"/></svg>Строй Болх</div>
+      <p>Строительные тендеры и<br>работа на объектах</p>
+    </div>
+    <div class="login-controls">
+      ${authError ? '<p class="account-error" role="alert">' + esc(authError) + '</p>' : ''}
+      <form id="account-auth">
+        <div class="login-field">
+          ${glyph('<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>')}
+          <input name="email" type="email" aria-label="Почта" placeholder="Почта" autocomplete="username" autocapitalize="none" maxlength="254" required>
+        </div>
+        <div class="login-field">
+          ${glyph('<rect x="4" y="10" width="16" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/>')}
+          <input name="password" type="password" aria-label="Пароль" placeholder="Пароль" autocomplete="current-password" required>
+          <button type="button" class="login-eye" aria-label="Показать пароль" aria-pressed="false">${glyph('<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/>')}</button>
+        </div>
+        ${cloud.liveEnabled?link('forgot','Забыли пароль?','login-forgot'):''}
+        <p id="auth-feedback" role="status" aria-live="polite"></p>
+        <button type="submit" class="primary wide">Войти</button>
+      </form>
+      ${link('signup','Создать аккаунт','login-register')}
+      ${!cloud.liveEnabled ? '<button class="demo-link" type="button" id="demo-entry">Демонстрационная версия</button>' : ''}
+    </div>`);
+    root.querySelector('.login-controls').prepend(root.querySelector('h1'));
+    const eye = root.querySelector('.login-eye');
+    const password = root.querySelector('[name=password]');
+    eye.onclick = () => {
+      const visible = password.type === 'password';
+      password.type = visible ? 'text' : 'password';
+      eye.setAttribute('aria-pressed',String(visible));
+      eye.setAttribute('aria-label', visible ? 'Скрыть пароль' : 'Показать пароль');
+    };
+  }
   if(sessionStorage.getItem('belkhi-password-changed')){
     sessionStorage.removeItem('belkhi-password-changed');
     root.querySelector('#auth-feedback').textContent='Пароль изменён. Войдите с новым паролем.';
@@ -117,7 +152,7 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
   root.querySelector('form').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget;
-    const button = form.querySelector('button');
+    const button = form.querySelector('button[type=submit]');
     const feedback = form.querySelector('#auth-feedback');
     const values = new FormData(form);
     button.disabled = true;

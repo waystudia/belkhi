@@ -74,7 +74,7 @@ async function run() {
     // Login changes history before reloading. Wait for the new document, not only the URL.
     await Promise.all([
       p.waitForURL(key === 'customer' ? /#list/ : /#market/),
-      p.locator('#account-auth button').tap(),
+      p.locator('#account-auth button[type=submit]').tap(),
       p.locator('#account-auth').waitFor({state:'detached'})
     ]);
     await p.locator('h1').first().waitFor();
@@ -88,7 +88,7 @@ async function run() {
       else if (rows[0].username !== handle) throw Error('Unexpected identity');
       const customer = key === 'customer';
       await saveAccountProfile(customer ? 'customer' : 'worker', {
-        name, handle, city:'Грозный', about:'Учебный профиль Белхи. Реальных работ нет.',
+        name, handle, city:'Грозный', about:'Учебный профиль Строй Болх. Реальных работ нет.',
         type:customer ? 'Частный заказчик' : key === 'manager' ? 'Строительная компания' : 'Частный мастер',
         skills:['Фундамент'], years:6, areas:'Грозный'
       });
@@ -146,7 +146,7 @@ async function run() {
     await customer.fill('#tw-title', title);
     await choose('kind', 'Фундамент');
     await choose('subtype', 'Ленточный');
-    await customer.fill('#tw-description', 'Проверка Белхи. Монтаж опалубки и армирование. Материалы отдельно. Работы заказывать не нужно.');
+    await customer.fill('#tw-description', 'Проверка Строй Болх. Монтаж опалубки и армирование. Материалы отдельно. Работы заказывать не нужно.');
     await next();
     await customer.fill('[name="param:length"]', '50');
     await customer.fill('[name="param:width"]', '40');

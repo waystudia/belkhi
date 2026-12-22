@@ -29,7 +29,7 @@ export function installPilotInvite(screen) {
   heading.textContent='Войти по приглашению';
   signup.className='entry-screen';
   signup.innerHTML=`
-    <p class="muted">Закрытый тест Белхи. Используйте вымышленное имя и отдельный пароль. Не добавляйте личные данные и настоящие документы.</p>
+    <p class="muted">Закрытый тест Строй Болх. Используйте вымышленное имя и отдельный пароль. Не добавляйте личные данные и настоящие документы.</p>
     <form>
       <label>Код приглашения<input name="code" required autocomplete="off" maxlength="32" autocapitalize="none" spellcheck="false"></label>
       <label>Тестовое имя<input name="name" required autocomplete="off" maxlength="90" placeholder="Например, Мастер Тест"></label>
@@ -66,7 +66,7 @@ export function installPilotInvite(screen) {
       if(!form.isConnected) return;
       history.replaceState(history.state,'','#login');
       signup.remove();
-      heading.textContent='Войти в Белхи';
+      heading.textContent='Войти в Строй Болх';
       entry.hidden=false;
       email.value=data.login.trim().toLowerCase();
       login.elements.password.value=data.password;

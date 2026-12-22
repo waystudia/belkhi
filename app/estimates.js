@@ -133,7 +133,7 @@ function view(ctx,m,params=new URLSearchParams()){
     ${table}
     <h3>Оплата и приёмка</h3><p>${esc(q.terms)}</p>
     <small>Исполнитель подтвердил условия ${date(q.sent)}</small>
-    ${approved?`<small>Заказчик подтвердил условия ${date(q.approved)}</small><small>Согласовано в Белхи · без электронной подписи</small>`:''}
+    ${approved?`<small>Заказчик подтвердил условия ${date(q.approved)}</small><small>Согласовано в Строй Болх · без электронной подписи</small>`:''}
   </article>`;
   const actuals=q.actuals||{};
   const entries=Object.values(actuals);

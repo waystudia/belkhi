@@ -1,6 +1,6 @@
 // Only the pilot service worker imports this script. Never render remote text or links.
 self.addEventListener('push', event => {
-  event.waitUntil(self.registration.showNotification('Белхи', {
+  event.waitUntil(self.registration.showNotification('Строй Болх', {
     tag:'belkhi-inbox', body:'У вас новое уведомление', renotify:false
   }));
 });

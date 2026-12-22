@@ -16,7 +16,7 @@ async function run(){
   await p.goto(base+'#login')
   await p.fill('#account-auth [name=email]',email)
   await p.fill('#account-auth [name=password]',password)
-  await p.locator('#account-auth button').tap()
+  await p.locator('#account-auth button[type=submit]').tap()
   await p.waitForURL(key==='customer'?/#list/:/#market/)
   await p.locator('#account-auth').waitFor({state:'detached'})
   await p.getByText('Работы',{exact:true}).first().waitFor({state:'attached'})

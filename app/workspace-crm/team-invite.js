@@ -37,7 +37,7 @@ export function invitationForm(projectOptions) {
       <p class="form-note" role="status" data-link-status></p>
     </section>
     <section class="invite-method">
-      <label>Найти сотрудника в Белхи<input name="search" type="search" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Имя или @ник"></label>
+      <label>Найти сотрудника в Строй Болх<input name="search" type="search" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Имя или @ник"></label>
       <div data-search-results class="invite-candidates"></div>
       <p data-search-status class="form-note" role="status"></p>
       <input type="hidden" name="handle">
@@ -164,7 +164,7 @@ export function bindInvitation(form) {
   };
   form.querySelector("[data-share-link]").onclick = async () => {
     try {
-      await navigator.share({title:"Приглашение в команду Белхи", url:output.value});
+      await navigator.share({title:"Приглашение в команду Строй Болх", url:output.value});
     } catch (error) {
       if (error.name !== "AbortError") linkStatus.textContent = "Не удалось открыть отправку. Скопируйте ссылку.";
     }

@@ -53,7 +53,7 @@ async function run(){
   console.log('password reset',link?'link':'code');
  };
  const login=async(address,value)=>{
-  await page.locator('#account-auth [name=email]').fill(address);await page.locator('#account-auth [name=password]').fill(value);await hit('#account-auth button');
+  await page.locator('#account-auth [name=email]').fill(address);await page.locator('#account-auth [name=password]').fill(value);await hit('#account-auth button[type=submit]');
  };
  try{
   if(!process.env.ADMIN_ONLY){
