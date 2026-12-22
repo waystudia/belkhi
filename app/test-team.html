@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Белхи · Проверка работы бригады</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{color-scheme:light dark;--paper:#fff;--ink:#15281f;--muted:#52635b;--green:#006f40;--line:#d7e1dc;--bg:#f4f6f7}
+@media(prefers-color-scheme:dark){:root{--paper:#191e20;--ink:#f6faf8;--muted:#c0cdc7;--green:#61ecaa;--line:#414c47;--bg:#101415}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:38rem;margin:auto;padding:16px 14px 36px}
+header,nav,summary,a{display:flex;align-items:center;gap:8px}
+header{justify-content:space-between}header b{font-size:23px;display:flex;align-items:center;gap:6px}
+a{color:var(--green);font-weight:650;min-height:44px;justify-content:center;text-underline-offset:3px}
+h1{font-size:clamp(23px,5vw,30px);line-height:1.15;letter-spacing:-.03em;margin:20px 0 8px}
+p{margin:8px 0 16px;color:var(--muted)}
+nav a,details{border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+nav a{flex:1;text-decoration:none;font-size:15px}
+nav a:first-child{background:#007943;color:white;border-color:transparent;flex:1.5}
+details{margin:10px 0;padding:0 14px}
+summary{cursor:pointer;min-height:54px;font-weight:700;font-size:18px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';margin-left:auto;color:var(--green);font-size:22px}
+details[open] summary:after{content:'−'}
+ol{margin:0;padding-left:22px}
+li{padding:0 0 12px 3px}li::marker{font-weight:bold;color:var(--green)}
+details a{border-top:1px solid var(--line)}
+h2{font-size:19px;margin:22px 0 6px}
+</style>
+<main>
+<header><b><svg width="28" height="28" viewBox="0 0 40 40" aria-hidden="true"><path fill="#008449" d="M2 15 20 2l18 13v8L20 11 9 19v18H2z"/><path fill="#20ac67" d="m14 22 6-5 18 12v8H14z"/></svg>Белхи</b><a href="./#login">Войти</a></header>
+<h1>Проверка работы бригады</h1>
+<p>Пройдите одну задачу от назначения до приёмки. Каждому нужен свой аккаунт. Руководитель, бригадир и рабочий выбирают «Стать исполнителем».</p>
+<nav><a href="./#signup">Регистрация</a><a href="./#works">Работы</a></nav>
+<h2>С чего начать</h2>
+<p>Нужен общий объект. Если его ещё нет, попросите организатора сыграть заказчика. Кнопка «+ Объект» создаёт личный объект без приглашения команды.</p>
+<details open><summary>Руководитель</summary>
+<ol>
+<li>Заполните профиль компании. Найдите тендер организатора, откликнитесь и укажите работы, цену и срок. Дождитесь выбора вашей компании.</li>
+<li>Откройте объект в «Работах». Заполните смету и дождитесь согласования заказчика.</li>
+<li>В «Работах» откройте «Команда» → «Пригласить сотрудника». Проверьте объект, найдите бригадира по @нику и отправьте приглашение. Повторите для рабочего.</li>
+<li>После принятия приглашений вернитесь в «Обзор», откройте объект → «Команда и проверка отчётов». Выберите бригадира и сохраните. Без бригадира отчёты засчитываются сразу.</li>
+<li>В разделе «Назначить или изменить задачу» выберите работу и исполнителя. После приёмки проверьте объём и историю объекта.</li>
+</ol><a href="./#market">Найти тендер</a></details>
+<details><summary>Бригадир</summary>
+<ol><li>Сообщите руководителю свой @ник. Нажмите на колокольчик, откройте «Требуют ответа» и примите приглашение.</li>
+<li>В «Работах» откройте объект. Проверьте, что руководитель назначил вас бригадиром.</li>
+<li>Назначьте задачу рабочему. Первый отчёт верните на доработку с пояснением. После исправления нажмите «Принять работу» и проверьте объём.</li></ol><a href="./#notifications">Открыть уведомления</a></details>
+<details><summary>Рабочий</summary>
+<ol><li>Передайте руководителю свой @ник. В уведомлениях откройте «Требуют ответа» и примите приглашение.</li>
+<li>Откройте «Работы» и выберите нужный объект. Найдите свою задачу, проверьте срок и объём.</li>
+<li>Сдайте работу. Если нужны фото, приложите пробный снимок без людей и документов. После возврата прочитайте причину, исправьте отчёт и отправьте снова.</li>
+<li>Обновите страницу. Проверьте, что результат сохранился и расходы компании скрыты.</li></ol><a href="./#notifications">Открыть уведомления</a></details>
+<details><summary>Организатор теста</summary>
+<ol><li>Войдите как заказчик с отдельного устройства или в другом браузере. Тендер виден другим пользователям. В начале названия укажите «ТЕСТ · Заказ не требуется» и условный номер группы.</li>
+<li>Выберите «Фундамент» → «Ленточный». Укажите вымышленные условия. Передайте название руководителю, выберите его отклик и проверьте смету перед согласованием.</li>
+<li>После сдачи объекта проверьте результаты и закройте его. Используйте только учебные данные. Не переводите деньги и не загружайте настоящие договоры.</li></ol><a href="./#new">Создать тендер</a></details>
+<h2>Что было неудобно?</h2>
+<p>В профиле нажмите «Оставить отзыв». Выберите раздел и тип проблемы, затем нажмите «Отправить отзыв». В форме только два списка.</p>
+<p>Подробности отправьте тому, кто пригласил вас на тест. Укажите роль, модель телефона и браузер, что нажали, чего ожидали и что получилось. Не указывайте пароли и коды из писем.</p>
+<a href="./#account">Перейти в профиль</a>
+</main></html>

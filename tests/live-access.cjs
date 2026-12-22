@@ -93,12 +93,23 @@ async function run(){
   await login(email,updated);
   await page.waitForURL(web?/#list/:/#market/);
   console.log('previous password rejected, new accepted');
+  await goto('account');
+  await hit('#pilot-feedback summary');
+  await page.locator('#pilot-feedback [name=area]').selectOption('team');
+  await page.locator('#pilot-feedback [name=kind]').selectOption('unclear');
+  await hit('#pilot-feedback button');
+  await page.getByText('Спасибо! Отзыв учтён.',{exact:true}).waitFor();
   await goto('account');await hit('#account-logout');
   await page.waitForURL(/#login/);
   }
   const owner='admin@example.invalid', adminPass=pass();
   await update(owner,adminPass,!web);
   await login(owner,adminPass);await page.waitForURL(/#admin/);
+  if(!process.env.ADMIN_ONLY){
+   await hit('#pilot-summary summary');
+   await page.locator('#pilot-summary li').filter({hasText:'Команда и роли'}).filter({hasText:'Непонятно, что делать дальше'}).first().waitFor();
+   console.log('team feedback visible to owner');
+  }
   await hit('#ad-content a[href*="panel=metrics"]');
   await page.locator('.metrics-grid .metric-list,.ad-error').first().waitFor();assert(await page.locator('.metrics').count());
   await snap('metrics');

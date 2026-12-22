@@ -189,6 +189,7 @@ async function run() {
       const p = pages[key];
       await p.goto(base + '#works');
       const frame = p.frameLocator('#crm-workspace');
+      await frame.locator('[data-view="projects"]').tap();
       const card = frame.locator('.object-card').filter({hasText:title});
       await card.waitFor();
       assert(await frame.locator('body').evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -221,17 +222,27 @@ async function run() {
     check('Approved estimate and two contracted tasks');
 
     for (const key of ['foreman', 'worker']) {
-      const invite = await manager.evaluate(async args => (await import('./project-team-cloud.js')).inviteTeamMember(args),
-        {tenderId:id, handle:accounts[key].handle});
+      await manager.goto(base + '#works');
+      const crm = manager.frameLocator('#crm-workspace');
+      await crm.locator('[data-view="team"]').tap();
+      await crm.locator('[data-action="invite-person"]').tap();
+      const form = crm.locator('#team-invite-form');
+      await form.locator('select[name=projectId]').selectOption(id);
+      await form.locator('[name=search]').fill('@' + accounts[key].handle);
+      await form.locator('.invite-candidate').filter({hasText:accounts[key].handle}).tap();
+      await submit(form);
+      await form.waitFor({state:'hidden'});
       const p = pages[key];
       await p.goto(base + '#notifications');
       await p.locator('[data-tab-inbox=requests]').tap();
-      const accept = p.locator('[data-team-invitation="' + invite.id + '"][data-team-response=accept]');
+      const accept = p.locator('.team-incoming-invitation').filter({hasText:title})
+        .locator('[data-team-invitation][data-team-response=accept]');
       await accept.waitFor();
       await shot(key, 'invitation');
       await accept.tap();
       await accept.waitFor({state:'detached'});
     }
+    await manager.reload();
     await openFromWorks('manager');
     await expand(manager.locator('[data-part=crew]'));
     await manager.selectOption('[data-do=foreman] select', accounts.foreman.id);
