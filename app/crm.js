@@ -23,7 +23,7 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
   }
   function stageView(s){
     const add='<form data-stage="'+s.id+'">'+field('Название задачи','name','maxlength="120"')+'<label>Ответственный<select name="assignee">'+assignees+'</select></label><label>Выполнить до<input name="due" type="date"></label><label>Форма отчёта<select name="type"><option>Галочка</option><option>Количество</option><option>Фото</option><option>Текст</option></select></label><fieldset hidden disabled>'+field('Плановый объём','target','type="number" min="1" max="1000000000"')+field('Единица измерения','unit','maxlength="24" placeholder="кирпичи, м²…"')+'</fieldset><button class="secondary">Создать задачу</button></form>';
-    return section(esc(s.name)+'<small>'+(s.due?'До '+esc(s.due)+' · ':'')+(s.tasks.length?'Готово задач: '+s.tasks.filter(x=>x.done).length+' из '+s.tasks.length:'Пока нет задач')+'</small>',s.tasks.map(taskView).join('')+section('Добавить задачу',add)+rename('stage',s)+'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-stage="'+esc(s.id)+'">Удалить этап</button></div>').replace('<details class="fold"','<details class="fold" data-crm-stage="'+esc(s.id)+'"');
+    return section(esc(s.name)+'<small>'+(s.due?'До '+esc(s.due)+' · ':'')+(s.tasks.length?'Готово задач: '+s.tasks.filter(x=>x.done).length+' из '+s.tasks.length:'Пока нет задач')+'</small>',s.tasks.map(taskView).join('')+(t.internal?'':section('Добавить задачу',add))+rename('stage',s)+'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-stage="'+esc(s.id)+'">Удалить этап</button></div>').replace('<details class="fold"','<details class="fold" data-crm-stage="'+esc(s.id)+'"');
   }
   const accepted=t.bids?.find(b=>b.id===p.id);
   const budget=t.manual?t.budget:accepted?.price||t.budget;
@@ -41,7 +41,14 @@ export function crm(t,p,{esc,show,link,teamMembers,records,render,notice,channel
   const attachedPhoto=(t.files||[]).find(file=>file.type?.startsWith('image/'));
   const cover=t.photo?'<img class="crm-cover" src="media/'+encodeURIComponent(t.photo)+'.jpg" alt="'+esc(t.kind)+'">':attachedPhoto?'<img class="crm-cover" src="'+objectURL(attachedPhoto)+'" alt="Фото объекта">':'';
   const files=(t.files||[]).map((f,i)=>'<a class="project" data-project-file="'+i+'">'+esc(f.name||'Файл проекта')+' · Открыть</a>').join('');
-  show(null,t.title||t.kind,'<div class="crm-project-cover">'+cover+'</div>'+summary+section('Проект и документы',files||'<p class="muted">Чертежи и фотографии, приложенные к тендеру, будут доступны здесь.</p>')+'<h3>План работ <small>'+plan.length+' этапов</small></h3><div class="crm-plan">'+plan.map(stageView).join('')+'</div>'+section('Составить план по отклику','<form data-guide><work-plan-picker data-kind="'+esc(t.kind)+'" data-terms="'+esc(t.winningTerms||'')+'"></work-plan-picker><button type="submit" class="primary">Добавить в план</button></form>')+addStage+journal+(t.manual&&!t.cloud?'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-object>Удалить объект</button></div>':'')+link('crew','Управление командой','back'),'works');
+  if(t.internal){
+    show(null,t.title||t.kind,`<section class="crm-overview">
+      <small>Объект компании · ${esc(t.district)}</small>
+      ${t.due?'<p>Срок · '+esc(t.due.split('-').reverse().join('.'))+'</p>':''}
+      <small>Задачи · ${done} из ${total}</small>
+      ${total?'<progress aria-label="Выполнено задач" max="'+total+'" value="'+done+'"></progress>':''}
+      </section>`+'<h3>План работ</h3><div class="crm-plan">'+plan.map(stageView).join('')+'</div>'+addStage+journal,'works');
+  }else show(null,t.title||t.kind,'<div class="crm-project-cover">'+cover+'</div>'+summary+section('Проект и документы',files||'<p class="muted">Чертежи и фотографии, приложенные к тендеру, будут доступны здесь.</p>')+'<h3>План работ <small>'+plan.length+' этапов</small></h3><div class="crm-plan">'+plan.map(stageView).join('')+'</div>'+section('Составить план по отклику','<form data-guide><work-plan-picker data-kind="'+esc(t.kind)+'" data-terms="'+esc(t.winningTerms||'')+'"></work-plan-picker><button type="submit" class="primary">Добавить в план</button></form>')+addStage+journal+(t.manual&&!t.cloud?'<div class="actions"><button type="button" class="moderation-danger" data-crm-delete-object>Удалить объект</button></div>':'')+link('crew','Управление командой','back'),'works');
   const root=document.querySelector('main');
   enhanceSelects(root);
   cancelTaskFocus?.();cancelTaskFocus=null;

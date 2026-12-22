@@ -97,8 +97,30 @@ async function run(){
   await hit('#pilot-feedback summary');
   await page.locator('#pilot-feedback [name=area]').selectOption('team');
   await page.locator('#pilot-feedback [name=kind]').selectOption('unclear');
-  await hit('#pilot-feedback button');
+  const feedback=page.locator('#pilot-feedback');
+  const message='Проверка <команда> '+name;
+  await feedback.locator('[name=message]').fill(message);
+  const shot=await page.screenshot({clip:{x:0,y:0,width:140,height:45}});
+  const attach=()=>feedback.locator('[name=screenshot]').setInputFiles({name:'screen.png',mimeType:'image/png',buffer:shot});
+  await attach();
+  await feedback.locator('img').waitFor();
+  await feedback.locator('[type=button]').tap();
+  await feedback.locator('img').waitFor({state:'hidden'});
+  await attach();
+  await feedback.locator('img').waitFor();
+  await snap('feedback');
+  await hit('#pilot-feedback button[type=submit]');
   await page.getByText('Спасибо! Отзыв учтён.',{exact:true}).waitFor();
+  await feedback.locator('img').waitFor({state:'hidden'});
+  assert.equal(await feedback.locator('[name=message]').inputValue(),'');
+  await page.evaluate(async()=>{
+    const {api}=await import('./auth.js');
+    for(const body of [{p_before:null},{p_image:1}]){
+      try{await api('/rest/v1/rpc/belkhi_feedback_read',{method:'POST',body});}
+      catch(e){if(e.code==='42501')continue;throw e;}
+      throw Error('Feedback visible to ordinary account');
+    }
+  });
   await goto('account');await hit('#account-logout');
   await page.waitForURL(/#login/);
   }
@@ -108,7 +130,12 @@ async function run(){
   if(!process.env.ADMIN_ONLY){
    await hit('#pilot-summary summary');
    await page.locator('#pilot-summary li').filter({hasText:'Команда и роли'}).filter({hasText:'Непонятно, что делать дальше'}).first().waitFor();
-   console.log('team feedback visible to owner');
+   const report=page.locator('#pilot-summary [data-reports] article').filter({hasText:'Проверка <команда> '+name});
+   await report.locator('[data-open-shot]').tap();
+   await report.locator('img').waitFor();
+   assert.equal(await report.locator('img').evaluate(i=>i.naturalWidth),140);
+   await snap('owner-feedback');
+   console.log('team feedback and screenshot visible only to owner');
   }
   await hit('#ad-content a[href*="panel=metrics"]');
   await page.locator('.metrics-grid .metric-list,.ad-error').first().waitFor();assert(await page.locator('.metrics').count());

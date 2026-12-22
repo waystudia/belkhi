@@ -105,7 +105,7 @@ export async function addReceipt(id, file, title, date) {
   return (await server(id, 'document', payload, account)).saved;
 }
 
-function formHTML(payment) {
+function formHTML(payment, internal=false) {
   const action = payment ? 'payment' : 'document';
   return `<details class="df-compose"><summary>${payment ? 'Записать оплату' : 'Добавить документ'}</summary>
     <form data-files-action="${action}">
@@ -119,14 +119,14 @@ function formHTML(payment) {
       <label>${payment ? 'Комментарий · по желанию' : 'Название'}<input maxlength="120" name="title" ${payment ? '' : 'required'}></label>
       <label>Дата<input type="date" name="date" required value="${dateNow()}" max="${dateNow()}"></label>
       <label>${payment ? 'Квитанция · по желанию' : 'Файл'}<input type="file" name="file" accept="${types}" ${payment ? '' : 'required'}>
-      <small>PDF, JPG, PNG или WebP до 5 МБ. Виден обеим сторонам.</small></label>
-      <p role="alert"></p><button class="primary" type="submit">${payment ? 'Записать поступление' : 'Сохранить для обеих сторон'}</button>
+      <small>PDF, JPG, PNG или WebP до 5 МБ. ${internal?'Доступен руководителю.':'Виден обеим сторонам.'}</small></label>
+      <p role="alert"></p><button class="primary" type="submit">${payment ? 'Записать поступление' : internal ? 'Сохранить документ' : 'Сохранить для обеих сторон'}</button>
     </form></details>`;
 }
 
-function itemHTML(item) {
+function itemHTML(item, internal) {
   const payment = item.kind === 'Оплата';
-  const received = item.received ? 'Получение подтверждено' : item.mine ? 'Ждёт подтверждения' : '';
+  const received = internal ? 'Сохранено' : item.received ? 'Получение подтверждено' : item.mine ? 'Ждёт подтверждения' : '';
   return `<article class="df-entry" data-row="${esc(item.id)}">
     <small>${esc(item.kind)} · ${esc(displayDay(item.date))} · ${item.mine ? 'Вы' : 'Другая сторона'}</small>
     <strong>${esc(item.title)}</strong>
@@ -151,7 +151,7 @@ function download(file) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-export async function mountFiles(root, id, role, request = server) {
+export async function mountFiles(root, id, role, request = server, internal=false) {
   if (!root || !keyPattern.test(id)) return;
   if (request === server) {
     const account = currentAuth()?.user?.id;
@@ -181,14 +181,14 @@ export async function mountFiles(root, id, role, request = server) {
       const remaining = (Math.round(result.total * 100) - Math.round(result.paid * 100)) / 100;
       const showPayment = result.role === 'manager' && role !== 'customer' && remaining > 0;
       const drafts = Array.from(root.querySelectorAll('.df-compose form')).filter((form) => form !== trigger);
-      root.innerHTML = `<div class="df-title"><strong>Общие документы и оплаты</strong>
+      root.innerHTML = `<div class="df-title"><strong>${internal?'Документы объекта':'Общие документы и оплаты'}</strong>
         <button type="button" data-files="list">Обновить</button></div>
-        <small>Видят заказчик и исполнитель. Подтверждение получения не заменяет подпись.</small>
+        ${internal?'<small>Документы видны только руководителю.</small>':`<small>Видят заказчик и исполнитель. Подтверждение получения не заменяет подпись.</small>
         <dl><div><dt>Согласовано</dt><dd>${money(result.total)}</dd></div><div><dt>Получено</dt><dd>${money(result.paid)}</dd></div>
-        <div><dt>${remaining < 0 ? 'Переплата' : 'Остаток'}</dt><dd>${money(Math.abs(remaining))}</dd></div></dl>
-        <p role="alert"></p><div class="df-toolbar">${formHTML(false)}${showPayment ? formHTML(true) : ''}</div>
-        <p role="status">${action === 'list' ? '' : action === 'receive' ? 'Получение отмечено.' : 'Запись сохранена для обеих сторон.'}</p>
-        ${result.items.map(itemHTML).join('')}`;
+        <div><dt>${remaining < 0 ? 'Переплата' : 'Остаток'}</dt><dd>${money(Math.abs(remaining))}</dd></div></dl>`}
+        <p role="alert"></p><div class="df-toolbar">${formHTML(false,internal)}${showPayment ? formHTML(true) : ''}</div>
+        <p role="status">${action === 'list' ? '' : action === 'receive' ? 'Получение отмечено.' : internal ? 'Документ сохранён.' : 'Запись сохранена для обеих сторон.'}</p>
+        ${result.items.map(item=>itemHTML(item, internal)).join('')}`;
       for (const form of drafts) {
         const fresh = root.querySelector('[data-files-action="' + form.dataset.filesAction + '"]');
         if (fresh) fresh.parentElement.replaceWith(form.parentElement);
@@ -247,7 +247,7 @@ export function bindFilesOverview(root, projects) {
   const panel = root.firstElementChild,
     select = panel.querySelector('select'),
     target = panel.lastElementChild;
-  const load = () => mountFiles(target, select.value, 'participant', bridge);
+  const load = () => mountFiles(target, select.value, 'participant', bridge,rows.find(p=>p.id===select.value)?.internal);
   select.onchange = load;
   panel.ontoggle = () => {
     if (panel.open && !target.dataset.filesInstance) load();

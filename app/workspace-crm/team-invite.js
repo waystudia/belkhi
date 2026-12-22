@@ -26,17 +26,8 @@ export function invitationForm(projectOptions) {
   return `<form id="team-invite-form">
     <label>К какому объекту пригласить<select name="projectId" required aria-label="Общий объект">${projectOptions}</select></label>
     <section class="invite-method">
-      <label>Найти сотрудника в Белхи<input name="search" type="search" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Имя или @ник"></label>
-      <div data-search-results class="invite-candidates"></div>
-      <p data-search-status class="form-note" role="status"></p>
-      <input type="hidden" name="handle">
-      <button type="submit" class="primary" disabled>Отправить приглашение</button>
-      <p class="form-note">Приглашение появится у сотрудника в колокольчике.</p>
-      <p role="alert" data-invite-error class="task-photo-error" hidden></p>
-    </section>
-    <section class="invite-method">
       <h3>Пригласить по ссылке</h3>
-      <p class="form-note">Отправьте ссылку одному сотруднику. Если у него ещё нет аккаунта, он зарегистрируется как специалист и вступит в команду объекта.</p>
+      <p class="form-note">Каждая ссылка для одного человека. Отправьте её лично. После входа или регистрации сотрудник попадёт на этот объект.</p>
       <button type="button" class="secondary" data-create-link>Создать ссылку</button>
       <div data-link-result hidden>
         <label>Ссылка для сотрудника<input type="text" readonly data-invite-url></label>
@@ -44,6 +35,15 @@ export function invitationForm(projectOptions) {
         <button type="button" class="secondary" data-share-link hidden>Поделиться</button>
       </div>
       <p class="form-note" role="status" data-link-status></p>
+    </section>
+    <section class="invite-method">
+      <label>Найти сотрудника в Белхи<input name="search" type="search" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Имя или @ник"></label>
+      <div data-search-results class="invite-candidates"></div>
+      <p data-search-status class="form-note" role="status"></p>
+      <input type="hidden" name="handle">
+      <button type="submit" class="primary" disabled>Отправить приглашение</button>
+      <p class="form-note">Приглашение появится у сотрудника в колокольчике.</p>
+      <p role="alert" data-invite-error class="task-photo-error" hidden></p>
     </section>
   </form>`;
 }
@@ -127,7 +127,7 @@ export function bindInvitation(form) {
     linkVersion++;
     output.value = "";
     linkResult.hidden = true;
-    createLink.hidden = false;
+    createLink.textContent = "Создать ссылку";
     createLink.disabled = false;
     linkStatus.textContent = "";
     lookup();
@@ -135,6 +135,8 @@ export function bindInvitation(form) {
   createLink.onclick = async () => {
     const version = ++linkVersion;
     createLink.disabled = true;
+    linkResult.hidden = true;
+    output.value = "";
     linkStatus.textContent = "Создаём ссылку…";
     const result = await requestTeam("belkhi-team-link", {projectId:projectId.value});
     if (!form.isConnected || version !== linkVersion) return;
@@ -144,7 +146,7 @@ export function bindInvitation(form) {
       return;
     }
     output.value = result.url;
-    createLink.hidden = true;
+    createLink.textContent = "Создать ссылку для следующего";
     linkResult.hidden = false;
     form.querySelector("[data-share-link]").hidden = !navigator.share;
     const date = new Date(result.expires_at);

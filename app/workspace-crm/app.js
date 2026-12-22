@@ -1736,6 +1736,32 @@ function paintPanel() {
     hydrateFiles();
     detail.querySelectorAll("form").forEach(form => {syncTaskFields(form);syncDocumentFields(form);});
     enhanceSelects(detail);
+    if (personalSync && route==="new-project") {
+      const local=detail.querySelector("#project-form");
+      local.insertAdjacentHTML("beforebegin",`
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px" data-project-modes>
+          <button type="button" class="primary" aria-pressed="true">Для команды</button>
+          <button type="button" class="secondary" aria-pressed="false">Личный</button>
+        </div>
+        <form id="company-project-form">
+          <p class="form-note">Вы руководите объектом. После создания пригласите сотрудников по ссылке. Тендер не публикуется.</p>
+          <label>Название<input name="name" required maxlength="90" placeholder="Например, дом 120 м²"></label>
+          <label>Город или село<input name="place" list="crm-places" required maxlength="90"></label>
+          <label>Первый этап<input name="stage" required maxlength="90" value="Подготовка"></label>
+          <label>Срок объекта · по желанию<input name="due" type="date"></label>
+          <button class="primary" type="submit">Создать объект</button>
+        </form>`);
+      local.insertAdjacentHTML("afterbegin",'<p class="form-note">Только для вашего учёта. Приглашать сотрудников в личный объект нельзя.</p>');
+      const company=detail.querySelector("#company-project-form");
+      const buttons=detail.querySelectorAll("[data-project-modes] button");
+      function chooseMode(index) {
+        local.style.display=index===0?"none":"";
+        company.style.display=index!==0?"none":"";
+        buttons.forEach((b,i)=>{ b.className=i===index?"primary":"secondary"; b.setAttribute("aria-pressed",String(i===index)); });
+      }
+      buttons.forEach((b,i)=>b.onclick=()=>chooseMode(i));
+      chooseMode(0);
+    }
     const inviteForm = detail.querySelector("#team-invite-form");
     if (inviteForm) bindInvitation(inviteForm);
     if (!detail.open) detail.showModal();
@@ -2063,6 +2089,13 @@ document.addEventListener("submit", async (event) => {
   if(["task-form","document-form","journal-form"].includes(form.id) && !project(data.project)){notify("Сначала выберите существующий объект.");return;}
   for(const key of ["due","date"]){if(data[key] && !validDue(data[key])){notify("Укажите существующую дату.");return;}}
   if(["document-form","project-form","edit-project-form"].includes(form.id) && (!Number.isFinite(Number(data.amount??data.budget??0)) || Number(data.amount??data.budget??0)<0)){notify("Укажите корректную сумму.");return;}
+  if(form.id==="company-project-form"){
+    const city=data.place.trim(),stage=data.stage.trim();
+    if(!city||!stage)return notify("Укажите населённый пункт и первый этап.");
+    await requestTeam("belkhi-company-create",{title:name,city,stage,due:data.due});
+    if(formStillActive(form))notify("Не удалось подтвердить создание. Проверьте подключение и список объектов.");
+    return;
+  }
   if(form.id==='address-form'){
     const item=project(form.dataset.id);
     if(!item)return;
@@ -2273,7 +2306,7 @@ function applyWorkspaceInput(input) {
       due: validDue(item.dealLabel?.due||item.due), closed:validDue(item.dealLabel?.closedOn),
       phase: item.cloud ? currentPhase?.name || (phases.length ? "План выполнен" : "План ещё не создан") : phases.find(x => x.tasks?.some(t => !t.done))?.name || "Подготовка",
       budget: Number(item.cloud ? item.bids?.find(bid => bid.id === item.winner)?.price || item.budget : item.budget) || 0, legacy: true, cloud: !!item.cloud, demo: !!item.demo,
-      projectSkill:item.projectSkill, dealLabel:item.dealLabel, projectRevision: item.projectRevision, canInviteTeam: item.canInviteTeam === true, teamAccess: item.teamAccess === true,
+      internal:item.internal===true, projectSkill:item.projectSkill, dealLabel:item.dealLabel, projectRevision: item.projectRevision, canInviteTeam: item.canInviteTeam === true, teamAccess: item.teamAccess === true,
       stages: phases.map(stage => ({id: stage.id, name: stage.name}))
     };
     if (item.agreement) {
@@ -3255,6 +3288,10 @@ if(teamTarget && project(teamTarget) && !history.state?.crm){
   history.replaceState({crm:{view:"team",teamMode:"projects",projectFilter:teamTarget,scope}},"",location.href);
 }
 if (history.state || location.hash || !crewPreview?.resume(url.searchParams)) restore();
+if(teamTarget && url.searchParams.get("invite")==="1" && project(teamTarget)?.canInviteTeam && !location.hash){
+  projectFilter=teamTarget;
+  openPanel("invite-person");
+}
 if(history.state?.noticeEntry && url.searchParams.has("member")){
   requestAnimationFrame(()=>detail.querySelector(".role-confirmed")?.scrollIntoView({block:"center"}));
 }

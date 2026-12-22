@@ -101,6 +101,14 @@ async function run() {
     for (const key of keys) await login(key);
     check('Four independent authenticated mobile sessions');
     const {customer, manager, foreman, worker} = pages;
+    if (env.BELKHI_QA_COMPANY === '1') {
+      assert.equal(base, 'http://127.0.0.1:8201/');
+      await require('./company-mobile.cjs')({pages, base, accounts, check, shot, submit, expand});
+      assert.deepEqual(errors, []);
+      summary.passed = true;
+      check('Company project closed');
+      return;
+    }
     if (env.BELKHI_QA_CHECK_S3 === '1') {
       // Unlike shared project documents, personal media has no database fallback.
       const fileId = await manager.evaluate(async () => {
@@ -401,7 +409,7 @@ async function run() {
 
 run().catch(e => {
   // Avoid printing credentials or Playwright locator logs containing form values.
-  const source = e.stack?.split('\n').filter(line => line.includes('pilot-deal.cjs:')).join('\n');
+  const source = e.stack?.split('\n').filter(line => /pilot-deal.cjs:|company-mobile.cjs:/.test(line)).join('\n');
   console.error('Pilot check failed:', e.name, e.message.split('\n')[0].replace(/[a-z_0-9]+@example\.invalid/g, 'QA'), source);
   process.exitCode = 1;
 });

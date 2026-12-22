@@ -73,7 +73,7 @@ export async function renderTeamJoin(token, {show, esc, link, isCurrent, profile
       if (!valid()) return;
       forgetTeamJoin(token);
       document.body.dataset.surface = 'app';
-      show(null, 'Вы в команде', '<section class="entry-screen"><h2>' + esc(membership.tender_title || invitation.title) + '</h2><p>Здесь появятся задачи, которые назначит руководитель.</p><div class="account-links">' + link('team-project/' + membership.tender_id, 'Мои задачи на объекте', 'btn primary') + link('notifications', 'Уведомления', 'btn') + '</div></section>');
+      location.replace('#team-project/' + encodeURIComponent(membership.tender_id));
       void syncNotificationBadge({force: true});
     } catch (error) {
       if (valid()) { feedback.textContent = error.message; button.disabled = back.disabled = false; }

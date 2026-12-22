@@ -60,6 +60,20 @@ export function mountUnifiedCRM(screen, { archive, crewDemo = false, noticeProje
       return;
     }
     if (e.data?.type === "belkhi-crm-ready") send();
+    if (e.data?.type === "belkhi-company-create") {
+      if (!actor || currentAuth()?.user?.id !== actor || archive || !channel) return;
+      const {title,city,stage,due,requestId}=e.data;
+      try {
+        const id=await api("/rest/v1/rpc/belkhi_create_company_project",{
+          method:"POST",body:{p_title:title,p_city:city,p_stage:stage,p_due:due||null}
+        });
+        if (typeof id!=="string" || !id) throw Error();
+        if (frame.isConnected && currentAuth()?.user?.id===actor) location.hash="crm/"+encodeURIComponent(id);
+      } catch {
+        if (frame.isConnected) frame.contentWindow.postMessage({type:"belkhi-company-create-result",requestId,ok:false},location.origin);
+      }
+      return;
+    }
     if (e.data?.type === "belkhi-specialty") {
       const {requestId,membership,skill}=e.data;
       const reply=result=>frame.contentWindow?.postMessage({type:"belkhi-specialty-result",requestId,...result},location.origin);
@@ -146,7 +160,7 @@ export function mountUnifiedCRM(screen, { archive, crewDemo = false, noticeProje
   if(crewDemo)source+="&crew="+(params.get("crew")==="1" && !entry ? "open" : "available");
   if(jobs.some(job=>job.agreement && job.agreement===params.get("agreement")))source+="&agreement="+encodeURIComponent(params.get("agreement"));
   const teamProject=params.get("team");
-  if(teamProject && jobs.some(job=>job.id===teamProject))source+="&team="+encodeURIComponent(teamProject);
+  if(teamProject && jobs.some(job=>job.id===teamProject))source+="&team="+encodeURIComponent(teamProject)+(params.get("invite")==="1"?"&invite=1":"");
   if(entry){
     const [suffix,task,tab]=entry;
     const id=noticeProject+suffix;

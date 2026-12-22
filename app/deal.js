@@ -61,7 +61,7 @@ function finances(d){
  const extra=sum(e=>e.status==='approved'),pending=sum(e=>e.status==='pending'),cost=sum(e=>e.status==='recorded');
  const amount=(label,n)=>`<div><dt>${label}</dt><dd>${money(n)}</dd></div>`;
  const form=d.status==='active'?`<form data-do="expense">
-   <label>Категория<select name="kind">${Object.entries(types).filter(([k])=>k!=='extra'||d.role==='manager').map(([k,v])=>option(k,v)).join('')}</select></label>
+   <label>Категория<select name="kind">${Object.entries(types).filter(([k])=>k!=='extra'||(!d.internal&&d.role==='manager')).map(([k,v])=>option(k,v)).join('')}</select></label>
    <label>Назначение<input name="purpose" maxlength="200" required placeholder="Например, 20 м³ песка"></label>
    <label>Сумма, ₽<input name="amount" type="number" step="0.01" min="0.01" max="999999999999.99" inputmode="decimal" required></label>
    <label>Причина или примечание<textarea name="reason" rows="2" maxlength="500"></textarea></label>
@@ -71,10 +71,14 @@ function finances(d){
  const list=expenses.map(e=>`<article><small>${types[e.kind]} · ${({recorded:'Учтено',pending:'Ждёт решения',approved:'Согласовано',rejected:'Отклонено'})[e.status]}</small><b>${esc(e.purpose)} · ${money(e.amount)}</b>
    ${e.reason?'<p>'+esc(e.reason)+'</p>':''}${e.file?'<small>Документ · '+esc(e.file)+'</small>':''}
    ${e.status==='pending'&&d.role==='customer'?btn('approve','Согласовать доплату',e.id,true)+btn('reject','Отклонить',e.id):''}</article>`).join('');
- const totals=`<dl>${amount(d.quote==='approved'?'По договору':'По отклику',d.contract)}${amount('Согласовано сверх',extra)}${amount('Закупки и расходы',cost)}${amount('Всего по объекту',Number(d.contract)+extra+cost)}</dl>`;
- return wrap('Расходы и доплаты'+(pending?' · ждут решения '+money(pending):''),totals+(pending?'<small>До согласования доплата в итог не входит.</small>':'')+(form?wrap('＋ Добавить расход',form,'expense'):'')+list,'budget',!!pending);
+ const totals=d.internal?`<dl>${amount('Закупки и расходы',cost)}</dl>`:`<dl>${amount(d.quote==='approved'?'По договору':'По отклику',d.contract)}${amount('Согласовано сверх',extra)}${amount('Закупки и расходы',cost)}${amount('Всего по объекту',Number(d.contract)+extra+cost)}</dl>`;
+ return wrap((d.internal?'Расходы':'Расходы и доплаты')+(pending?' · ждут решения '+money(pending):''),totals+(pending?'<small>До согласования доплата в итог не входит.</small>':'')+(form?wrap('＋ Добавить расход',form,'expense'):'')+list,'budget',!!pending);
 }
 function acceptance(d){
+ if(d.internal){
+  if(d.status==='closed')return '<p>Объект закрыт руководителем.</p>';
+  return d.total&&d.done===d.total?wrap('Завершить объект',btn('close','Подтвердить закрытие','',true),'close'):'';
+ }
  if(d.status==='closed')return '<p>Работы приняты заказчиком.</p>';
  if(d.status==='review')return d.role==='customer'?`<article><b>Приёмка объекта · ${d.done} из ${d.total} задач</b><p>Проверьте журнал, документы и суммы перед закрытием.</p>${btn('close','Принять работы и закрыть объект','',true)}${wrap('Вернуть на доработку',`<form data-do="reopen">${reason('Что нужно исправить')}${submit('Вернуть исполнителю')}</form>`,'reopen')}</article>`:'<p>Ожидаем решения заказчика</p>';
  if(d.role!=='manager')return '';
@@ -92,7 +96,7 @@ export function attachDeal(root,t,role,{plan=t.plan||[],initial,refresh,files=tr
  }
  root.innerHTML='<section class="deal-panel"></section>'+(full&&files?'<div data-deal-files></div>':'');
  const panel=root.firstElementChild;
- if(full&&files)void mountFiles(root.lastElementChild,id,role);
+ if(full&&files)void mountFiles(root.lastElementChild,id,role,undefined,t.internal);
  let data,busy=false;
  async function draw(next){
   const d=next||await readDeal(id);
@@ -101,7 +105,8 @@ export function attachDeal(root,t,role,{plan=t.plan||[],initial,refresh,files=tr
   const open=new Set([...panel.querySelectorAll('details[open]')].map(e=>e.dataset.part));
   const live=d.status==='active',activeManager=['manager','foreman'].includes(d.role);
   panel.innerHTML=`<div class="deal-bar"><strong>${roles[d.role]}</strong><span>${states[d.status]}</span></div>
-    ${full?`<a class="btn secondary" href="#estimate/tender-${encodeURIComponent(id)}">Смета и договор${d.quote==='approved'?' · '+money(d.contract):''}</a>`:''}
+    ${live&&d.role==='manager'&&d.internal?`<a class="btn secondary" data-invite-crew href="#works?team=${encodeURIComponent(id)}&invite=1">Пригласить сотрудника</a>`:''}
+    ${full&&!d.internal?`<a class="btn secondary" href="#estimate/tender-${encodeURIComponent(id)}">Смета и договор${d.quote==='approved'?' · '+money(d.contract):''}</a>`:''}
     ${activeManager?evaluations(d):''}${crew(d)}
     ${live&&activeManager?editor(d,d.plan||plan):d.role==='foreman'?wrap('Результаты бригады',d.plan.flatMap(s=>s.tasks.map(q=>`<article><b>${esc(q.name)}</b><small>${esc(s.name)} · ${q.done?'Выполнено':'В работе'}</small></article>`)).join(''),'result',true):''}
     ${full?finances(d)+acceptance(d)+wrap('История объекта',d.events.map(e=>`<article><small>${new Date(e.at).toLocaleString('ru-RU')} · ${esc(e.who)}</small>${esc(e.note)}${e.revision?' · версия '+esc(e.revision)+' · '+money(e.price):''}</article>`).join('')||'Событий пока нет','history'):''}

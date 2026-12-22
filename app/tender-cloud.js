@@ -56,7 +56,9 @@ export async function syncTenders(records) {
         }));
         const shared=projectById.get(row.id);
         const project=shared?{plan:shared.plan,log:shared.log,projectRevision:shared.revision}:{};
-        store.put({...req.result,...(row.details?detailFields(row.details):{}),...project,files:row.details?decodeFiles(row.details.files):(req.result?.files||[]),
+        store.put({...req.result,...(row.details?detailFields(row.details):{}),...project,
+          ...(row.details?.internal===true && row.winner===row.owner_id ? {internal:true,manual:true,due:row.details.due} : {}),
+          files:row.details?decodeFiles(row.details.files):(req.result?.files||[]),
           id:row.id,created:Date.parse(row.created_at),cloud:true,ownerAccount:row.owner_id,
           winner:row.winner,bids,catalogBids:[],demo:false,localDemo:false});
       };

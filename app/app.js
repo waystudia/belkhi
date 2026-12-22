@@ -846,7 +846,7 @@ async function workerScreen(page,id,params,seq){
     const labels=accountId?await dealLabels():{};
     if(seq!==generation)return;
     for(const job of [...assigned,...managerJobs])job.dealLabel=labels[job.id];
-    const jobs=[...managerJobs.map(job=>({...job,canInviteTeam:Boolean(accountId&&job.cloud&&(job.winner===accountId||job.ownerAccount===accountId))})),...assigned.filter(job=>!managerJobs.some(own=>own.id===job.id))];
+    const jobs=[...managerJobs.map(job=>({...job,canInviteTeam:Boolean(accountId&&job.cloud&&job.dealLabel?.status!=="closed"&&(job.winner===accountId||job.ownerAccount===accountId))})),...assigned.filter(job=>!managerJobs.some(own=>own.id===job.id))];
     const me=viewerId(),isCurrent=()=>seq===generation && viewerId()===me;
     let agreementError=false;
     try{
@@ -920,6 +920,7 @@ async function workerScreen(page,id,params,seq){
     const dealRoot=document.createElement('div');
     screen.querySelector('.crm-overview').after(dealRoot);
     attachDeal(dealRoot,t,'manager',{refresh:render});
+    if(t.internal)return;
     const children=(await records('readonly',s=>s.getAll())).filter(child=>child.parentId===t.id);
     if(seq!==generation)return;
     const canHire=!t.cloud || dealRoot.dataset.state==='active';

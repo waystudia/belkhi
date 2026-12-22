@@ -44,6 +44,7 @@ async function run(browser, width) {
         return respond({id:ids[1],tender_id:ids[2],tender_title:title,inviter_id:ids[3],member_id:ids[0],status:'accepted'});
       }
       if (route.endsWith('/belkhi_unread_notification_count')) return respond(consumed&&!read?1:0);
+      if (route.endsWith('/belkhi_deal'))return respond(null);
       if (route.endsWith('/belkhi_team_assigned_projects'))return respond([{id:ids[2],title,cloud:true,teamAccess:true,plan:[],projectRevision:1}]);
       if (route.endsWith('/belkhi_specialties')){
         if(body.decision===true){
@@ -73,6 +74,7 @@ async function run(browser, width) {
     // PKCE email opens a new tab in the phone browser, with no tab storage copied.
     const callback = await context.newPage();
     await callback.goto(base+'?code=fixture');
+    await callback.locator('input[autocomplete=new-password]').waitFor();
     await page.close();
     page=callback;
     await page.locator('input[autocomplete=new-password]').fill('fixture-password');
@@ -91,7 +93,7 @@ async function run(browser, width) {
     await page.locator('#work-years').fill('0');
     await page.getByLabel('Фундамент',{exact:true}).check();
     await page.getByRole('button',{name:'Сохранить и вступить в команду'}).tap();
-    await page.getByRole('heading',{name:'Вы в команде'}).waitFor();
+    await page.waitForURL(base+'#team-project/'+ids[2]);
     assert.equal(joins,1);
     assert.ok(await page.locator('#notifications-link').isVisible());
     await page.locator('#notifications-link .notification-count').filter({hasText:'1'}).waitFor();
@@ -111,7 +113,7 @@ async function run(browser, width) {
     await page.getByRole('button',{name:'Вступить в команду',exact:true}).waitFor();
     assert.equal(joins,1);
     await page.getByRole('button',{name:'Вступить в команду',exact:true}).tap();
-    await page.getByRole('heading',{name:'Вы в команде'}).waitFor();
+    await page.waitForURL(base+'#team-project/'+ids[2]);
     assert.equal(joins,2);
     console.log('PASS touch '+width+' guest, email new tab, ordinary registration, preview, zero years, autojoin, bell, explicit signed-in join');
   } finally { await context.close(); }

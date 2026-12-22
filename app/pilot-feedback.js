@@ -35,6 +35,97 @@ const send = (area,kind) => api("/rest/v1/rpc/belkhi_pilot_event", {
 });
 const options = choices => Object.entries(choices).map(([id,label]) => '<option value="'+id+'">'+label+'</option>').join("");
 
+// Re-encode on the device so metadata, original filename and full-size file stay local.
+async function screenshotData(file) {
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size>10*1024*1024) throw Error();
+  const src = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    if (image.width*image.height>32000000) throw Error();
+    const canvas = document.createElement("canvas");
+    for (const limit of [1800,1280,960]) {
+      const ratio = Math.min(1,limit/Math.max(image.width,image.height));
+      canvas.width = Math.max(1,Math.round(image.width*ratio));
+      canvas.height = Math.max(1,Math.round(image.height*ratio));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "white";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      const data = canvas.toDataURL("image/jpeg",.84);
+      if (data.startsWith("data:image/jpeg;base64,") && data.length<=800023) return data;
+    }
+    throw Error();
+  } finally { URL.revokeObjectURL(src); }
+}
+
+const readFeedback = body => api("/rest/v1/rpc/belkhi_feedback_read",{method:"POST",body});
+
+function addReports(body, actor) {
+  const panel = document.createElement("section");
+  panel.dataset.reports = "";
+  panel.innerHTML = '<h3>Сообщения со скриншотами и текстом</h3><button class="ad-button">Показать ещё</button>';
+  const more = panel.querySelector("button");
+  const active = () => panel.isConnected && isOwner() && currentAuth()?.user?.id===actor;
+  let before = null;
+  function report(row) {
+    const item = document.createElement("article");
+    item.style.cssText="padding:12px 0;border-bottom:1px solid currentColor;overflow-wrap:anywhere";
+    item.innerHTML = '<strong></strong><div></div><time class="ad-muted"></time><p style="white-space:pre-wrap"></p>';
+    item.querySelector("strong").textContent = areas[row.area];
+    item.querySelector("div").textContent = topics[row.kind];
+    item.querySelector("time").textContent = new Date(row.sent_at).toLocaleString("ru-RU",{timeZone:"Europe/Moscow",dateStyle:"short",timeStyle:"short"});
+    item.querySelector("p").textContent = row.message;
+    if (row.has_image) {
+      const toggle=document.createElement("button");
+      toggle.className="ad-button";
+      toggle.dataset.openShot="";
+      toggle.textContent="Открыть скриншот";
+      toggle.onclick=async()=>{
+        if(!active())return;
+        const previous=item.querySelector("img");
+        if(previous){previous.remove();toggle.textContent="Открыть скриншот";return;}
+        toggle.disabled=true;
+        toggle.textContent="Загружаем…";
+        try {
+          const data=await readFeedback({p_image:row.id});
+          if(!active())return;
+          if(!data?.jpeg)throw Error();
+          const image=new Image();
+          image.alt="Скриншот к отзыву";
+          image.style.cssText="display:block;width:100%;height:auto;margin-top:8px";
+          image.src="data:image/jpeg;base64,"+data.jpeg;
+          await image.decode();
+          if(!active())return;
+          item.append(image);
+          toggle.textContent="Скрыть скриншот";
+        } catch {toggle.textContent="Ошибка загрузки. Повторить";}
+        finally {toggle.disabled=false;}
+      };
+      item.append(toggle);
+    }
+    panel.insertBefore(item,more);
+  }
+  more.onclick=async()=>{
+    if(!active())return;
+    more.disabled=true;
+    more.textContent="Загружаем…";
+    try {
+      const rows=await readFeedback({p_before:before});
+      if(!active())return;
+      for(const row of rows) report(row);
+      if(!before && !rows.length)panel.remove();
+      if(rows.length<10)more.remove();
+      else before=rows.at(-1).id;
+      more.textContent="Показать ещё";
+    }catch{more.textContent="Не удалось загрузить. Повторить";}
+    finally{more.disabled=false;}
+  };
+  body.prepend(panel);
+  more.click();
+}
+
 function addFeedback(logout, lastArea) {
   const box = document.createElement("details");
   box.id = "pilot-feedback";
@@ -42,9 +133,13 @@ function addFeedback(logout, lastArea) {
     <form class="entry-screen">
       <label>Где заметили проблему?<select name="area">${options(areas)}</select></label>
       <label>Что произошло?<select required name="kind"><option value="">Выберите вариант</option>${options(topics)}</select></label>
-      <p class="muted">Учитываем только раздел и вид проблемы. При сбое автоматически записываем тип ошибки. Текст страниц, файлы и контакты в отчёт не входят.</p>
+      <label>Подробности · по желанию<textarea name="message" rows="3" maxlength="1500" placeholder="Что вы нажали и что произошло?"></textarea></label>
+      <label>Скриншот · по желанию<input name="screenshot" type="file" accept=".jpg,.jpeg,.png,.webp" style="width:100%;min-width:0;max-width:100%"></label>
+      <small>JPG, PNG или WebP до 10 МБ. Скройте личные данные, пароли и коды. Отзыв увидит только владелец Белхи.</small>
+      <img hidden alt="Ваш скриншот" style="width:100%;max-height:210px;object-fit:contain">
       <button class="primary wide" type="submit">Отправить отзыв</button>
       <p role="status"></p>
+      <button type="button" class="secondary" hidden>Убрать скриншот</button>
     </form>`;
   const form = box.querySelector("form");
   for (const select of form.querySelectorAll("select")) select.style.minHeight = "42px";
@@ -52,21 +147,54 @@ function addFeedback(logout, lastArea) {
   const status = form.querySelector("[role=status]");
   const actor = currentAuth()?.user?.id;
   form.elements.area.value = lastArea;
+  const file=form.elements.screenshot;
+  const preview=form.querySelector("img");
+  const remove=form.querySelector('[type=button]');
+  let picture=null;
+  function clearPicture(reset=true){
+    picture=null;
+    if(reset)file.value="";
+    preview.hidden=remove.hidden=true;
+    preview.removeAttribute("src");
+  }
+  remove.onclick=()=>{clearPicture();status.textContent="";};
+  file.onchange=async()=>{
+    const selected=file.files[0];
+    clearPicture(false);
+    if(!selected)return;
+    file.disabled=button.disabled=true;
+    status.textContent="Готовим скриншот…";
+    try{
+      const data=await screenshotData(selected);
+      if(!form.isConnected || currentAuth()?.user?.id!==actor)return;
+      picture=data.split(",")[1];
+      preview.src=data;
+      preview.hidden=remove.hidden=false;
+      status.textContent="";
+    }catch{clearPicture();status.textContent="Снимок не добавлен. Выберите JPG, PNG или WebP до 10 МБ.";}
+    finally{file.disabled=button.disabled=false;}
+  };
   form.onsubmit = async event => {
     event.preventDefault();
     if (button.disabled || !actor || currentAuth()?.user?.id !== actor) return;
-    button.disabled = true;
+    for(const field of form.elements)field.disabled=true;
     status.textContent = "Отправляем…";
     try {
-      const result = await send(form.elements.area.value,form.elements.kind.value);
+      const area=form.elements.area.value, kind=form.elements.kind.value;
+      const message=form.elements.message.value.trim();
+      const result = message || picture ? await api("/rest/v1/rpc/belkhi_feedback_submit",{
+        method:"POST",body:{p_area:area,p_kind:kind,p_message:message,p_image:picture}
+      }) : await send(area,kind);
       if (result === true) {
         form.elements.kind.value = "";
+        form.elements.message.value = "";
+        clearPicture();
         status.textContent = "Спасибо! Отзыв учтён.";
-      } else if (result === false) status.textContent = "Слишком много отзывов. Повторите через минуту.";
+      } else if (result === false) status.textContent = "Слишком много отзывов. Повторите позже.";
       else throw Error();
     } catch {
       status.textContent = "Отзыв не отправлен. Проверьте подключение и повторите.";
-    } finally { button.disabled = false; }
+    } finally { for(const field of form.elements)field.disabled=false; }
   };
   logout.before(box);
 }
@@ -114,6 +242,7 @@ function addSummary(content) {
           body.append(heading,list);
         }
       }
+      addReports(body,actor);
     } catch { status.textContent = "Не удалось загрузить сводку. Повторите позже."; }
     finally { button.disabled = false; }
   }
