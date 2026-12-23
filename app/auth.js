@@ -116,9 +116,9 @@ async function acceptSession(session) {
   save(session);
 }
 
-export async function sendSignupEmail(email,accepted) {
+export async function sendSignupEmail(email,accepted,invite) {
   if(cloud.liveEnabled && accepted!==version)throw new Error('Вернитесь к регистрации и подтвердите условия.');
-  if (cloud.liveEnabled) return api('/belkhi-mail/request',{method:'POST',token:null,body:{email,type:'signup',agreement:accepted,personal:accepted}});
+  if (cloud.liveEnabled) return api('/belkhi-mail/request',{method:'POST',token:null,body:{email,type:'signup',agreement:accepted,personal:accepted,invite:invite?.code,company:invite?.company}});
   if (!emailSignupEnabled) {
     const intent = pendingTeamJoin();
     if (!intent?.signup) throw new Error('Подтверждение почты пока недоступно.');
@@ -195,7 +195,9 @@ export async function usernameAvailable(candidate) {
 export async function claimUsername(username) {
   let row;
   try {
-    [row] = await api(identityPath + identityQuery(), {
+    [row] = cloud.liveEnabled && !identity ? await api(identityPath, {
+      method:'POST', body:{user_id:auth.user.id,username}, representation:true
+    }) : await api(identityPath + identityQuery(), {
       method: 'PATCH', body: {username}, representation: true
     });
   } catch (error) {
@@ -213,7 +215,7 @@ export function registrationStep() {
   const metadata = auth?.user?.user_metadata;
   if (metadata?.belkhi_registration !== signupVersion || isOwner()) return null;
   if (!metadata.belkhi_password_set) return 'signup-password';
-  if (!identity?.birth_date) return 'signup-birthday';
+  if (!cloud.liveEnabled && !identity?.birth_date) return 'signup-birthday';
   if (!identity?.username) return 'signup-username';
   return null;
 }

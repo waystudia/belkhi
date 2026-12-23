@@ -1,0 +1,14 @@
+#screen #privacy-requests{display:block;min-width:0;width:100%;margin:8px 0;padding:12px;border:1px solid var(--line,#c9d5d0);border-radius:12px;font-size:14px;line-height:1.45;text-align:left;overflow-wrap:anywhere;color:inherit;background:transparent}
+#privacy-requests summary{cursor:pointer;font-weight:650;padding:6px 0}
+#privacy-requests p{margin:8px 0;white-space:pre-line;font-size:13px}
+#privacy-requests p:empty{display:none}
+#privacy-requests h3{margin:15px 0 6px;font-size:15px}
+#privacy-requests article{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;border-top:1px solid var(--line,#c9d5d0);padding:10px 0;text-align:left}
+#screen #privacy-requests :is(button,select,textarea){display:block;font:inherit;width:100%;min-width:0;min-height:42px;height:auto;padding:8px;border:1px solid var(--line,#c9d5d0);color:inherit;background:transparent;border-radius:8px;white-space:normal;margin:6px 0}
+#screen #privacy-requests button{color:#007442;border-color:currentColor;font-weight:600;cursor:pointer}
+[data-theme=dark] #screen #privacy-requests button{color:#60efad}
+#privacy-requests small{font-size:12px}
+#privacy-requests form{display:block}
+#privacy-requests option{background:Canvas;color:CanvasText}
+#screen #privacy-requests label{display:flex;align-items:center;gap:8px;padding:7px 0;min-height:44px;font:inherit}
+#screen #privacy-requests input[type=radio]{appearance:auto;accent-color:#008449;flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0}

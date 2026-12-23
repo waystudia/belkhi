@@ -1,3 +1,4 @@
+import * as cloud from './cloud.js';
 import {currentAuth, enableWorkerProfile, registrationStep, setStartingMode} from './auth.js';
 import {previewTeamInviteLink, joinTeamInviteLink} from './project-team-cloud.js';
 import {forgetTeamJoin, pendingTeamJoin, rememberTeamJoin, validJoinToken} from './team-join-intent.js';
@@ -37,7 +38,7 @@ export async function renderTeamJoin(token, {show, esc, link, isCurrent, profile
     location.replace(user ? '#works' : '#market');
   };
   if (!user || registrationStep()) {
-    show(null, 'Приглашение в команду', '<section class="entry-screen"><h2>' + title + '</h2><p>На этом объекте вы сможете получать задачи и отправлять отчёты о работе.</p><p>Для нового сотрудника потребуется профиль специалиста с именем, фото и стажем. После регистрации вы войдёте в команду.</p><div class="account-links"><button class="primary" data-join-signup>' + (user ? 'Продолжить регистрацию' : 'Зарегистрироваться и вступить') + '</button>' + (!user ? '<button data-join-login>У меня есть аккаунт</button>' : '') + '<button data-join-cancel>Отмена</button></div></section>');
+    show(null, 'Приглашение в команду', '<section class="entry-screen"><h2>' + title + '</h2><p>На этом объекте вы сможете получать задачи и отправлять отчёты о работе.</p><p>' + (cloud.liveEnabled ? 'При вступлении укажите условное имя, город и специальность. Фото и стаж не нужны.' : 'Для нового сотрудника потребуется профиль специалиста с именем, фото и стажем.') + ' После регистрации вы войдёте в команду.</p><div class="account-links"><button class="primary" data-join-signup>' + (user ? 'Продолжить регистрацию' : 'Зарегистрироваться и вступить') + '</button>' + (!user ? '<button data-join-login>У меня есть аккаунт</button>' : '') + '<button data-join-cancel>Отмена</button></div></section>');
     document.querySelector('[data-join-signup]').onclick = () => {
       rememberTeamJoin(token, invitation.expires_at, {signup: true, email: user?.email?.toLowerCase() || '', userId: user?.id || ''});
       location.hash = registrationStep() || 'signup';
@@ -51,7 +52,7 @@ export async function renderTeamJoin(token, {show, esc, link, isCurrent, profile
     return;
   }
   const saved = profile();
-  const complete = saved?.name && saved.avatar && Number.isInteger(saved.years);
+  const complete = saved?.name && (cloud.liveEnabled || (saved.avatar && Number.isInteger(saved.years)));
   const consent = sameIntent && (intent.userId === user.id ||
     (intent.signup && intent.email && intent.email === user.email?.toLowerCase()));
   show(null, 'Приглашение в команду', '<section class="entry-screen"><h2>' + title + '</h2><p>После вступления вы увидите свои задачи по этому объекту и сможете отправлять отчёты.</p><p class="meta">Ваш аккаунт · ' + esc(user.email || saved?.name || 'Специалист') + '</p><p role="status" id="join-feedback"></p><div class="account-links"><button class="primary" data-join-confirm>' + (complete ? 'Вступить в команду' : 'Заполнить профиль и вступить') + '</button><button data-join-cancel>Отмена</button></div></section>');

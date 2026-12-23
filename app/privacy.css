@@ -24,3 +24,9 @@ dialog.privacy-panel{width:min(410px,94vw);max-height:90dvh;overflow:auto;backgr
  #screen:has(.analytics-notice:not([hidden])) .login-identity p{display:none}
  #screen:has(.analytics-notice:not([hidden])) .login-controls h1{margin-bottom:8px}
 }
+#pilot-access{padding:12px;border:1px solid var(--line);border-radius:12px;margin:12px 0;font-size:14px}
+#pilot-access summary{font-weight:650;cursor:pointer}
+#pilot-access button,#pilot-access input[readonly]{width:100%;margin-top:8px;white-space:normal;min-height:42px}
+#pilot-access input[type=checkbox]{width:20px;height:20px;margin:0;vertical-align:middle;accent-color:#008449}
+#pilot-access [hidden]{display:none}
+#registration-form [name=pass]{margin-bottom:10px;font-size:16px}

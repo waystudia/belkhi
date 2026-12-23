@@ -78,7 +78,7 @@ export async function showMetrics(root,params,esc,isCurrent){
    <details><summary>По дням</summary>${list([...data.trend].reverse().map(r=>row(r.day,r.views)).join(''))}</details></section>
    <div class="metrics-grid">
    ${group('traffic','Кто смотрел',list(Object.entries(groups).map(([k,label])=>row(label,data.audience?.find(x=>x.audience===k)?.views)).join('')),'Просмотры по режиму в момент открытия. Гостевая сессия длится до закрытия вкладки. Администратор исключён.')}
-   ${group('traffic','Просмотры страниц',list((data.pages||[]).map(r=>row(labels[r.section],r.views)).join('')||'<li>За этот период просмотров нет.</li>'),'С 23.12.2026 учитываются только открытия с разрешённой аналитикой. Считаем просмотры разделов без поисковых запросов и адресов страниц.')}
+   ${group('traffic','Просмотры страниц',list((data.pages||[]).map(r=>row(labels[r.section],r.views)).join('')||'<li>За этот период просмотров нет.</li>'),'Аналитика отключена для закрытого тестирования. Старые просмотры исключены из отчёта.')}
    ${group('users','Регистрация за период',list(row('Запросили регистрацию',a.started)+row('Подтвердили почту',a.confirmed)+row('Выбрали логин и роль',a.complete)),'Учитываются аккаунты, созданные за выбранные дни.')}
    ${group('users','Все подтверждённые аккаунты',list(row('Всего',a.total)+row('Заказчики',a.customers)+row('Исполнители',a.workers)+row('Роль не выбрана',a.other)),'По текущему рабочему режиму. Каждый аккаунт учтён один раз.')}
    ${group('users','Площадка за период',list(row('Новые тендеры',b.tenders)+row('Отклики',b.bids)+row('Выбран исполнитель',b.selected)+row('Закрытые объекты',b.closed)+row('Новые открытые вакансии',b.vacancies)+row('Новые доступные резюме',b.resumes)))}

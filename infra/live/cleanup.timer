@@ -1,0 +1,8 @@
+[Unit]
+Description=Run Stroy Bolh retention daily
+[Timer]
+OnCalendar=*-*-* 01:10:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+[Install]
+WantedBy=timers.target

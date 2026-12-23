@@ -37,6 +37,7 @@ export function emailScreen(page,{show,esc,link}){
    </form><div class="registration-footer">${!request?link(signup?'signup':'forgot','Запросить новое письмо','back'):''}
    ${link(currentAuth()?'account':'login','Назад','back')}</div></div>`);
   const form=document.querySelector('#access-form');
+  form.insertAdjacentHTML('afterend','<div class="legal-links"><a href="./legal.html#policy" target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a></div>');
   const send=address=>api('/belkhi-mail/request',{method:'POST',token:null,body:{email:address,type:'recovery'}});
   async function submit(action){
     if(form.getAttribute('aria-busy')==='true')return;

@@ -36,7 +36,7 @@ export function invitationForm(projectOptions) {
       </div>
       <p class="form-note" role="status" data-link-status></p>
     </section>
-    <section class="invite-method">
+    <section class="invite-method" ${new URLSearchParams(location.search).has("inviteByLink") ? "hidden inert" : ""}>
       <label>Найти сотрудника в Строй Болх<input name="search" type="search" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Имя или @ник"></label>
       <div data-search-results class="invite-candidates"></div>
       <p data-search-status class="form-note" role="status"></p>

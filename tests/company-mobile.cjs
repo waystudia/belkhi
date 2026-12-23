@@ -72,7 +72,7 @@ module.exports=async({pages,base,accounts,check,shot,submit,expand})=>{
  for(let i=0;i<80&&!fs.existsSync(mail);i++)await new Promise(r=>setTimeout(r,150));
  await step('code',JSON.parse(fs.readFileSync(mail)).code);
  await step('password',crypto.randomBytes(18).toString('hex')+'Za5!');
- await step('birth_date','1992-02-20');
+
  await step('username',name);
  await worker.locator('#worker-profile').waitFor();
  await profile(worker,'Рабочий Тест');

@@ -1,0 +1,8 @@
+[Unit]
+Description=Stroy Bolh daily privacy retention
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bel-live exec -T db psql -U postgres -X -v ON_ERROR_STOP=1 -Atc "select belkhi_private.privacy_cleanup();"
+TimeoutStartSec=120

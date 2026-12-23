@@ -64,16 +64,20 @@ async function run(){
   await snap('login');
   const guest=()=>page.evaluate(()=>!!sessionStorage.getItem('belkhi-visit'));
   assert.equal(await guest(),false);
-  await hit('.analytics-notice [data-choice=no]');
+  await hit('.privacy-open');
+  assert.equal(await page.locator('.privacy-panel nav a').count(),6);
+  await hit('.privacy-panel form button');
+  const ownerEmail='admin@example.invalid',temporary=pass();
+  await update(ownerEmail,temporary,web);
+  await login(ownerEmail,temporary);await page.waitForURL(/#admin/);
+  const invite=await page.evaluate(async()=>{
+    const {api,signOut}=await import('./auth.js');
+    const code=await api('/rest/v1/rpc/belkhi_company_invitation',{method:'POST',body:{p_ready:true}});
+    await signOut();
+    return code;
+  });
+  await goto('login');
   await page.reload();
-  await hit('.privacy-open');
-  assert.deepEqual(visits,[]);
-  const counted=page.waitForResponse(r=>r.url().endsWith('/belkhi-mail/visit'));
-  await hit('.privacy-panel [data-choice=yes]');
-  assert((await counted).ok());
-  assert.equal(await guest(),true);
-  await hit('.privacy-open');
-  await hit('.privacy-panel [data-choice=no]');
   assert.equal(await guest(),false);
   await hit('a[href="#signup"]');
   await page.locator('#registration-form [name=email]').fill(email);
@@ -81,9 +85,11 @@ async function run(){
   assert(await page.locator('[name=agreement]:invalid').count());
   await page.check('[name=agreement]');
   await page.check('[name=personal]');
+  await page.check('[name=company]');
+  await page.fill('#pilot-pass',invite);
   await hit('#registration-form button[type=submit]');
   await page.waitForURL(/#signup-confirm/);
-  assert.deepEqual(visits,['login']);
+  assert.deepEqual(visits,[]);
   const msg=await getMail(email,'signup');
   await rejectProof('signup',email,String((Number(msg.code)+1)%1000000).padStart(6,'0'));
   await page.locator('[name=code]').waitFor();await snap('code');
@@ -94,7 +100,7 @@ async function run(){
    await hit('#access-form button');
   }
   await input('password',old);await hit('#registration-form button[type=submit]');
-  await input('birth_date','1995-02-01');await hit('#registration-form button[type=submit]');
+  assert.equal(await page.locator('[name=birth_date]').count(),0);
   await input('username',name);await hit('#registration-form button[type=submit]');
   await hit('[value='+chosen+']');
   if(!web)await hit('#confirm-worker');

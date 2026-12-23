@@ -157,6 +157,10 @@ export function mountUnifiedCRM(screen, { archive, crewDemo = false, noticeProje
   window.addEventListener("message", receive);
   let source = "workspace-crm/?scope=" + encodeURIComponent(scope) + "&build=20261221-archive";
 
+  if(cloud.liveEnabled){
+    source+="&inviteByLink=1";
+    if(currentAuth()?.user?.user_metadata?.company_version!=="2026-12-23.2")source+="&memberOnly=1";
+  }
   if(crewDemo)source+="&crew="+(params.get("crew")==="1" && !entry ? "open" : "available");
   if(jobs.some(job=>job.agreement && job.agreement===params.get("agreement")))source+="&agreement="+encodeURIComponent(params.get("agreement"));
   const teamProject=params.get("team");

@@ -46,17 +46,24 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     return;
   }
 
+  const team=!!pendingTeamJoin()?.signup;
   let intro, field, action, submitLabel = 'Далее', secondary = '';
   const input = attributes => '<input id="registration-field" required aria-describedby="registration-feedback" ' + attributes + '>';
   if (page === 'signup') {
     intro = 'На эту почту придёт письмо для подтверждения. Почта не будет видна в профиле.';
     field = '<label for="registration-field">Электронная почта</label>' +
       input('name="email" type="email" autocomplete="email" maxlength="254" value="' + esc(email) + '"');
+    if(cloud.liveEnabled){
+      intro=team?'Подтвердите почту для вступления в команду.':'Руководителю нужен код от администратора. Работникам нужно открыть личную ссылку от руководителя.';
+      if(!team)field+='<label for="pilot-pass">Код руководителя</label><input id="pilot-pass" name="pass" autocomplete="off" autocapitalize="none" required maxlength="32" pattern="[a-fA-F0-9]{32}" placeholder="Код из приглашения">';
+    }
     action = async value => {
       const invitation = pendingTeamJoin();
       if (invitation?.signup) rememberTeamJoin(invitation.token, invitation.expiresAt, {email: value.trim().toLowerCase(), userId: ''});
       const accepted = form.elements.agreement?.checked && form.elements.personal?.checked;
-      await sendSignupEmail(value,accepted ? version : null);
+      const invite=team?{code:invitation?.token}:{code:form.elements.pass?.value.trim().toLowerCase(),company:form.elements.company?.checked?version:null};
+      await sendSignupEmail(value,accepted ? version : null,invite);
+      if(cloud.liveEnabled)sessionStorage.setItem(emailKey+'-invite',JSON.stringify(invite));
       if(accepted)sessionStorage.setItem(emailKey+'-terms',version);
       sessionStorage.setItem(emailKey, value);
       location.hash = 'signup-confirm';
@@ -89,7 +96,7 @@ export function registrationScreen(page, {show, esc, link}, authError) {
       input('name="birth_date" type="date" autocomplete="bday" min="1900-01-01" max="' + today() + '"');
     action = setBirthDate;
   } else {
-    intro = 'По @логину можно будет узнать ваш профиль. Используйте от 3 до 30 символов: латинские буквы, цифры, точку и подчёркивание.';
+    intro = 'Придумайте логин для команды. Используйте от 3 до 30 символов: латинские буквы, цифры, точку и подчёркивание.';
     field = '<label for="registration-field">Имя пользователя</label><div class="registration-handle"><span aria-hidden="true">@</span>' +
       input('name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="31" placeholder="master_grozny"') + '</div>';
     action = async value => {
@@ -102,14 +109,16 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     submitLabel = 'Сохранить @логин';
   }
 
-  const progress = Array.from({length: 4}, (_, index) => '<span' + (index < step ? ' class="filled"' : '') + '></span>').join('');
+  const total=cloud.liveEnabled?3:4;
+  const current=Math.min(step,total);
+  const progress = Array.from({length: total}, (_, index) => '<span' + (index < current ? ' class="filled"' : '') + '></span>').join('');
   show(null, title, `<div class="registration">
-    <div class="registration-progress" role="img" aria-label="Шаг ${step} из 4">${progress}</div>
+    <div class="registration-progress" role="img" aria-label="Шаг ${current} из ${total}">${progress}</div>
     <p class="registration-intro">${intro}</p>
     ${authError ? '<p class="account-error" role="alert">' + esc(authError) + '</p>' : ''}
     <form id="registration-form">
       ${field}
-      ${cloud.liveEnabled && page==='signup'?agreements:''}
+      ${cloud.liveEnabled && page==='signup'?agreements(!team):''}
       <p id="registration-feedback" class="registration-feedback" role="status"></p>
       <button type="submit" class="primary wide">${submitLabel}</button>
       ${secondary}
@@ -164,6 +173,7 @@ export function registrationScreen(page, {show, esc, link}, authError) {
       if (page === 'signup-username') {
         sessionStorage.removeItem(emailKey);
         sessionStorage.removeItem(emailKey+'-terms');
+        sessionStorage.removeItem(emailKey+'-invite');
       }
       location.replace('#' + next);
     } catch (error) {
@@ -183,7 +193,7 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     busy = resend.disabled = button.disabled = true;
     status('', 'Отправляем письмо…');
     try {
-      await sendSignupEmail(email,sessionStorage.getItem(emailKey+'-terms'));
+      await sendSignupEmail(email,sessionStorage.getItem(emailKey+'-terms'),JSON.parse(sessionStorage.getItem(emailKey+'-invite')||'null'));
       status('ok', 'Письмо запрошено повторно. Используйте код из последнего письма.');
     } catch (error) {
       status('error', error.message);

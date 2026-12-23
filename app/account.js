@@ -1,4 +1,4 @@
-import {settingsButton,notice as privacyNotice} from './privacy.js';
+import {settingsButton} from './privacy.js';
 import * as cloud from './cloud.js';
 import {afterTeamAuth} from './team-join-intent.js';
 import {accountDestination, currentAuth, currentIdentity, enableWorkerProfile, setStartingMode, signIn, signOut} from './auth.js';
@@ -20,8 +20,8 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
     show(null, 'С чего начнём?', `<div class="entry-screen">
       <p class="muted">Выберите, что хотите сделать сейчас. Другой режим доступен из настроек аккаунта.</p>
       <form class="starting-modes">
-        <button name="mode" value="customer"><span><strong>Стать заказчиком</strong><small>Вы сможете найти специалистов и создать тендер.</small></span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></button>
-        <button name="mode" value="worker" data-view-key="choose-worker"><span><strong>Стать исполнителем</strong><small>Смотрите тендеры. Профиль для откликов можно заполнить позже.</small></span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></button>
+        <button name="mode" value="customer"><span><strong>Руководитель</strong><small>Создавайте объекты и приглашайте работников.</small></span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></button>
+        <button name="mode" value="worker" data-view-key="choose-worker"><span><strong>Исполнитель</strong><small>Вступайте в команду по ссылке руководителя.</small></span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></button>
       </form></div>`, user.user_metadata?.belkhi_starting_mode ? 'account' : '');
     root.querySelector('form').onsubmit = async event => {
       event.preventDefault();
@@ -85,7 +85,7 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
       <a class="btn" data-view-key="worker-profile-action" href="#${enabled ? 'worker' : 'activate-worker'}">${enabled ? 'Профиль исполнителя' : 'Стать исполнителем'}</a>
       ${enabled ? link('start', 'Выбрать рабочий режим', 'btn') : ''}
       ${cloud.liveEnabled?link('forgot','Изменить пароль','btn'):''}
-      ${cloud.liveEnabled?settingsButton+privacyNotice:''}
+      ${cloud.liveEnabled?settingsButton:''}
       <button type="button" id="account-logout">Выйти</button></div></div>`, activeProfile());
     root.querySelector('#account-logout').onclick = async event => {
       event.currentTarget.disabled = true;
@@ -112,7 +112,7 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
     const glyph = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
     show(null, 'Вход', `<div class="login-identity">
       <div><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M1 15 20 2l19 13v9L20 11 8 19v19H1zM14 22l6-5 19 13v8H14z"/></svg>Строй Болх</div>
-      <p>Строительные тендеры и<br>работа на объектах</p>
+      <p>${cloud.liveEnabled?'Закрытое тестирование для команд':'Строительные тендеры и работа на объектах'}</p>
     </div>
     <div class="login-controls">
       ${authError ? '<p class="account-error" role="alert">' + esc(authError) + '</p>' : ''}
@@ -130,8 +130,8 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
         <p id="auth-feedback" role="status" aria-live="polite"></p>
         <button type="submit" class="primary wide">Войти</button>
       </form>
-      ${link('signup','Создать аккаунт','login-register')}
-      ${cloud.liveEnabled?settingsButton+privacyNotice:''}
+      ${link('signup',cloud.liveEnabled?'Регистрация по приглашению':'Создать аккаунт','login-register')}
+      ${cloud.liveEnabled?settingsButton:''}
       ${!cloud.liveEnabled ? '<button class="demo-link" type="button" id="demo-entry">Демонстрационная версия</button>' : ''}
     </div>`);
     root.querySelector('.login-controls').prepend(root.querySelector('h1'));

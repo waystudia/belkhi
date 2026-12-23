@@ -48,12 +48,12 @@ async function request(path,body,token){
 const service=(path,body)=>request(path,body,env.SUPABASE_SERVICE_ROLE_KEY);
 const record=(p_action,p_email,p_purpose,p_id)=>service('/rest/v1/rpc/belkhi_mail_record',{p_action,p_email,p_purpose,p_id:p_id||null});
 
-async function deliver(email,type,id){
+async function deliver(email,type,id,company){
   let state='failed';
   try {
     const signup=type==='signup';
     const result=await service('/auth/v1/admin/generate_link',{email,type,...(signup?{
-      password:randomBytes(35).toString('base64url')+'!a8Z',data:{belkhi_registration:'email-first-v1',terms_version:consentVersion,personal_version:consentVersion}}:{})});
+      password:randomBytes(35).toString('base64url')+'!a8Z',data:{belkhi_registration:'email-first-v1',terms_version:consentVersion,personal_version:consentVersion,company_version:company?consentVersion:null}}:{})});
     if(result.verification_type!==type || !/^\d{6}$/.test(result.email_otp)||!result.hashed_token)throw Error();
     const url=origin+'/#mail-'+type+'?token='+encodeURIComponent(result.hashed_token);
     const code=result.email_otp;
@@ -79,7 +79,7 @@ async function deliver(email,type,id){
   await record(state,email,type,id);
 }
 const errors={400:'Проверьте введённые данные.',403:'Код или ссылка недействительны. Запросите новое письмо.',429:'Слишком много попыток. Попробуйте позже.',503:'Отправка временно недоступна. Попробуйте позже.'};
-const consentVersion='2026-12-23.1';
+const consentVersion='2026-12-23.2';
 const server=createServer({requestTimeout:12000},async(req,res)=>{
   res.setHeader('content-type','application/json');
   res.setHeader('cache-control','no-store');
@@ -91,13 +91,7 @@ const server=createServer({requestTimeout:12000},async(req,res)=>{
     let data='';
     for await(const chunk of req){data+=chunk;if(data.length>1500)throw 400;}
     const body=JSON.parse(data);
-    if(req.url==='/belkhi-mail/visit'){
-      if(body.consent!==consentVersion)throw 400;
-      limit('visit'+ip,180,60);
-      const token=req.headers.authorization?.match(/^Bearer ([\w.\-]+)$/)?.[1];
-      await request('/rest/v1/rpc/belkhi_count_visit',{p_section:body.page,p_guest:body.guest,p_consent:body.consent},token||env.SUPABASE_SERVICE_ROLE_KEY);
-      return reply({});
-    }
+    if(req.url==='/belkhi-mail/visit')return reply({},403);
     const type=body.type;
     const email=String(body.email||'').trim().toLowerCase();
     if(!['signup','recovery'].includes(type))throw 400;
@@ -106,6 +100,14 @@ const server=createServer({requestTimeout:12000},async(req,res)=>{
       if(type==='signup' && (body.agreement!==consentVersion || body.personal!==consentVersion))throw 400;
       if(!valid || (!qa && email.endsWith('.invalid')))throw 400;
       limit('send'+ip,12,900);
+      const company=body.company===consentVersion;
+      if(type==='signup'){
+        const code=body.invite;
+        if(typeof code!=='string'||!(company?/^[a-f0-9]{32}$/:/^[a-f0-9]{64}$/).test(code)||
+          !await service('/rest/v1/rpc/belkhi_signup_invitation',{p_code:code,p_email:email,p_company:company})){
+          return reply({message:'Приглашение недействительно, истекло или уже привязано к другой почте.'},403);
+        }
+      }
       await ensureSender();
       limit('delay'+email+type,1,qa?1:60);
       limit('addr'+email,6,3600);
@@ -113,7 +115,7 @@ const server=createServer({requestTimeout:12000},async(req,res)=>{
       if(id==='limit')throw 503;
       // Do not expose which recipients have accounts or SMTP responses.
       reply({accepted:true},202);
-      if(id!=='skip')void deliver(email,type,id).catch(()=>console.error('mail status update failed'));
+      if(id!=='skip')void deliver(email,type,id,company).catch(()=>console.error('mail status update failed'));
       return;
     }
     if(req.url==='/belkhi-mail/verify'){

@@ -20,6 +20,7 @@ let personalSync;
 const documentFiles=documentStorage(scope, key => personalSync?.download(key));
 const snapshotDate = new Date().toLocaleDateString("en-CA");
 const url = new URL(location.href);
+const memberOnly = url.searchParams.get("memberOnly") === "1";
 const variant = {
   id: 1,
   title: "Работы",
@@ -486,7 +487,7 @@ function projectsView() {
       ${objectTaskAction(p)}
     </article>`,
         )
-        .join("") || (state.projects.length ? empty("Объектов по этому запросу нет. Измените поиск или выберите «Все объекты».") : empty('Добавьте объект — затем создайте этапы и задачи. <button class="text-button" data-action="new-project">Создать первый объект</button>'))
+        .join("") || (state.projects.length ? empty("Объектов по этому запросу нет. Измените поиск или выберите «Все объекты».") : memberOnly ? empty("Откройте личную ссылку от руководителя, чтобы присоединиться к объекту.") : empty('Добавьте объект — затем создайте этапы и задачи. <button class="text-button" data-action="new-project">Создать первый объект</button>'))
     }</section>${attention()}${attentionTrigger()}</div>`;
 }
 function weekStrip(tasks, day) {
@@ -739,7 +740,7 @@ function teamInvitationSection() {
 function invitePersonPanel() {
   const projects=state.projects.filter(item=>item.cloud && item.canInviteTeam);
   if (!canInviteTeam || !projects.length) return panelHeader("Пригласить сотрудника") +
-    '<div class="detail-body"><p>Приглашать сотрудников могут заказчик и выбранный исполнитель общего объекта. Когда у вас появится такой объект, здесь можно будет найти сотрудника или создать ссылку.</p></div>';
+    (url.searchParams.get("inviteByLink")==="1" ? '<div class="detail-body"><p>Создайте объект, чтобы пригласить сотрудников по ссылке.</p></div>' : '<div class="detail-body"><p>Приглашать сотрудников могут заказчик и выбранный исполнитель общего объекта. Когда у вас появится такой объект, здесь можно будет найти сотрудника или создать ссылку.</p></div>');
   return panelHeader("Пригласить сотрудника") + '<div class="detail-body">' + invitationForm(options(projects, projectFilter)) + '</div>';
 }
 function contactNumber(member) {
@@ -895,9 +896,9 @@ function teamView() {
     ${filters.map(([id,label]) => `<button data-people="${id}" aria-pressed="${personFilter === id}">${label}</button>`).join("")}</div>
     ${teamInvitationSection()}
     <div class="team-layout"><section class="team-roster">
-    ${content || (state.people.length ? '<div class="team-empty"><h3>Работники не найдены</h3><button class="secondary" data-team-reset>Сбросить поиск и фильтр</button></div>' : '<div class="team-empty"><h3>Добавьте первого работника</h3><button class="primary" data-action="new-person">Добавить работника</button></div>')}
-    ${state.people.length ? '<button type="button" class="text-button" data-action="new-person">Добавить запись в справочник</button>' : ""}
-    </section><aside class="team-side panel">${sectionTitle("Назначить существующую задачу")}${assignmentForm("",true)}</aside></div>`;
+    ${content || (state.people.length ? '<div class="team-empty"><h3>Работники не найдены</h3><button class="secondary" data-team-reset>Сбросить поиск и фильтр</button></div>' : memberOnly ? empty("Список доступен после присоединения к объекту.") : '<div class="team-empty"><h3>Добавьте первого работника</h3><button class="primary" data-action="new-person">Добавить работника</button></div>')}
+    ${!memberOnly && state.people.length ? '<button type="button" class="text-button" data-action="new-person">Добавить запись в справочник</button>' : ""}
+    </section><aside class="team-side panel"${memberOnly?" hidden":""}>${sectionTitle("Назначить существующую задачу")}${assignmentForm("",true)}</aside></div>`;
 }
 
 function documentsView() {
@@ -1030,8 +1031,8 @@ function render() {
       documents: "Документы и оплаты",
     }[view] +
     "</h2>" +
-    (view==="projects"?'<div class="map-title-actions"><button class="primary" data-action="work-map">'+icon("map")+'Карта</button>'+primary(...action)+'</div>':primary(...action)) +
-    '</div><p class="view-description">' + {projects: 'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: 'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: personalSync ? 'Личные записи по своим объектам доступны на ваших устройствах.' : 'Кнопка «Документ» добавляет запись только в этом браузере.'}[view] + '</p>' + (["day","tasks","team"].includes(view) ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
+    (view==="projects"?'<div class="map-title-actions"><button class="primary" data-action="work-map">'+icon("map")+'Карта</button>'+(memberOnly?'':primary(...action))+'</div>':primary(...action)) +
+    '</div><p class="view-description">' + {projects: memberOnly?'Откройте объект, чтобы посмотреть свои задачи.':'Откройте объект, составьте план и отмечайте выполненную работу.', day: dayTab === "journal" ? 'Отчёты из задач и отдельные заметки о ходе работ.' : 'Проверьте сроки и откройте задачу, чтобы записать выполненную работу.', tasks: 'Откройте задачу, чтобы посмотреть условия и записать результат.', team: memberOnly?'Состав команды назначает руководитель объекта.':'Пригласите сотрудника на объект, чтобы назначать ему задачи и получать отчёты.', documents: personalSync ? 'Личные записи по своим объектам доступны на ваших устройствах.' : 'Кнопка «Документ» добавляет запись только в этом браузере.'}[view] + '</p>' + (["day","tasks","team"].includes(view) ? '<div class="day-search">' : "") + '<div class="search-row"><label class="search">' +
     icon("search") +
     '<span class="sr-only">Поиск в разделе</span><input id="workspace-search" type="search" placeholder="' +
     {
@@ -1053,6 +1054,7 @@ function render() {
     const title = root.querySelector(".page-title");
     title.querySelector("button").innerHTML = icon("plus") + (view === "team" ? " Пригласить сотрудника" : " Добавить задачу");
     root.querySelector("#work-content").after(title);
+    if (memberOnly && view==="team") title.hidden=true;
   }
   layoutCrew();
   personalSync?.mount();
@@ -1719,6 +1721,10 @@ function paintPanel() {
     body=panelHeader(route==="new-task"?"Новая задача":route==="new-document"?"Добавить документ":"Запись в журнал")+
       '<div class="detail-body"><p>Сначала создайте объект, чтобы связать с ним задачи, документы и отчёты.</p><button type="button" class="primary" data-action="new-project">Создать объект</button></div>';
   }
+  if (memberOnly && (["new-project","invite-person","new-person"].includes(route) ||
+      (!state.projects.length && ["new-task","new-document","new-journal"].includes(route)))) {
+    body=panelHeader("Работа в команде")+'<div class="detail-body"><p>Для участия в объекте откройте личную ссылку от руководителя.</p></div>';
+  }
   if (!body && route && !["reset"].includes(route)) body=panelHeader("Запись не найдена")+'<div class="detail-body"><p>Эта запись больше недоступна. Вернитесь к списку и выберите другую.</p><button type="button" class="secondary" data-close-panel>К списку</button></div>';
   detail.dataset.presentation = ["status", "payment"].includes(route)
     ? "sheet"
@@ -1736,7 +1742,7 @@ function paintPanel() {
     hydrateFiles();
     detail.querySelectorAll("form").forEach(form => {syncTaskFields(form);syncDocumentFields(form);});
     enhanceSelects(detail);
-    if (personalSync && route==="new-project") {
+    if (!memberOnly && personalSync && route==="new-project") {
       const local=detail.querySelector("#project-form");
       local.insertAdjacentHTML("beforebegin",`
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px" data-project-modes>

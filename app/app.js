@@ -1,3 +1,5 @@
+import {initPrivacyRequests} from './privacy-requests.js';
+import {initPilotAccess} from './pilot-access.js';
 import {initPrivacy} from './privacy.js';
 import {captureMailLink,emailScreen} from './email-access.js';
 import * as pilotCloud from './cloud.js';
@@ -50,12 +52,12 @@ const screen = document.querySelector('#screen');
 if(pilotCloud.liveEnabled){
   document.querySelector('.admin-entry[href="#catalog"]')?.remove();
   document.querySelector('.rail footer').textContent='Строй Болх';
-  const {observeVisits}=await import('./metrics.js');
   initPrivacy();
-  observeVisits(screen);
+  initPrivacyRequests();
+  initPilotAccess(screen);
 }
 initPilotFeedback();
-if(pilotCloud.pilotEnabled && currentAuth())void import('./pilot-push.js').then(m=>m.startPilotPush()).catch(()=>{});
+if(pilotCloud.pilotEnabled && !pilotCloud.liveEnabled && currentAuth())void import('./pilot-push.js').then(m=>m.startPilotPush()).catch(()=>{});
 const dialog = document.querySelector('dialog');
 const roles = ['Создание тендера', 'Отклики', 'Профиль исполнителя', 'Мой объект'];
 const kinds = ['Строительство дома', 'Фундамент', 'Кровля', 'Электромонтаж', 'Отделочные работы'];
@@ -136,7 +138,11 @@ const activeProfile=()=>!currentAuth()&&demoMode()?(accountStorage.getItem('belk
 
 function bottomNav(page, params){
   const customerMode = activeProfile()==='customer';
-  const items = [
+  const items = pilotCloud.liveEnabled ? [
+    [page==='list'?'list':'market','Главная','home'],
+    ['works','Работы','helmet'],
+    ['account','Профиль','person']
+  ] : [
     ['market','Лента','home'],
     ['specialists','Поиск','search'],
     ['new','Создать тендер','add'],
@@ -152,7 +158,7 @@ function bottomNav(page, params){
     nav.innerHTML=items.map(([path,title,symbol])=>'<a href="#'+path+'" aria-label="'+title+'" title="'+title+'">'+icon(symbol)+'<span>'+title+'</span></a>').join('');
   }
   for(const item of nav.querySelectorAll('a')){
-    if(item.hash==='#'+active)item.setAttribute('aria-current','page');
+    if(item.hash==='#'+(pilotCloud.liveEnabled&&['worker','customer','activate-worker'].includes(active)?'account':active))item.setAttribute('aria-current','page');
     else item.removeAttribute('aria-current');
   }
 }
@@ -249,14 +255,14 @@ function show(step,title,body,back=''){
   toggle.href=currentAuth()?'#account':'#login';
   document.querySelector('.brand').href=currentAuth()?'#'+accountDestination():demoMode()?'#market':'#login';
   document.querySelector('#bottom-nav').hidden=document.body.dataset.surface!=='app';
-  document.querySelector('#workspace-saved').hidden=document.body.dataset.surface!=='app';
+  document.querySelector('#workspace-saved').hidden=pilotCloud.liveEnabled||document.body.dataset.surface!=='app';
   const heading=back
     ? '<div class="screen-heading"><a href="#'+esc(back)+'" aria-label="Назад" title="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></a><h1>'+esc(title)+'</h1></div>'
     : '<h1>'+esc(title)+'</h1>';
   screen.classList.remove('unified-crm-host');
   screen.dataset.page=page;
   screen.innerHTML=heading+(['market','list','customer','worker'].includes(page)&&!(page==='market'&&params.get('view')==='grid')?demoSelector():'')+body;
-  document.querySelector('#steps').innerHTML=steps.map((v,i)=>'<li class="'+(i===step?'active':'')+'"><span class="num">'+(i+1)+'</span>'+v+'</li>').join('');
+  document.querySelector('#steps').innerHTML=pilotCloud.liveEnabled?'':steps.map((v,i)=>'<li class="'+(i===step?'active':'')+'"><span class="num">'+(i+1)+'</span>'+v+'</li>').join('');
   document.title=title+' · Строй Болх';
   void syncNotificationBadge({enabled:document.body.dataset.surface==='app'});
   if(profileSyncWarning&&['customer','worker'].includes(page))notice(profileSyncWarning);
@@ -529,7 +535,8 @@ function editProfile(p={},joining=false){
     </div>
     <section aria-labelledby="work-identity">
       <h2 id="work-identity">Основные сведения</h2>
-      ${joining?'<label>Фото профиля<input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp" '+(p.avatar?'':'required')+'></label>'+(p.avatar?'<img width="64" height="64" src="'+esc(p.avatar)+'" alt="Текущее фото профиля">':''):''}
+      ${joining&&pilotCloud.liveEnabled?'<p class="muted">Для пилота используйте условное имя. Фотография не нужна.</p>':''}
+      ${joining&&!pilotCloud.liveEnabled?'<label>Фото профиля<input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp" '+(p.avatar?'':'required')+'></label>'+(p.avatar?'<img width="64" height="64" src="'+esc(p.avatar)+'" alt="Текущее фото профиля">':''):''}
       <label>Имя или название команды<input id="work-name" name="name" maxlength="90" required value="${esc(p.name||'')}"></label>
       <fieldset class="worker-formats">
         <legend>Формат работы</legend>
@@ -547,7 +554,7 @@ function editProfile(p={},joining=false){
         <div class="worker-picked" role="group" aria-label="Выбранные места"></div>
         <p class="worker-picker-note" role="status"></p>
       </div>
-      <label class="worker-years">Стаж, лет<input id="work-years" type="number" inputmode="numeric" min="0" max="100" name="years" ${joining?'required':''} value="${esc(p.years??'')}"></label>
+      <label class="worker-years">Стаж, лет<input id="work-years" type="number" inputmode="numeric" min="0" max="100" name="years" ${joining&&!pilotCloud.liveEnabled?'required':''} value="${esc(p.years??'')}"></label>
     </section>
     <fieldset class="specialties">
       <legend>Специализация</legend>
@@ -1084,7 +1091,7 @@ document.addEventListener('submit',async event=>{
       const [city]=splitPlaces(value('areas'));
       if(!skills.length||!value('name')||!city)throw Error('Укажите имя, место работы и хотя бы одну специальность.');
       let profile={id:myProfile()?.id||portfolioOwner(),name:value('name'),city,years:value('years'),areas:value('areas'),about:value('about'),type:workerType(value('type'))||'Частный мастер',skills};
-      if (form.dataset.joining === 'true') {
+      if (form.dataset.joining === 'true' && !pilotCloud.liveEnabled) {
         const file = form.elements.profile_photo.files[0];
         if (file) profile.avatar = await makeProfileAvatar(file);
         else if (!myProfile()?.avatar) throw Error('Добавьте фото профиля.');
@@ -1199,6 +1206,32 @@ async function render(){
       accountScreen(page,accountUI,authError);
       if(page==='login'&&!pilotCloud.liveEnabled)installPilotInvite(screen);
       return;
+    }
+    if(pilotCloud.liveEnabled){
+      // Keep existing sign-in return addresses, but no public feed, portfolio
+      // or directory routes in a closed deployment, including direct links.
+      if(page==='market'||page==='list'){
+        show(null,'Закрытый пилот',`
+          <section class="deal-panel">
+            <h2>Работа на объектах</h2>
+            <p>${auth.user.user_metadata?.company_version==='2026-12-23.2'?'Откройте «Работы», чтобы создать объект или посмотреть задачи своей команды.':'Откройте «Работы», чтобы посмотреть свои задачи и отправить отчёт.'}</p>
+            ${link('works','Открыть работы','btn primary wide')}
+          </section>
+          <p>Для присоединения к объекту откройте личную ссылку от руководителя.</p>
+          <p class="muted">Общий поиск и публикации отключены. Для проверки используйте вымышленные адреса и примеры работ без личных данных.</p>
+          ${link('account','Настройки и обратная связь','btn secondary wide')}`);
+        return;
+      }
+      if((page==='worker'||page==='customer')&&!params.has('edit')){
+        show(null,page==='worker'?'Профиль исполнителя':'Профиль заказчика',
+          '<p>Профиль не публикуется в общем поиске. Имя и сведения об участии в работе доступны команде вашего объекта.</p>'+
+          link(page+'?edit=1','Редактировать профиль','btn primary wide'),'account');
+        return;
+      }
+      if(!['works','crm','team-project','customer','worker','notifications'].includes(page)){
+        location.replace('#works');
+        return;
+      }
     }
     if(page==='example'||(page==='works'&&currentSample()&&!params.has('notice'))){
       const viewer=page==='example'?id:currentSample().id;
