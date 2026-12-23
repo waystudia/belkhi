@@ -1,3 +1,4 @@
+import {settingsButton,notice as privacyNotice} from './privacy.js';
 import * as cloud from './cloud.js';
 import {afterTeamAuth} from './team-join-intent.js';
 import {accountDestination, currentAuth, currentIdentity, enableWorkerProfile, setStartingMode, signIn, signOut} from './auth.js';
@@ -84,6 +85,7 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
       <a class="btn" data-view-key="worker-profile-action" href="#${enabled ? 'worker' : 'activate-worker'}">${enabled ? 'Профиль исполнителя' : 'Стать исполнителем'}</a>
       ${enabled ? link('start', 'Выбрать рабочий режим', 'btn') : ''}
       ${cloud.liveEnabled?link('forgot','Изменить пароль','btn'):''}
+      ${cloud.liveEnabled?settingsButton+privacyNotice:''}
       <button type="button" id="account-logout">Выйти</button></div></div>`, activeProfile());
     root.querySelector('#account-logout').onclick = async event => {
       event.currentTarget.disabled = true;
@@ -129,6 +131,7 @@ export function accountScreen(page, {show, notice, esc, link, workerEnabled, act
         <button type="submit" class="primary wide">Войти</button>
       </form>
       ${link('signup','Создать аккаунт','login-register')}
+      ${cloud.liveEnabled?settingsButton+privacyNotice:''}
       ${!cloud.liveEnabled ? '<button class="demo-link" type="button" id="demo-entry">Демонстрационная версия</button>' : ''}
     </div>`);
     root.querySelector('.login-controls').prepend(root.querySelector('h1'));

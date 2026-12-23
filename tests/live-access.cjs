@@ -57,11 +57,33 @@ async function run(){
  };
  try{
   if(!process.env.ADMIN_ONLY){
+  const visits=[];
+  page.on('request',r=>{if(r.url().endsWith('/belkhi-mail/visit'))visits.push(r.postDataJSON().page);});
   await goto('login');
   await page.locator('#account-auth').waitFor();
-  await snap('login');await hit('a[href="#signup"]');
-  await page.locator('#registration-form [name=email]').fill(email);await hit('#registration-form button[type=submit]');
+  await snap('login');
+  const guest=()=>page.evaluate(()=>!!sessionStorage.getItem('belkhi-visit'));
+  assert.equal(await guest(),false);
+  await hit('.analytics-notice [data-choice=no]');
+  await page.reload();
+  await hit('.privacy-open');
+  assert.deepEqual(visits,[]);
+  const counted=page.waitForResponse(r=>r.url().endsWith('/belkhi-mail/visit'));
+  await hit('.privacy-panel [data-choice=yes]');
+  assert((await counted).ok());
+  assert.equal(await guest(),true);
+  await hit('.privacy-open');
+  await hit('.privacy-panel [data-choice=no]');
+  assert.equal(await guest(),false);
+  await hit('a[href="#signup"]');
+  await page.locator('#registration-form [name=email]').fill(email);
+  await hit('#registration-form button[type=submit]');
+  assert(await page.locator('[name=agreement]:invalid').count());
+  await page.check('[name=agreement]');
+  await page.check('[name=personal]');
+  await hit('#registration-form button[type=submit]');
   await page.waitForURL(/#signup-confirm/);
+  assert.deepEqual(visits,['login']);
   const msg=await getMail(email,'signup');
   await rejectProof('signup',email,String((Number(msg.code)+1)%1000000).padStart(6,'0'));
   await page.locator('[name=code]').waitFor();await snap('code');

@@ -1,0 +1,26 @@
+.analytics-notice[hidden]{display:none}
+#screen .privacy-open,.privacy-panel a,#screen .legal-check a,#screen .legal-links a{color:var(--login-accent,#007446);font-size:13px;font-weight:550;line-height:1.4;text-decoration:underline;text-underline-offset:3px}
+#screen .privacy-open{display:block;width:100%;margin:auto;background:none;border:0;padding:8px;min-height:36px}
+.analytics-notice,.privacy-panel{--privacy-rule:#c9d5d0;--privacy-text:#183027;--privacy-bg:#fff;--login-accent:#007446}
+[data-theme=dark] :is(.analytics-notice,.privacy-panel){--privacy-rule:#455752;--privacy-text:#f2f7f5;--privacy-bg:#172122;--login-accent:#57edac}
+[data-theme=dark] #screen :is(.privacy-open,.legal-check a,.legal-links a){color:#57edac}
+#screen .analytics-notice{border-top:1px solid var(--privacy-rule);padding:10px 0 0;margin-top:4px}
+#screen .analytics-notice p,.privacy-panel p{color:var(--privacy-text);font-size:13px;line-height:1.4;font-weight:400;margin:0 0 10px;text-align:left}
+.privacy-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+:is(#screen .analytics-notice,dialog.privacy-panel) .privacy-actions button{background:var(--privacy-bg);color:var(--login-accent);border:1px solid var(--login-accent);border-radius:11px;font-size:13px;line-height:1.2;font-weight:650;min-height:44px;padding:6px;white-space:normal}
+dialog.privacy-panel{width:min(410px,94vw);max-height:90dvh;overflow:auto;background:var(--privacy-bg);color:var(--privacy-text);border:0;border-radius:20px;margin:auto;padding:20px;position:fixed;inset:0}
+.privacy-panel::backdrop{background:#04120ec0}
+.privacy-panel form{float:right;margin:0}
+.privacy-panel form button{border:0;background:transparent;color:inherit;font-size:24px;padding:0;width:30px}
+.privacy-panel h2{font-size:18px;margin:4px 0 12px}
+.privacy-panel nav{display:grid;position:static;margin-bottom:16px}
+.privacy-panel nav a{padding:12px 0;border-bottom:1px solid var(--privacy-rule);font-size:14px}
+.privacy-panel strong{font-size:13px}
+#registration-form .legal-check{display:flex;align-items:start;gap:10px;font-size:14px;font-weight:450;line-height:1.4;text-align:left;padding-block:6px}
+#registration-form .legal-check input{appearance:auto;accent-color:#008449;flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0}
+.legal-links{text-align:center}
+@media(max-height:740px){
+ #screen:has(.analytics-notice:not([hidden])) .login-identity{padding:6px 0 12px;gap:5px}
+ #screen:has(.analytics-notice:not([hidden])) .login-identity p{display:none}
+ #screen:has(.analytics-notice:not([hidden])) .login-controls h1{margin-bottom:8px}
+}

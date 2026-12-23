@@ -1,3 +1,4 @@
+import {analyticsAllowed,version} from './privacy.js';
 import {api, currentAuth, isOwner} from "./auth.js";
 import * as cloud from "./cloud.js";
 
@@ -31,7 +32,7 @@ function section(screen) {
 }
 
 const send = (area,kind) => api("/rest/v1/rpc/belkhi_pilot_event", {
-  method:"POST",body:{p_area:area,p_kind:kind},
+  method:"POST",body:{p_area:area,p_kind:kind,...(cloud.liveEnabled && ['runtime','promise'].includes(kind)?{p_consent:version}:{})},
 });
 const options = choices => Object.entries(choices).map(([id,label]) => '<option value="'+id+'">'+label+'</option>').join("");
 
@@ -261,6 +262,7 @@ export function initPilotFeedback() {
   const recent = new Map();
   // Never inspect message, reason, stack, filename, URL or the user's input.
   function count(kind) {
+    if (!analyticsAllowed()) return;
     if (!currentAuth()?.user?.id || !screen.dataset.page || screen.dataset.page.startsWith("admin")) return;
     const area = section(screen);
     const key = area + "/" + kind;

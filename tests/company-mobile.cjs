@@ -63,6 +63,7 @@ module.exports=async({pages,base,accounts,check,shot,submit,expand})=>{
  const name='team_'+crypto.randomBytes(6).toString('hex'),email=name+'@example.invalid';
  const step=async(key,value)=>{
   await worker.locator('#registration-form [name='+key+']').fill(value);
+  if(key==='email')for(const name of ['agreement','personal'])await worker.check('#registration-form [name='+name+']');
   await submit(worker.locator('#registration-form'));
  };
  await step('email',email);

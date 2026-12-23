@@ -11,6 +11,10 @@ ver=$(date +%s%N)
 dest=/srv/releases/$stage-$ver
 cp -R app "$dest"
 printf 'export const projectUrl=location.origin;\nexport const publicEmailSignupEnabled=true;\nexport const liveEnabled=true;\nexport const pilotEnabled=true;\nexport const publishableKey="%s";\n' "$SUPABASE_ANON_KEY" > "$dest/cloud.js"
+if [[ $stage == mailqa ]]; then
+  echo 'export const registrationTerms=true;' >> "$dest/cloud.js"
+  sed 's@../../app/legal.css@legal.css@' docs/legal/registration.html > "$dest/legal.html"
+fi
 sed -i "s/belkhi-shell-release/belkhi-shell-$ver/" "$dest/sw.js"
 sed -i "1i importScripts('./pilot-push-sw.js');" "$dest/sw.js"
 chmod -R a+rX "$dest"

@@ -1,3 +1,4 @@
+import {initPrivacy} from './privacy.js';
 import {captureMailLink,emailScreen} from './email-access.js';
 import * as pilotCloud from './cloud.js';
 import {installPilotInvite} from './pilot-invite.js';
@@ -50,6 +51,7 @@ if(pilotCloud.liveEnabled){
   document.querySelector('.admin-entry[href="#catalog"]')?.remove();
   document.querySelector('.rail footer').textContent='Строй Болх';
   const {observeVisits}=await import('./metrics.js');
+  initPrivacy();
   observeVisits(screen);
 }
 initPilotFeedback();

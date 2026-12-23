@@ -53,7 +53,7 @@ async function deliver(email,type,id){
   try {
     const signup=type==='signup';
     const result=await service('/auth/v1/admin/generate_link',{email,type,...(signup?{
-      password:randomBytes(35).toString('base64url')+'!a8Z',data:{belkhi_registration:'email-first-v1'}}:{})});
+      password:randomBytes(35).toString('base64url')+'!a8Z',data:{belkhi_registration:'email-first-v1',...(registrationTerms?{terms_version:consentVersion,personal_version:consentVersion}:{})}}:{})});
     if(result.verification_type!==type || !/^\d{6}$/.test(result.email_otp)||!result.hashed_token)throw Error();
     const url=origin+'/#mail-'+type+'?token='+encodeURIComponent(result.hashed_token);
     const code=result.email_otp;
@@ -79,6 +79,8 @@ async function deliver(email,type,id){
   await record(state,email,type,id);
 }
 const errors={400:'Проверьте введённые данные.',403:'Код или ссылка недействительны. Запросите новое письмо.',429:'Слишком много попыток. Попробуйте позже.',503:'Отправка временно недоступна. Попробуйте позже.'};
+const registrationTerms=qa; // Enable for production alongside approved registration documents.
+const consentVersion='2026-12-23.1';
 const server=createServer({requestTimeout:12000},async(req,res)=>{
   res.setHeader('content-type','application/json');
   res.setHeader('cache-control','no-store');
@@ -91,9 +93,10 @@ const server=createServer({requestTimeout:12000},async(req,res)=>{
     for await(const chunk of req){data+=chunk;if(data.length>1500)throw 400;}
     const body=JSON.parse(data);
     if(req.url==='/belkhi-mail/visit'){
+      if(body.consent!==consentVersion)throw 400;
       limit('visit'+ip,180,60);
       const token=req.headers.authorization?.match(/^Bearer ([\w.\-]+)$/)?.[1];
-      await request('/rest/v1/rpc/belkhi_count_visit',{p_section:body.page,p_guest:body.guest},token||env.SUPABASE_SERVICE_ROLE_KEY);
+      await request('/rest/v1/rpc/belkhi_count_visit',{p_section:body.page,p_guest:body.guest,p_consent:body.consent},token||env.SUPABASE_SERVICE_ROLE_KEY);
       return reply({});
     }
     const type=body.type;
@@ -101,6 +104,7 @@ const server=createServer({requestTimeout:12000},async(req,res)=>{
     if(!['signup','recovery'].includes(type))throw 400;
     const valid=email.length<=254 && /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,63}$/.test(email);
     if(req.url==='/belkhi-mail/request'){
+      if(registrationTerms && type==='signup' && (body.agreement!==consentVersion || body.personal!==consentVersion))throw 400;
       if(!valid || (!qa && email.endsWith('.invalid')))throw 400;
       limit('send'+ip,12,900);
       await ensureSender();

@@ -1,3 +1,4 @@
+import {version,registrationTerms} from './privacy.js';
 import * as cloud from './cloud.js';
 import {pendingTeamJoin, forgetTeamJoin} from './team-join-intent.js';
 import {projectUrl, publishableKey, publicEmailSignupEnabled} from './cloud.js';
@@ -115,8 +116,9 @@ async function acceptSession(session) {
   save(session);
 }
 
-export async function sendSignupEmail(email) {
-  if (cloud.liveEnabled) return api('/belkhi-mail/request',{method:'POST',token:null,body:{email,type:'signup'}});
+export async function sendSignupEmail(email,accepted) {
+  if(registrationTerms && accepted!==version)throw new Error('Вернитесь к регистрации и подтвердите условия.');
+  if (cloud.liveEnabled) return api('/belkhi-mail/request',{method:'POST',token:null,body:{email,type:'signup',...(registrationTerms?{agreement:accepted,personal:accepted}:{})}});
   if (!emailSignupEnabled) {
     const intent = pendingTeamJoin();
     if (!intent?.signup) throw new Error('Подтверждение почты пока недоступно.');

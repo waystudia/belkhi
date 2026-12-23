@@ -1,3 +1,4 @@
+import {agreements,version,settingsButton,registrationTerms} from './privacy.js';
 import * as cloud from './cloud.js';
 import {mailbox, codeInput} from './email-access.js';
 import {
@@ -54,7 +55,9 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     action = async value => {
       const invitation = pendingTeamJoin();
       if (invitation?.signup) rememberTeamJoin(invitation.token, invitation.expiresAt, {email: value.trim().toLowerCase(), userId: ''});
-      await sendSignupEmail(value);
+      const accepted = form.elements.agreement?.checked && form.elements.personal?.checked;
+      await sendSignupEmail(value,accepted ? version : null);
+      if(accepted)sessionStorage.setItem(emailKey+'-terms',version);
       sessionStorage.setItem(emailKey, value);
       location.hash = 'signup-confirm';
     };
@@ -106,6 +109,7 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     ${authError ? '<p class="account-error" role="alert">' + esc(authError) + '</p>' : ''}
     <form id="registration-form">
       ${field}
+      ${cloud.liveEnabled && page==='signup'?(registrationTerms?agreements:settingsButton):''}
       <p id="registration-feedback" class="registration-feedback" role="status"></p>
       <button type="submit" class="primary wide">${submitLabel}</button>
       ${secondary}
@@ -176,7 +180,7 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     busy = resend.disabled = button.disabled = true;
     status('', 'Отправляем письмо…');
     try {
-      await sendSignupEmail(email);
+      await sendSignupEmail(email,sessionStorage.getItem(emailKey+'-terms'));
       status('ok', 'Письмо запрошено повторно. Используйте код из последнего письма.');
     } catch (error) {
       status('error', error.message);
