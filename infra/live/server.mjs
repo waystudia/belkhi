@@ -53,7 +53,7 @@ async function deliver(email,type,id){
   try {
     const signup=type==='signup';
     const result=await service('/auth/v1/admin/generate_link',{email,type,...(signup?{
-      password:randomBytes(35).toString('base64url')+'!a8Z',data:{belkhi_registration:'email-first-v1',...(registrationTerms?{terms_version:consentVersion,personal_version:consentVersion}:{})}}:{})});
+      password:randomBytes(35).toString('base64url')+'!a8Z',data:{belkhi_registration:'email-first-v1',terms_version:consentVersion,personal_version:consentVersion}}:{})});
     if(result.verification_type!==type || !/^\d{6}$/.test(result.email_otp)||!result.hashed_token)throw Error();
     const url=origin+'/#mail-'+type+'?token='+encodeURIComponent(result.hashed_token);
     const code=result.email_otp;
@@ -79,7 +79,6 @@ async function deliver(email,type,id){
   await record(state,email,type,id);
 }
 const errors={400:'Проверьте введённые данные.',403:'Код или ссылка недействительны. Запросите новое письмо.',429:'Слишком много попыток. Попробуйте позже.',503:'Отправка временно недоступна. Попробуйте позже.'};
-const registrationTerms=qa; // Enable for production alongside approved registration documents.
 const consentVersion='2026-12-23.1';
 const server=createServer({requestTimeout:12000},async(req,res)=>{
   res.setHeader('content-type','application/json');
@@ -104,7 +103,7 @@ const server=createServer({requestTimeout:12000},async(req,res)=>{
     if(!['signup','recovery'].includes(type))throw 400;
     const valid=email.length<=254 && /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,63}$/.test(email);
     if(req.url==='/belkhi-mail/request'){
-      if(registrationTerms && type==='signup' && (body.agreement!==consentVersion || body.personal!==consentVersion))throw 400;
+      if(type==='signup' && (body.agreement!==consentVersion || body.personal!==consentVersion))throw 400;
       if(!valid || (!qa && email.endsWith('.invalid')))throw 400;
       limit('send'+ip,12,900);
       await ensureSender();

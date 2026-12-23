@@ -1,5 +1,3 @@
-import * as cloud from './cloud.js';
-export const registrationTerms = cloud.registrationTerms === true;
 export const version = '2026-12-23.1';
 const key = 'stroybolh-analytics';
 const guestKey = 'belkhi-visit';
@@ -42,7 +40,7 @@ export function initPrivacy(){
   panel.setAttribute('aria-labelledby','privacy-title');
   panel.innerHTML=`<form method="dialog"><button aria-label="Закрыть">×</button></form>
     <h2 id="privacy-title">Документы и cookie</h2>
-    <nav>${registrationTerms ? doc('terms','Пользовательское соглашение')+doc('policy','Политика конфиденциальности')+doc('consent','Обработка персональных данных') : ''}${doc('cookies','Cookie и аналитика')}</nav>
+    <nav>${doc('terms','Пользовательское соглашение')+doc('policy','Политика конфиденциальности')+doc('consent','Обработка персональных данных')}${doc('cookies','Cookie и аналитика')}</nav>
     <p>${explanation} После входа просмотры связаны с аккаунтом. Выбор действует в этом браузере 180 дней. Его можно изменить здесь.</p>
     <strong role="status"></strong>${options}`;
   document.body.append(panel);

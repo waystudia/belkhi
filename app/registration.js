@@ -1,4 +1,4 @@
-import {agreements,version,settingsButton,registrationTerms} from './privacy.js';
+import {agreements,version} from './privacy.js';
 import * as cloud from './cloud.js';
 import {mailbox, codeInput} from './email-access.js';
 import {
@@ -109,7 +109,7 @@ export function registrationScreen(page, {show, esc, link}, authError) {
     ${authError ? '<p class="account-error" role="alert">' + esc(authError) + '</p>' : ''}
     <form id="registration-form">
       ${field}
-      ${cloud.liveEnabled && page==='signup'?(registrationTerms?agreements:settingsButton):''}
+      ${cloud.liveEnabled && page==='signup'?agreements:''}
       <p id="registration-feedback" class="registration-feedback" role="status"></p>
       <button type="submit" class="primary wide">${submitLabel}</button>
       ${secondary}
@@ -161,7 +161,10 @@ export function registrationScreen(page, {show, esc, link}, authError) {
       await action(value);
       if (!form.isConnected || page === 'signup' || page === 'signup-confirm') return;
       const next = afterTeamAuth(accountDestination());
-      if (page === 'signup-username') sessionStorage.removeItem(emailKey);
+      if (page === 'signup-username') {
+        sessionStorage.removeItem(emailKey);
+        sessionStorage.removeItem(emailKey+'-terms');
+      }
       location.replace('#' + next);
     } catch (error) {
       if (form.isConnected) {
