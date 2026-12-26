@@ -8,6 +8,11 @@ dest=root/'infra/live'
 offset=100 if stage=='live' else 200
 cfg='/etc/belkhi-'+stage
 command='bel-'+stage
+# Keep the original paths on legacy hosts and in the mail test environment.
+storage=Path(cfg)/'s3.env'
+dukalab=stage=='live' and storage.exists() and 'S3_PREFIX=stroybolh/files/' in storage.read_text().splitlines()
+files_prefix='stroybolh/files/' if dukalab else stage+'/'
+backup_prefix='stroybolh/backups/database/' if dukalab else stage+'/private-backup/'
 def adjust(text):
     text=text.replace('/opt/belkhi',str(root)).replace('/etc/belkhi',cfg).replace('/usr/local/bin/bel','/usr/local/bin/'+command)
     text=re.sub(r'\bbel (?=up |exec )',command+' ',text)
@@ -22,7 +27,7 @@ for f in ['bootstrap.sh','modules.sh','migrate.sh','compose.yaml','archive.py','
       GOTRUE_MAILER_OTP_EXP: "600"
       GOTRUE_MAILER_OTP_LENGTH: "6"''')
         data=data[:data.index('  invite:')]+data[data.index('  push:'):]
-        data=data.replace('      FILES_ENCRYPTION_KEY:',f'      PORT: "{8782+offset}"\n      S3_PREFIX: {stage}/\n      FILES_ENCRYPTION_KEY:')
+        data=data.replace('      FILES_ENCRYPTION_KEY:',f'      PORT: "{8782+offset}"\n      S3_PREFIX: {files_prefix}\n      FILES_ENCRYPTION_KEY:')
         data=data.replace('      VAPID_SUBJECT:',f'      PORT: "{8785+offset}"\n      VAPID_SUBJECT:')
         data=data.replace('  push:', '''  mail:
     image: node:22-bookworm-slim
@@ -46,7 +51,7 @@ for f in ['bootstrap.sh','modules.sh','migrate.sh','compose.yaml','archive.py','
     if f=='bootstrap.sh': data=data.replace('/infra/pilot','/infra/live')
     if 'backup' in f:
         data=data.replace(' var/lib/belkhi-invites','').replace('etc/belkhi |','etc/belkhi-'+stage+' |').replace('infra/pilot','infra/live').replace('belkhi-backup','belkhi-'+stage+'-backup').replace('belkhi-last','belkhi-'+stage+'-last')
-    if f=='archive.py':data=data.replace("key='private-backup/","key='"+stage+"/private-backup/")
+    if f=='archive.py':data=data.replace("key='private-backup/","key='"+backup_prefix)
     (dest/f).write_text(data)
 src=root/'supabase/functions/belkhi-moderation/index.ts'
 src.write_text(src.read_text().replace('Deno.serve(async', 'Deno.serve({hostname:"127.0.0.1",port:'+str(8783+offset)+'}, async'))
